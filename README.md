@@ -30,14 +30,17 @@ L'interface locale est disponible sur <http://localhost:8080>. `config.json` et 
 
 Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 et l'application tourne sans privilèges root dans le conteneur.
 
-Définissez un mot de passe obligatoire pour l'accès à l'application, puis construisez et démarrez le service :
+Renseignez les mots de passe Docker dans le fichier local `.env`, puis construisez et démarrez les services :
 
 ```bash
-export QROP_UI_PASSWORD='choisir-un-mot-de-passe'
 docker compose up --build -d
 ```
 
-L'interface est disponible sur <http://localhost:8080>. Le port est publié uniquement sur la machine locale. Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db` ; il conserve ensuite la base active, `config.json` et les sauvegardes automatiques sous `/data/backups`.
+Le fichier `.env` contient les mots de passe de l'application et du compte SFTP `admin`. Il est exclu de Git ; ne le partagez pas.
+
+L'interface est disponible sur <http://localhost:8080>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin` ; le dossier `/data` du volume `qrop_data` est accessible depuis le dossier `data` en SFTP. Utilisez par exemple `sftp -P 3333 admin@localhost`. Le service accepte l'authentification par mot de passe : choisissez un mot de passe robuste et ne publiez pas ce port sur Internet sans protections supplémentaires.
+
+Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db` ; il conserve ensuite la base active, `config.json` et les sauvegardes automatiques sous `/data/backups`. Le service SFTP utilise le même volume pour accéder aux fichiers et un volume séparé `sftp_config` pour sa configuration.
 
 Commandes utiles :
 
