@@ -1,0 +1,36 @@
+"""Configuration persistante (config.json, partagée avec l'appli d'analyses Streamlit)."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+CONFIG_FILE = Path(os.environ.get("QROP_CONFIG", Path(__file__).with_name("config.json")))
+
+DEFAULTS = {
+    "db_path": "",             # chemin du fichier Qrop
+    "date_display": "week",    # "week" (S41) ou "full" (12/10)
+    "show_supplier": False,    # afficher le fournisseur à côté de la variété
+    "read_only": False,        # verrou d'écriture manuel
+    "secret": "",              # secret de session (généré)
+}
+
+
+def load() -> dict:
+    try:
+        data = json.loads(CONFIG_FILE.read_text("utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return {**DEFAULTS, **data}
+
+
+def save(cfg: dict) -> None:
+    CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), "utf-8")
+
+
+def update(**changes) -> dict:
+    """Met à jour quelques clés sans toucher aux autres."""
+    cfg = load()
+    cfg.update(changes)
+    save(cfg)
+    return cfg

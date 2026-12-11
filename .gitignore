@@ -1,0 +1,15 @@
+# Environnement Python et fichiers temporaires
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Configuration et données locales
+/config.json
+*.db
+*.db-shm
+*.db-wal
+
+# Fichiers générés par les outils
+.coverage
+htmlcov/

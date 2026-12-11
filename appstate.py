@@ -1,0 +1,34 @@
+"""État partagé de l'application (base ouverte + réglages)."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import config
+from store import Store
+
+STORE: Store = Store()
+CFG: dict = {}
+
+
+def init() -> None:
+    """(Re)lit la configuration et ouvre la base. Appelé au démarrage."""
+    global STORE, CFG
+    CFG = config.load()
+    path = CFG["db_path"] or ""
+    if not path and not os.environ.get("QROP_NO_SAMPLE"):   # repli : base d'exemple
+        sample = Path(__file__).with_name("qrop.db")
+        path = str(sample) if sample.is_file() else ""
+    STORE = Store(path, CFG["read_only"])
+
+
+def set_option(**changes) -> None:
+    CFG.update(changes)
+    config.update(**changes)
+    if "read_only" in changes:
+        STORE.read_only = bool(changes["read_only"])
+
+
+def use_database(path: str) -> None:
+    STORE.set_path(path)
+    set_option(db_path=str(path))

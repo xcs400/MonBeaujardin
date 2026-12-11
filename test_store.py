@@ -1,0 +1,136 @@
+import sqlite3
+
+import pytest
+
+import store
+from store import QropError, Store
+
+
+def rows(path, sql, *a):
+    c = sqlite3.connect(path)
+    try:
+        return c.execute(sql, a).fetchall()
+    finally:
+        c.close()
+
+
+def test_parsers():
+    assert store.parse_qty("1,5") == 1.5
+    for bad in ("", "abc", "0", "-2"):
+        with pytest.raises(QropError):
+            store.parse_qty(bad)
+    assert store.norm_time("") == "00:00" and store.norm_time("5") == "00:05"
+    assert store.norm_time("1h30") == "01:30" and store.norm_time("0:5") == "00:05"
+    with pytest.raises(QropError):
+        store.norm_time("12:75")
+    with pytest.raises(QropError):
+        store.parse_date("12/10/2026")
+
+
+def test_split_equally_keeps_totals():
+    parts = store.split_equally(10.0, 10, 3)
+    assert round(sum(q for q, _ in parts), 3) == 10.0 and sum(m for _, m in parts) == 10
+    assert store.split_equally(1.0, 0, 1) == [(1.0, 0)]
+
+
+def test_read_only_and_schema(db):
+    s = Store(db)
+    assert s.writable and s.schema_version == 19
+    s.read_only = True
+    with pytest.raises(QropError):
+        s.add_harvests("2026-10-01", 1, "00:00", [49])
+    assert Store("/nexiste/pas.db").status == "Aucune base sélectionnée."
+    assert Store.check_file(db) == "" and "introuvable" in Store.check_file("/x.db")
+
+
+def test_schema_mismatch_blocks_writes(db):
+    c = sqlite3.connect(db); c.execute("PRAGMA user_version = 20"); c.commit(); c.close()
+    s = Store(db)
+    assert not s.writable and "20" in s.status
+    with pytest.raises(QropError):
+        s.add_harvests("2026-10-01", 1, "00:00", [49])
+
+
+def test_add_split_update_delete_harvest(db):
+    s = Store(db)
+    before = rows(db, "select count(*) from harvest")[0][0]
+    assert s.add_harvests("2026-11-01", 3.0, "00:10", [48, 49]) == 2
+    new = rows(db, "select date,time,quantity,planting_id from harvest order by harvest_id desc limit 2")
+    assert {r[3] for r in new} == {48, 49} and round(sum(r[2] for r in new), 3) == 3.0
+    assert all(r[1] == "00:05" for r in new)
+    hid = rows(db, "select max(harvest_id) from harvest")[0][0]
+    s.update_harvest(hid, "2026-11-02", 9.5, "0:20", 49)
+    assert rows(db, "select date,time,quantity,planting_id from harvest where harvest_id=?", hid) \
+        == [("2026-11-02", "00:20", 9.5, 49)]
+    s.delete_harvest(hid)
+    assert rows(db, "select count(*) from harvest")[0][0] == before + 1
+    with pytest.raises(QropError):
+        s.update_harvest(999999, "2026-11-02", 1, "00:00", 49)
+
+
+def test_backup_made_once_before_first_write_and_valid(db):
+    s = Store(db)
+    assert s.list_backups() == []
+    s.add_harvests("2026-11-01", 1, "00:00", [49])
+    s.add_harvests("2026-11-01", 1, "00:00", [49])
+    b = s.list_backups()
+    assert len(b) == 1                                    # une seule sauvegarde par session
+    copy = store.BACKUP_DIR / b[0]["nom"]
+    n = sqlite3.connect(copy).execute("select count(*) from harvest").fetchone()[0]
+    assert n == 36                                        # état d'avant l'écriture
+
+
+def test_no_connection_left_open(db):
+    import os
+    s = Store(db)
+    def opened():
+        return sum("qrop.db" in os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd"))
+    for _ in range(3):
+        s.list_harvests(2026); s.add_harvests("2026-11-01", 1, "0", [49]); s.ref_list("family")
+    assert opened() == 0
+
+
+def test_series_in_progress_uses_dates_from_tasks(db):
+    s = Store(db)
+    allp = s.list_series()
+    assert len(allp) == 38
+    active = s.list_series(on_date="2026-10-12", only_active=True)
+    assert {x["planting_id"] for x in active} == {48, 49}          # carotte + tomate cerise
+    assert s.list_series(on_date="2026-12-01", only_active=True)[0]["planting_id"] == 48
+    assert all(x["beg_harvest_date"] <= "2026-10-12" <= x["end_harvest_date"] for x in active)
+    carrots = s.list_series(crop_id=allp[0]["crop_id"])
+    assert carrots and all(x["crop_id"] == allp[0]["crop_id"] for x in carrots)
+    assert s.get_series(49)["crop"] == "Tomate"
+
+
+def test_referentials_crud_and_protection(db):
+    s = Store(db)
+    fid = s.ref_save("family", {"family": "Test famille", "interval": 3, "color": "#112233"})
+    cid = s.ref_save("crop", {"crop": "Test espèce", "color": "#000000"}, parent_id=fid)
+    vid = s.ref_save("variety", {"variety": "V1", "is_default": True}, parent_id=cid)
+    vid2 = s.ref_save("variety", {"variety": "V2", "is_default": True}, parent_id=cid)
+    assert rows(db, "select is_default from variety where variety_id in (?,?) order by 1", vid, vid2) == [(0,), (1,)]
+    assert [u[0] for u in s.ref_usage("family", fid)] == ["espèces (supprimées avec la famille)"]
+    s.ref_save("family", {"family": "Renommée", "interval": 4, "color": "#112233"}, item_id=fid)
+    assert rows(db, "select family,interval from family where family_id=?", fid) == [("Renommée", 4)]
+    s.ref_delete("family", fid)                           # cascade espèces/variétés sans séries
+    assert rows(db, "select count(*) from variety where variety_id in (?,?)", vid, vid2) == [(0,)]
+    used = rows(db, "select crop_id from variety v join planting using(variety_id) limit 1")[0][0]
+    with pytest.raises(QropError, match="séries"):
+        s.ref_delete("crop", used)
+    tt = rows(db, "select task_type_id from task limit 1")[0][0]
+    with pytest.raises(QropError, match="tâches"):
+        s.ref_delete("task_type", tt)
+
+
+def test_validation_and_unique(db):
+    s = Store(db)
+    with pytest.raises(QropError, match="obligatoire"):
+        s.ref_save("seed_company", {"seed_company": "  "})
+    s.ref_save("seed_company", {"seed_company": "Graines Test"})
+    with pytest.raises(QropError, match="existe déjà"):
+        s.ref_save("seed_company", {"seed_company": "Graines Test"})
+    with pytest.raises(QropError):
+        s.ref_save("family", {"family": "X", "interval": -1, "color": "#000000"})
+    with pytest.raises(QropError, match="parent"):
+        s.ref_save("crop", {"crop": "Orpheline", "color": "#000000"})
