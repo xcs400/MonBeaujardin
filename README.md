@@ -28,19 +28,19 @@ L'interface locale est disponible sur <http://localhost:8080>. `config.json` et 
 
 ## Docker Compose
 
-Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 et l'application tourne sans privilèges root dans le conteneur.
+Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances sont installées pendant la construction. Le code est initialisé dans le volume Docker `qrop_source` au premier déploiement, puis exécuté depuis ce volume.
 
-Renseignez les mots de passe Docker dans le fichier local `.env`, puis construisez et démarrez les services :
+Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiquez `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez `QROP_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour choisir d'autres mots de passe.
 
 ```bash
 docker compose up --build -d
 ```
 
-Le fichier `.env` contient les mots de passe de l'application et du compte SFTP `admin`. Il est exclu de Git ; ne le partagez pas.
+Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:8080>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Les dossiers `source` et `data` en SFTP donnent accès respectivement aux sources et aux données. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
-L'interface est disponible sur <http://localhost:8080>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin` ; le dossier `/data` du volume `qrop_data` est accessible depuis le dossier `data` en SFTP. Utilisez par exemple `sftp -P 3333 admin@localhost`. Le service accepte l'authentification par mot de passe : choisissez un mot de passe robuste et ne publiez pas ce port sur Internet sans protections supplémentaires.
+Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db` ; il conserve ensuite la base active, `config.json` et les sauvegardes automatiques sous `/data/backups`. En SFTP, `qrop_source` est visible sous `source`, `qrop_data` sous `data` et `sftp_config` conserve la configuration SSH.
 
-Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db` ; il conserve ensuite la base active, `config.json` et les sauvegardes automatiques sous `/data/backups`. Le service SFTP utilise le même volume pour accéder aux fichiers et un volume séparé `sftp_config` pour sa configuration.
+Les modifications de code faites par SFTP sont persistantes ; redémarrez le service `app` pour les appliquer. Si `requirements.txt` change, reconstruisez l'image pour installer les nouvelles dépendances. Les sources du volume sont initialisées une seule fois : les redéploiements Git ne remplacent pas les modifications faites dans `qrop_source`.
 
 Commandes utiles :
 
@@ -49,7 +49,7 @@ docker compose logs -f app  # suivre les journaux
 docker compose down         # arrêter le service sans supprimer les données
 ```
 
-`docker compose down -v` supprime aussi le volume et donc la base, la configuration et les sauvegardes persistantes.
+`docker compose down -v` supprime aussi les volumes : base, configuration, sauvegardes, sources et modifications faites en SFTP seront perdus.
 
 ## Tests
 

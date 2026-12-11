@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     QROP_CONFIG=/data/config.json \
     QROP_BACKUP_DIR=/data/backups
 
-WORKDIR /app
+WORKDIR /source
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
@@ -14,14 +14,14 @@ COPY appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py ./
 COPY views_parametres.py views_recoltes.py rnm_mapping.json qrop.db ./
 
 RUN groupadd --system app \
-    && useradd --system --gid app --home-dir /app app \
+    && useradd --system --gid app --home-dir /source app \
     && mkdir -p /data \
-    && cp /app/qrop.db /data/qrop.db \
+    && cp /source/qrop.db /data/qrop.db \
     && printf '{"db_path":"/data/qrop.db"}\n' > /data/config.json \
-    && chown -R app:app /app /data
+    && chown -R app:app /source /data
 
 USER app
 
 EXPOSE 8080
 
-CMD ["python", "main.py", "--lan", "--no-browser"]
+CMD ["python", "/source/main.py", "--lan", "--no-browser"]

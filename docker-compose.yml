@@ -1,12 +1,14 @@
 services:
   app:
     build: .
+    working_dir: /source
     ports:
       - "8080:8080"
     environment:
-      QROP_UI_PASSWORD: "${QROP_UI_PASSWORD:?Set QROP_UI_PASSWORD before starting the application}"
+      QROP_UI_PASSWORD: "${QROP_UI_PASSWORD:-1234}"
     volumes:
       - qrop_data:/data
+      - qrop_source:/source
     restart: unless-stopped
 
   sftp:
@@ -16,7 +18,7 @@ services:
       PGID: "999"
       TZ: Europe/Paris
       USER_NAME: admin
-      USER_PASSWORD: "${SFTP_USER_PASSWORD:?Set SFTP_USER_PASSWORD before starting the SFTP server}"
+      USER_PASSWORD: "${SFTP_USER_PASSWORD:-1234}"
       PASSWORD_ACCESS: "true"
       SUDO_ACCESS: "false"
     ports:
@@ -24,10 +26,12 @@ services:
     volumes:
       - sftp_config:/config
       - qrop_data:/config/data
+      - qrop_source:/config/source
     depends_on:
       - app
     restart: unless-stopped
 
 volumes:
   qrop_data:
+  qrop_source:
   sftp_config:
