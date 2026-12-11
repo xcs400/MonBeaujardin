@@ -51,3 +51,40 @@ def test_validate_planting_errors(changes):
     values.update(changes)
     with pytest.raises(QropError):
         plan_logic.validate_planting(values)
+
+
+# ---------------------------------------------------------------- diagramme
+def _row(**kw):
+    base = {"planting_id": 1, "crop": "Tomate", "variety": "Cerise", "planting_type": 2,
+            "sowing_date": "2022-03-01", "planting_date": "2022-05-15",
+            "beg_harvest_date": "2022-08-01", "end_harvest_date": "2022-09-30"}
+    return {**base, **kw}
+
+
+def test_bar_segments_nursery_growth_harvest():
+    kinds = [s["kind"] for s in plan_logic.bar_segments(_row(), 2022)]
+    assert kinds == ["pepiniere", "croissance", "recolte"]
+    assert [s["kind"] for s in plan_logic.bar_segments(_row(planting_type=1), 2022)] == [
+        "croissance", "recolte"]
+
+
+def test_bar_segments_clipped_and_outside_year():
+    straddle = plan_logic.bar_segments(_row(end_harvest_date="2023-02-01"), 2022)
+    assert straddle[-1]["x1"] == 1.0
+    assert plan_logic.bar_segments(_row(), 2025) == []
+
+
+def test_svg_months_today_and_leap_year():
+    svg = plan_logic.build_plan_svg([_row()], 2024, "2024-06-15")
+    for label in ("janv.", "févr.", "mars", "avr.", "mai", "juin",
+                  "juil.", "août", "sept.", "oct.", "nov.", "déc."):
+        assert label in svg
+    assert "#d32f2f" in svg                      # ligne « aujourd'hui »
+    assert "#d32f2f" not in plan_logic.build_plan_svg([_row()], 2024, "2023-06-15")
+
+
+def test_svg_escapes_text_once():
+    svg = plan_logic.build_plan_svg([_row(crop="<script>x</script> & Co")], 2022, "2022-01-01")
+    assert "<script>" not in svg
+    assert "&lt;script&gt;" in svg and "&amp;amp;" not in svg     # pas de double échappement
+    assert f'height="{plan_logic.HEADER_HEIGHT + 22}"' in svg

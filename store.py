@@ -456,7 +456,7 @@ class Store:
         sql = """
         SELECT pv.planting_id, pv.crop_id, pv.crop, pv.crop_color, pv.variety, pv.planting_type,
                pv.in_greenhouse, pv.sowing_date, pv.planting_date, pv.beg_harvest_date,
-               pv.end_harvest_date, pv.length, pv.rows, pv.finished, pv.family,
+               pv.end_harvest_date, pv.length, pv.rows, pv.finished, pv.family, pv.family_id,
                pv.seed_company, pv.keywords,
                (SELECT group_concat(l.name, ', ') FROM planting_location pl
                   JOIN location l USING (location_id) WHERE pl.planting_id = pv.planting_id) AS emplacements
@@ -510,9 +510,8 @@ class Store:
             out["notes"] = [dict(r) for r in con.execute("""
                 SELECT n.note_id, n.content, n.date
                 FROM planting_note pn JOIN note n USING (note_id)
-                WHERE pn.plating_id=?
-                ORDER BY n.date, n.note_id
-            """.replace("pn.plating_id", "pn.planting_id"), (planting_id,))
+                WHERE pn.planting_id=?
+                ORDER BY n.date, n.note_id""", (planting_id,))
             ]
         return out
 
@@ -570,8 +569,8 @@ class Store:
             "seeds_per_hole": data["seeds_per_hole"],
             "seeds_number": quantities["seeds_number"],
         })
-        if planting_id is not None:
-            planting_columns["finished"] = data["finished"] if "finished" in data else None
+        if planting_id is not None and "finished" in data:
+            planting_columns["finished"] = data["finished"]
 
         def add_tasks(con, pid: int, planting_type: int) -> None:
             planting_date = data["planting_date"]

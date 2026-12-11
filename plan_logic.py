@@ -7,6 +7,9 @@ import math
 from datetime import date, timedelta
 
 
+HEADER_HEIGHT = 28   # hauteur de l'en-tête des mois (les libellés de gauche doivent la reprendre)
+
+
 def add_days(iso: str, n: int) -> str:
     d = date.fromisoformat(str(iso).strip())
     return (d + timedelta(days=int(n))).isoformat()
@@ -131,12 +134,12 @@ def bar_segments(row: dict, year: int) -> list[dict]:
 
 def build_plan_svg(rows: list[dict], year: int, today: str,
                    width: int = 900, row_height: int = 22) -> str:
-    header_h = 28
+    header_h = HEADER_HEIGHT
     left = 0
     chart_width = width
     height = header_h + len(rows) * row_height
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="{height}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img">',
     ]
     start = date(int(year), 1, 1)
@@ -151,8 +154,8 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
     colors = {"pepiniere": "#c5e1a5", "croissance": "#66bb6a", "recolte": "#2e7d32"}
     for i, row in enumerate(rows):
         y = header_h + i * row_height
-        crop = html.escape(str(row.get("crop") or ""))
-        variety = html.escape(str(row.get("variety") or ""))
+        crop = str(row.get("crop") or "")
+        variety = str(row.get("variety") or "")
         planting = row.get("planting_date")
         beg = row.get("beg_harvest_date")
         end = row.get("end_harvest_date")

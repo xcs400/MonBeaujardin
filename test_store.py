@@ -182,3 +182,97 @@ def test_plan_creation_types(db):
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
     c.close()
+
+
+# ---------------------------------------------------------------- plan : écriture
+def run(path, sql, *a):
+    """Écriture de test (le helper `rows` ne valide pas la transaction)."""
+    c = sqlite3.connect(path)
+    try:
+        cur = c.execute(sql, a)
+        c.commit()
+        return cur.lastrowid
+    finally:
+        c.close()
+
+
+def _plan_values(**kw):
+    base = {"crop_id": 29, "variety_id": 34, "unit_id": 1, "planting_type": 2, "dtt": 40,
+            "dtm": 60, "harvest_window": 30, "length": 4, "rows": 1, "spacing_plants": 80,
+            "planting_date": "2022-06-01", "locations": [], "keyword_ids": []}
+    return {**base, **kw}
+
+
+def _assert_db_ok(db):
+    c = sqlite3.connect(db)
+    try:
+        assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        c.close()
+
+
+def test_plan_edit_moves_dates_and_keeps_finished(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    run(db, "UPDATE planting SET finished=1 WHERE planting_id=?", pid)
+    s.save_planting({k: v for k, v in _plan_values(planting_date="2022-07-01", dtt=30).items()},
+                    planting_id=pid)
+    p = s.get_planting(pid)
+    assert (p["sowing_date"], p["planting_date"]) == ("2022-06-01", "2022-07-01")
+    assert p["finished"] == 1                       # non fourni : conservé
+    link = rows(db, "SELECT link_days FROM task WHERE task_id=?", p["planting_task_id"])[0][0]
+    assert link == 30
+    _assert_db_ok(db)
+
+
+def test_plan_type_change_and_refusal_when_task_done(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    s.save_planting(_plan_values(planting_type=1, dtt=0), planting_id=pid)
+    p = s.get_planting(pid)
+    assert p["planting_type"] == 1 and p["sowing_task_id"] is None
+    assert rows(db, "SELECT COUNT(*) FROM planting_task WHERE planting_id=?", pid)[0][0] == 1
+    run(db, "UPDATE task SET completed_date='2022-06-02' WHERE task_id=?", p["planting_task_id"])
+    with pytest.raises(QropError, match="réalisée"):
+        s.save_planting(_plan_values(planting_type=3, dtt=0), planting_id=pid)
+    _assert_db_ok(db)
+
+
+def test_plan_delete_removes_harvests_and_exclusive_tasks_only(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    other = s.save_planting(_plan_values(planting_type=3, dtt=0))
+    tid = run(db, "INSERT INTO task (assigned_date, task_type_id) VALUES ('2022-06-05', 14)")
+    run(db, "INSERT INTO planting_task VALUES (?,?)", pid, tid)
+    run(db, "INSERT INTO planting_task VALUES (?,?)", other, tid)
+    run(db, "INSERT INTO harvest (date, time, quantity, planting_id) VALUES ('2022-09-01','00:10',1,?)", pid)
+    s.delete_planting(pid)
+    assert s.get_planting(pid) is None
+    assert rows(db, "SELECT COUNT(*) FROM harvest WHERE planting_id=?", pid)[0][0] == 0
+    assert rows(db, "SELECT COUNT(*) FROM task WHERE task_id=?", tid)[0][0] == 1   # tâche partagée gardée
+    _assert_db_ok(db)
+
+
+def test_plan_duplicate_and_notes(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(locations=[{"location_id": 20, "length": 4}], keyword_ids=[]))
+    s.add_planting_note(pid, "À surveiller")
+    run(db, "INSERT INTO harvest (date, time, quantity, planting_id) VALUES ('2022-09-01','00:10',1,?)", pid)
+    new = s.duplicate_planting(pid, 365)
+    d = s.get_planting(new)
+    assert d["planting_date"] == "2023-06-01" and d["notes"] == []
+    assert [e["location_id"] for e in d["emplacements"]] == [20]
+    assert rows(db, "SELECT COUNT(*) FROM harvest WHERE planting_id=?", new)[0][0] == 0
+    assert [n["content"] for n in s.get_planting(pid)["notes"]] == ["À surveiller"]
+    with pytest.raises(QropError):
+        s.add_planting_note(pid, "  ")
+    _assert_db_ok(db)
+
+
+def test_plan_write_refused_when_read_only(db):
+    s = Store(db, read_only=True)
+    with pytest.raises(QropError):
+        s.save_planting(_plan_values())
+    with pytest.raises(QropError):
+        s.delete_planting(1)

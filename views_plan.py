@@ -35,13 +35,8 @@ def render() -> None:
             for row in rows:
                 if not view["finished"] and row.get("finished"):
                     continue
-                if view["family"] is not None:
-                    family_id = None
-                    detail = store.get_planting(row["planting_id"])
-                    if detail:
-                        family_id = detail.get("family_id")
-                    if family_id != view["family"]:
-                        continue
+                if view["family"] is not None and row.get("family_id") != view["family"]:
+                    continue
                 haystack = " ".join(str(row.get(k) or "") for k in
                                     ("crop", "variety", "emplacements", "family", "keywords"))
                 if needle and needle not in haystack.lower():
@@ -66,27 +61,24 @@ def render() -> None:
                 width=900, row_height=ROW_HEIGHT)
             with ui.row().classes("no-wrap w-full items-start gap-3"):
                 with ui.column().classes("w-[360px] shrink-0 gap-0"):
-                    current_crop = None
+                    ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
                     for row in shown:
-                        crop = row.get("crop") or "Espèce"
-                        if crop != current_crop:
-                            current_crop = crop
-                            with ui.row().classes("items-center gap-2 h-[22px]"):
-                                color = row.get("crop_color") or "#66bb6a"
-                                ui.element("span").style(
-                                    f"width:10px;height:10px;border-radius:50%;background:{color}")
-                                ui.label(crop).classes("font-medium")
                         line = ui.row().classes(
-                            f"h-[{ROW_HEIGHT}px] items-center px-2 cursor-pointer border-b border-grey-3 w-full")
+                            "items-center px-2 cursor-pointer border-b border-grey-3 w-full no-wrap"
+                        ).style(f"height:{ROW_HEIGHT}px")
                         line.on("click", lambda e, pid=row["planting_id"]: open_dialog(pid))
                         with line:
-                            detail = f"{row.get('variety') or '—'}"
-                            ui.label(detail).classes("truncate")
-                            ui.label(row.get("emplacements") or "—").classes("text-grey-7 ml-auto text-xs")
+                            color = row.get("crop_color") or "#66bb6a"
+                            ui.element("span").style(
+                                f"width:10px;height:10px;border-radius:50%;background:{color};flex:none")
+                            ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
+                                "truncate")
+                            ui.label(row.get("emplacements") or "—").classes(
+                                "text-grey-7 ml-auto text-xs truncate")
                             ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
                                 "text-grey-7 text-xs ml-2")
                 with ui.element("div").classes("grow min-w-0 overflow-x-auto"):
-                    ui.html(svg, sanitize=False).classes("w-full")
+                    ui.html(svg, sanitize=False)
 
         def set_year(delta: int) -> None:
             view["year"] += delta
@@ -284,6 +276,18 @@ def render() -> None:
                 except (QropError, ValueError, TypeError):
                     preview.set_text("Renseigne une date et des valeurs valides.")
 
+            known_lengths = ({r["location_id"]: r["length"] for r in planting["emplacements"]}
+                             if planting else {})
+
+            def locations_from_form() -> list[dict]:
+                """Conserve la longueur déjà saisie par emplacement ; un seul emplacement
+                reprend la longueur de la série, un nouvel emplacement aussi."""
+                chosen = [int(v) for v in (location_select.value or [])]
+                total = float(length_in.value or 0)
+                return [{"location_id": v,
+                         "length": total if len(chosen) == 1 or known_lengths.get(v) is None
+                         else known_lengths[v]} for v in chosen]
+
             def values_from_form() -> dict:
                 return {
                     "variety_id": variety_select.value,
@@ -303,9 +307,7 @@ def render() -> None:
                     "unit_id": unit_select.value,
                     "yield_per_bed_meter": yield_in.value,
                     "average_price": price_in.value,
-                    "locations": [{"location_id": int(v),
-                                   "length": float(length_in.value or 0)}
-                                  for v in (location_select.value or [])],
+                    "locations": locations_from_form(),
                     "keyword_ids": list(keyword_select.value or []),
                     "finished": planting["finished"] if planting else None,
                 }
