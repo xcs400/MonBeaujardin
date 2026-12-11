@@ -2,14 +2,22 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from urllib.parse import quote
 
 from nicegui import ui
 
 import appstate
-from qrop_db import UNIT_TO_BASE
-from store import (QropError, norm_time, parse_date, parse_qty, min_to_time, split_equally,
-                   time_to_min)
+from dbgarden_db import UNIT_TO_BASE
+from store import DBGardenError, parse_date, parse_qty
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
+from variety_images import ImageCatalog, ImageMappingError
+
+SERIE_CELL = (
+    '<q-td :props="props"><div class="row items-center no-wrap q-gutter-sm">'
+    '<img v-if="props.row.image" :src="props.row.image" alt="" '
+    'style="width:24px;height:24px;object-fit:contain" />'
+    '<span>{{ props.value }}</span></div></q-td>'
+)
 
 SERIES_COLUMNS = [
     {"name": "serie", "label": "Série", "field": "serie", "align": "left"},
@@ -22,8 +30,26 @@ HARVEST_COLUMNS = [
     {"name": "serie", "label": "Série", "field": "serie", "align": "left", "sortable": True},
     {"name": "emp", "label": "Emplacements", "field": "emplacements", "align": "left"},
     {"name": "qte", "label": "Quantité", "field": "qty_txt", "align": "right"},
-    {"name": "temps", "label": "Temps", "field": "time", "align": "right"},
 ]
+
+
+def _image_urls(rows: list[dict]) -> dict[tuple[str, str], str]:
+    catalog = ImageCatalog()
+    images: dict[tuple[str, str], str | None] = {}
+    error_notified = False
+    for row in rows:
+        key = (row.get("crop") or "", row.get("variety") or "")
+        if key in images:
+            continue
+        try:
+            image = catalog.display_image(*key)
+            images[key] = f"/illustrations_potager/{quote(image)}" if image else None
+        except ImageMappingError as error:
+            images[key] = None
+            if not error_notified:
+                notify_error(error)
+                error_notified = True
+    return images
 
 
 def _series_row(r: dict) -> dict:
@@ -56,21 +82,22 @@ def render() -> None:
                     shown.append(row)
 
             totals: dict[str, float] = {}
-            minutes = 0
             for r in shown:
                 factor, unit = UNIT_TO_BASE.get(r["unit"] or "?", (1.0, r["unit"] or "?"))
                 totals[unit] = totals.get(unit, 0) + r["quantity"] * factor
-                minutes += time_to_min(r["time"])
             with ui.row().classes("gap-6 items-baseline"):
                 ui.label(f"{len(shown)} récolte(s)").classes("text-lg font-medium")
                 for unit, v in totals.items():
                     ui.label(f"{fr_num(v, 2)} {unit}").classes("text-lg")
-                ui.label(f"{min_to_time(minutes)} de travail").classes("text-grey-7")
             if not shown:
                 ui.label("Aucune récolte pour cette sélection.").classes("text-grey-7 p-4")
                 return
+            images = _image_urls(shown)
+            for row in shown:
+                row["image"] = images.get((row.get("crop") or "", row.get("variety") or ""))
             t = ui.table(columns=HARVEST_COLUMNS, rows=shown, row_key="harvest_id",
                          pagination=25).props("flat bordered dense").classes("w-full")
+            t.add_slot("body-cell-serie", SERIE_CELL)
             t.on("row-click", lambda e: open_dialog(e.args[1]["harvest_id"]))
 
         def set_year(delta: int) -> None:
@@ -128,8 +155,6 @@ def render() -> None:
                                 ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
                         qty_in = ui.input("Quantité", value=fr_num(h["quantity"], 3) if h else ""
                                           ).props("outlined dense inputmode=decimal autofocus")
-                        time_in = ui.input("Temps de travail (HH:MM)", value=h["time"] if h else ""
-                                           ).props("outlined dense")
                         preview = ui.label().classes("text-sm text-grey-8 whitespace-pre-line")
                     with ui.column().classes("grow gap-2 min-w-0"):
                         with ui.row().classes("w-full items-center gap-3"):
@@ -141,6 +166,7 @@ def render() -> None:
                         table = ui.table(columns=SERIES_COLUMNS, rows=[], row_key="planting_id",
                                          selection="single" if editing else "multiple"
                                          ).props("flat bordered dense").classes("w-full")
+                        table.add_slot("body-cell-serie", SERIE_CELL)
                         table.style("max-height: 340px; overflow:auto")
                 with ui.row().classes("w-full justify-between"):
                     del_btn = ui.button("Supprimer", icon="delete",
@@ -164,7 +190,7 @@ def render() -> None:
             def reload() -> None:
                 try:
                     d = parse_date(date_in.value)
-                except QropError:
+                except DBGardenError:
                     d = date.today().isoformat()
                 data = store.list_series(on_date=d, only_active=active_cb.value,
                                          crop_id=st["crop_id"], include_ids=tuple(st["selected"]))
@@ -176,6 +202,9 @@ def render() -> None:
                 rows = [_series_row(r) for r in data]
                 rows = [r for r in rows if not needle or needle in
                         f"{r['serie']} {r['emplacements']}".lower() or r["planting_id"] in st["selected"]]
+                images = _image_urls(rows)
+                for row in rows:
+                    row["image"] = images.get((row.get("crop") or "", row.get("variety") or ""))
                 table.rows = rows
                 table.selected = [r for r in rows if r["planting_id"] in st["selected"]]
                 table.update()
@@ -195,7 +224,7 @@ def render() -> None:
                 crop = table.selected[0]["crop_id"] if table.selected else None
                 if not editing and crop != st["crop_id"]:
                     st["crop_id"] = crop
-                    reload()                                    # Qrop : on se limite à l'espèce
+                    reload()                                    # DBGarden : on se limite à l'espèce
                 else:
                     update_preview()
 
@@ -208,33 +237,31 @@ def render() -> None:
                     return
                 save_btn.enable()
                 try:
-                    q, minutes = parse_qty(qty_in.value), time_to_min(norm_time(time_in.value))
-                except QropError:
+                    q = parse_qty(qty_in.value)
+                except DBGardenError:
                     preview.set_text(f"{n} série(s) sélectionnée(s)" if n else "Aucune série sélectionnée")
                     return
                 if n > 1:
-                    q1, m1 = split_equally(q, minutes, n)[0]
                     preview.set_text(f"{n} récoltes seront créées, d'environ\n"
-                                     f"{fr_num(q1, 3)} {unit} et {min_to_time(m1)} chacune.")
+                                     f"{fr_num(q / n, 3)} {unit} chacune.")
                 else:
-                    preview.set_text(f"{fr_num(q, 3)} {unit} · {min_to_time(minutes)}" if n else "")
+                    preview.set_text(f"{fr_num(q, 3)} {unit}" if n else "")
 
             def save() -> None:
                 try:
                     d, q = parse_date(date_in.value), parse_qty(qty_in.value)
-                    t = norm_time(time_in.value)
                     if not st["selected"]:
-                        raise QropError("Sélectionne au moins une série.")
+                        raise DBGardenError("Sélectionne au moins une série.")
                     ok, _ = current_unit_ok()
                     if not ok:
-                        raise QropError("Les séries choisies n'ont pas la même unité.")
+                        raise DBGardenError("Les séries choisies n'ont pas la même unité.")
                     if editing:
-                        store.update_harvest(harvest_id, d, q, t, st["selected"][0])
+                        store.update_harvest(harvest_id, d, q, st["selected"][0])
                         msg = "Récolte modifiée."
                     else:
-                        n = store.add_harvests(d, q, t, st["selected"])
+                        n = store.add_harvests(d, q, st["selected"])
                         msg = f"{n} récolte(s) ajoutée(s)."
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()
@@ -244,7 +271,7 @@ def render() -> None:
             def delete_it() -> None:
                 try:
                     store.delete_harvest(harvest_id)
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()
@@ -256,6 +283,5 @@ def render() -> None:
             active_cb.on_value_change(lambda: reload())
             date_in.on_value_change(lambda: reload() if active_cb.value else None)
             qty_in.on_value_change(update_preview)
-            time_in.on_value_change(update_preview)
             reload()
             dlg.open()

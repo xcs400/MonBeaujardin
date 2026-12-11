@@ -2,26 +2,37 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    QROP_CONFIG=/data/config.json \
-    QROP_BACKUP_DIR=/data/backups
+    DBGARDEN_CONFIG=/data/config.json \
+    DBGARDEN_BACKUP_DIR=/data/backups \
+    DBGARDEN_IMPORT_DIR=/data/imports \
+    DBGARDEN_IMAGE_DIR=/data/illustrations_potager \
+    DBGARDEN_VARIETY_MAPPING=/data/variety_images.json \
+    DBGARDEN_RNM_MAP=/data/rnm_mapping.json \
+    DBGARDEN_RNM_CACHE=/data/rnm_cache
 
-WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --system --gid 999 app \
+    && useradd --system --uid 999 --gid app --home-dir /opt/dbgarden app \
+    && mkdir -p /opt/dbgarden /data
+
+WORKDIR /opt/dbgarden
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py ./
-COPY views_parametres.py views_recoltes.py rnm_mapping.json qrop.db ./
+# Tous les modules Python (les test_*.py et conftest.py sont exclus par .dockerignore) :
+# plus besoin de modifier cette ligne à chaque nouveau fichier .py.
+COPY --chown=app:app *.py variety_images.json rnm_mapping.json calendrier_hortaplan.json dbgarden.db /opt/dbgarden/
+COPY --chown=app:app illustrations_potager/ /opt/dbgarden/illustrations_potager/
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-RUN groupadd --system app \
-    && useradd --system --gid app --home-dir /app app \
-    && mkdir -p /data \
-    && cp /app/qrop.db /data/qrop.db \
-    && printf '{"db_path":"/data/qrop.db"}\n' > /data/config.json \
-    && chown -R app:app /app /data
-
-USER app
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && chown app:app /data
 
 EXPOSE 8080
 
-CMD ["python", "main.py", "--lan", "--no-browser"]
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["python", "/opt/dbgarden/main.py", "--lan", "--no-browser"]

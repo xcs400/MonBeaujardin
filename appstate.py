@@ -1,6 +1,7 @@
 """État partagé de l'application (base ouverte + réglages)."""
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -16,10 +17,15 @@ def init() -> None:
     global STORE, CFG
     CFG = config.load()
     path = CFG["db_path"] or ""
-    if not path and not os.environ.get("QROP_NO_SAMPLE"):   # repli : base d'exemple
-        sample = Path(__file__).with_name("qrop.db")
+    if not path and not os.environ.get("DBGARDEN_NO_SAMPLE"):   # repli : base d'exemple
+        sample = Path(__file__).with_name("dbgarden.db")
         path = str(sample) if sample.is_file() else ""
     STORE = Store(path, CFG["read_only"])
+    try:
+        for message in STORE.apply_data_fixes():
+            logging.getLogger(__name__).info("Correction de la base : %s", message)
+    except Exception:       # une correction ratée ne doit jamais empêcher l'ouverture de la base
+        logging.getLogger(__name__).exception("Correction de données impossible")
 
 
 def set_option(**changes) -> None:
@@ -31,4 +37,8 @@ def set_option(**changes) -> None:
 
 def use_database(path: str) -> None:
     STORE.set_path(path)
+    try:
+        STORE.apply_data_fixes()        # convertit aussi une base à l'ancien format
+    except Exception:
+        logging.getLogger(__name__).exception("Correction de données impossible")
     set_option(db_path=str(path))

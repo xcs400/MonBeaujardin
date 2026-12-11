@@ -1,4 +1,4 @@
-"""Accès en lecture seule à une base Qrop et rapports (récoltes, finances, rendement)."""
+"""Accès en lecture seule à une base DBGarden et rapports (récoltes, finances, rendement)."""
 from __future__ import annotations
 
 import sqlite3
@@ -42,11 +42,16 @@ SELECT p.planting_id,
        p.surface  AS p_surface,
        pl.length  AS pl_length,
        pl.surface AS pl_surface,
-       l.bed_width,
+       ly.bed_width,
        l.path_width
 FROM planting p
 LEFT JOIN planting_location pl ON pl.planting_id = p.planting_id
 LEFT JOIN location l           ON l.location_id  = pl.location_id
+LEFT JOIN location_year ly     ON ly.location_id = pl.location_id AND ly.year = COALESCE(
+     (SELECT MAX(y.year) FROM location_year y WHERE y.location_id = pl.location_id
+         AND y.year <= CAST(substr((SELECT pv.planting_date FROM planting_view pv
+                                  WHERE pv.planting_id = p.planting_id), 1, 4) AS INTEGER)),
+     (SELECT MIN(y.year) FROM location_year y WHERE y.location_id = pl.location_id))
 """
 
 
@@ -54,7 +59,7 @@ def connect_ro(path: str | Path) -> sqlite3.Connection:
     """Ouvre la base en lecture seule, sans jamais écrire ni garder de verrou.
 
     À utiliser avec `closing(...)` : la connexion est fermée dès la lecture terminée,
-    ce qui laisse Qrop (ou toute autre appli) libre d'écrire dans le fichier.
+    ce qui laisse DBGarden (ou toute autre appli) libre d'écrire dans le fichier.
     """
     p = Path(path).expanduser().resolve()
     if not p.is_file():
@@ -227,7 +232,7 @@ def to_excel_bytes(sheets: dict[str, pd.DataFrame]) -> bytes:
     return buf.getvalue()
 
 
-# ------------------------------------------------------------------ prix saisis dans Qrop
+# ------------------------------------------------------------------ prix saisis dans DBGarden
 PRICE_SQL = """
 SELECT cr.crop AS culture, v.variety AS variete, u.abbreviation AS unit_raw,
        AVG(p.average_price) AS prix, COUNT(*) AS nb_plantations
@@ -241,8 +246,8 @@ ORDER BY cr.crop, v.variety
 """
 
 
-def load_qrop_prices(path: str | Path, price_basis: str = "base") -> pd.DataFrame:
-    """Prix de vente saisis dans Qrop, par variété, ramenés en €/kg quand c'est une masse.
+def load_dbgarden_prices(path: str | Path, price_basis: str = "base") -> pd.DataFrame:
+    """Prix de vente saisis dans DBGarden, par variété, ramenés en €/kg quand c'est une masse.
 
     price_basis "planting" : le prix est par unité de la plantation (un prix « par g »
     est alors multiplié par 1000 pour obtenir des €/kg) ; "base" : déjà par kg.
@@ -252,5 +257,5 @@ def load_qrop_prices(path: str | Path, price_basis: str = "base") -> pd.DataFram
     raw = df["unit_raw"].fillna("?")
     mult = np.where((raw == "g") & (price_basis == "planting"), 1000.0, 1.0)
     df["unite"] = raw.map(lambda u: UNIT_TO_BASE.get(u, (1.0, u))[1])
-    df["prix_qrop"] = (df["prix"] * mult).round(2)
-    return df[["culture", "variete", "unite", "prix_qrop", "nb_plantations"]]
+    df["prix_dbgarden"] = (df["prix"] * mult).round(2)
+    return df[["culture", "variete", "unite", "prix_dbgarden", "nb_plantations"]]
