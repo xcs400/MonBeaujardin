@@ -3,7 +3,7 @@ services:
     build: .
     working_dir: /source
     ports:
-      - "9090:9090"
+      - "9090:8080"
     environment:
       QROP_UI_PASSWORD: "${QROP_UI_PASSWORD:-1234}"
     volumes:
