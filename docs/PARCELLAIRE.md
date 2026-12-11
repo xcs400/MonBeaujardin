@@ -3,8 +3,32 @@
 Plan d'exécution pas à pas pour un agent IA. **Suivre les étapes dans l'ordre, sans improviser
 l'architecture.** Chaque étape est petite : fichiers, signatures, tests, message de commit.
 
-Inspiration : les pages « Emplacements » et « Assolement » de Qrop
-(<https://qrop.frama.io/fr/use/>). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée).
+Source d'inspiration, **lue en entier** : <https://qrop.frama.io/fr/use/location-view/>
+(vue « Parcellaire et assolement » de Qrop). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée).
+
+## Révision : ce que dit la page Qrop et ce qui a été retenu
+
+La première version de ce document avait été écrite **sans lire la page**. Après lecture, voici les écarts.
+
+| Ce que fait Qrop (page officielle) | Décision pour ce projet |
+|---|---|
+| **Une seule vue** : panneau des emplacements à gauche, panneau des « séries à placer » à droite (masquable, avec recherche). | **Adopté** : c'est la vue principale de `/parcellaire`. |
+| **Affectation des séries par glisser-déposer** ; si on survole un emplacement sans place, le curseur est interdit. | **Adopté**, mais d'abord en **cliquer-placer** (plus simple et testable) ; le glisser-déposer est une étape bonus (étape 9). *Absent de ma première version : c'était le cœur de la vue.* |
+| Déposer sur un **groupe** : la série est répartie sur tous les sous-emplacements **disponibles et nécessaires**. | **Adopté** (algorithme de répartition, section 2). |
+| `Ctrl` + dépôt : affecte aux **emplacements suivants** celui visé. | **Adopté** (bouton « Placer ici et suivants » + `Ctrl` au glisser-déposer). |
+| Navigation par **année** (flèches extérieures) et **saison** (flèches intérieures) ; seules les séries de la saison s'affichent. | **Adopté** (saisons de 3 mois, section 2). Les saisons ne sont **pas** dans `qrop.db` : état de l'interface uniquement. |
+| **Icône de conflit** sur l'emplacement (survol = liste) quand une série **ne respecte pas l'intervalle de rotation** de sa famille. | **Adopté**. La page **ne donne pas la formule** : ma règle (section 2) reste un choix **non vérifié**. |
+| **Icône d'historique** : séries passées de l'emplacement. | **Adopté** (*absent de ma première version*). |
+| Édition : **ajouter, dupliquer, supprimer** des emplacements ; « Ajouter des emplacements » (racine) et « Ajouter des sous-emplacements » (sélection, éventuellement **plusieurs** à la fois). | **Adopté** (*la duplication manquait*). |
+| Dialogue de création : nom, longueur, largeur, **nombre**. Nommage auto : **numérique** (3 → 3,4,5…), **1 ou 2 lettres** (SA → SA,SB,SC…), **libre** (chiffre ajouté). | **Adopté** (remplace mon `prefix + numéro`). |
+| Fond coloré selon le niveau pour les groupes, **blanc** pour les emplacements sans enfants. | **Adopté** (style de l'arbre). |
+| Raccourcis : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année. | **Adopté** (étape 10, optionnel). |
+
+**Libertés prises (améliorations par rapport à Qrop)** :
+- Onglet **Occupation** : diagramme des planches sur 12 mois (comme le plan de culture).
+- Onglet **Assolement** : tableau planches × années avec alertes.
+- Alertes de **sur-occupation** (en plus de la rotation) et alertes **dans le dialogue de série** du plan de culture.
+- Surface, surface avec allées, serre, largeur d'allée (non présents dans le dialogue de création de Qrop).
 
 ---
 
@@ -96,10 +120,19 @@ ORDER BY t.root_id, t.path
 
 ## 2. Définitions métier (à appliquer telles quelles)
 
+### Saisons (état de l'interface, **pas** dans la base)
+
+Qrop navigue par année et par saison ; `qrop.db` ne contient pas de table de saisons. Ce projet définit 4 saisons fixes de 3 mois :
+0 = janv.–mars, 1 = avr.–juin, 2 = juil.–sept., 3 = oct.–déc.
+`parcel_logic.season_range(year, index) -> (debut_iso, fin_iso)` (fin = dernier jour du mois, années bissextiles comprises).
+Une série appartient à la saison si son intervalle d'occupation chevauche cette plage.
+Saison par défaut à l'ouverture : celle qui contient la date du jour **si** des séries la chevauchent, sinon la saison de
+`Store.default_plan_year()` ayant le plus de séries.
+
 ### Intervalle d'occupation d'une série
 
 `[planting_date, end_harvest_date]` de `planting_view` (pour un semis direct, `planting_date` = date de semis).
-Les séries sans dates sont ignorées pour les calculs d'occupation et de rotation.
+Les séries sans dates sont ignorées pour l'occupation et la rotation (elles restent listées « à placer »).
 Deux intervalles **se chevauchent** si `a.debut <= b.fin and b.debut <= a.fin` (bornes incluses).
 
 ### Emplacements « liés »
@@ -107,22 +140,51 @@ Deux intervalles **se chevauchent** si `a.debut <= b.fin and b.debut <= a.fin` (
 Deux emplacements sont **liés** s'ils sont identiques, ou si l'un est ancêtre de l'autre.
 Une série posée sur un groupe occupe donc tous ses descendants.
 
+### Longueurs (toutes en **mètres entiers** dans `planting_location`)
+
+- `planting.length` est un réel (4.0) ; `planting_location.length` est un **entier**. Toute répartition travaille en mètres entiers :
+  le dernier emplacement reçoit `ceil(reste)`.
+- Longueur à placer d'une série = `planting.length − somme(planting_location.length)` (jamais négative).
+- **Place libre** d'une planche pour une série (intervalle `[d, f]`, planche de longueur `L`, on exclut la série elle-même) :
+  `L − max(occupation(t))` pour `t` dans `{d}` ∪ `{début des autres séries qui commencent dans [d, f]}`,
+  où `occupation(t)` = somme des `length` des séries liées à la planche dont l'intervalle contient `t`.
+  `L` inconnu (`None`) → place libre **infinie** (pas de limite).
+
+### Affectation d'une série à un emplacement (comportement de Qrop)
+
+`distribute(rows, occupations, planting, target_id, following=False) -> list[{location_id, length}]` :
+1. `cibles` = planches (feuilles) sous `target_id`, dans l'ordre de l'arbre ; si `target_id` est lui-même une planche : `[target_id]`.
+2. Si `following` (équivalent de `Ctrl`) : ajouter, après, les planches des **frères suivants** de `target_id` (même parent, ordre de l'arbre), groupes développés.
+3. Parcourir `cibles` ; pour chaque planche, allouer `min(place_libre, reste)` (entier, > 0) ; s'arrêter quand `reste == 0`.
+4. S'il reste une longueur après la dernière cible : `QropError("Pas assez de place : il manque N m.")` et **rien n'est écrit**.
+5. Sans `following` et cible = planche : la série entière doit tenir, sinon erreur (équivalent du curseur « interdit »).
+6. Si la série a déjà une affectation sur une planche de la cible, la réutiliser (cumuler) plutôt que dupliquer la ligne.
+
 ### Alerte 1 : sur-occupation d'une planche
 
-Pour une planche de `bed_length` connue : à tout instant, la somme des `length` des séries qui occupent
-cette planche (ou un ancêtre/descendant) ne doit pas dépasser `bed_length`.
-`planting_location.length` NULL → utiliser `planting.length`.
-Résultat : une alerte par couple de séries en conflit, avec l'emplacement, la longueur totale et la période de chevauchement.
+Pour une planche de `bed_length` connue, il y a **conflit** si `max(occupation(t)) > bed_length` pour un instant `t`
+(début d'une série). Une alerte **par planche** (le premier instant le plus chargé), avec la date, les séries présentes,
+la longueur totale et `bed_length`.
 
 ### Alerte 2 : rotation (assolement)
 
-Pour deux séries de **même famille**, sur des emplacements **liés**, avec `family_interval > 0` :
-il y a conflit si `0 <= annee(plus récente) - annee(plus ancienne) < family_interval`,
-où l'année est celle de `planting_date`.
+La page Qrop dit seulement qu'un conflit apparaît quand une série « ne respecte pas l'intervalle de rotation de sa famille ».
+**La formule n'est pas donnée** ; règle retenue ici (à confirmer, voir `docs/QUESTIONS.md`) :
+
+Pour une série affichée `S` et une série `A` de **même famille**, sur des emplacements **liés**, avec `family_interval > 0` :
+conflit si `A` est **antérieure** à `S` (ou la même année, `A` démarrant avant) et
+`0 <= annee(S.planting_date) − annee(A.planting_date) < family_interval`.
 Exemple : Solanacées (intervalle 4) en 2022 puis 2025 → conflit (3 < 4) ; en 2026 → pas de conflit (4).
-Même année et même famille sur la même planche → conflit aussi (si intervalle > 0).
-> Cette règle simple (années civiles) est un choix de ce projet ; le comportement exact de Qrop n'a pas été vérifié.
-> L'écrire dans `docs/QUESTIONS.md`. Elle ne doit vivre **que** dans `parcel_logic.rotation_conflicts`.
+Le conflit est porté par la série **la plus récente** (celle qui s'affiche dans la saison). Il n'existe que dans `parcel_logic.rotation_conflicts`.
+
+### Nommage automatique (comme Qrop)
+
+`parcel_logic.generate_names(base: str, count: int) -> list[str]` :
+- `base` entièrement numérique (`"3"`, `count=6`) → `3, 4, 5, 6, 7, 8` ;
+- 1 ou 2 lettres (`"SA"`, 6) → `SA, SB, SC, SD, SE, SF` (on incrémente la **dernière** lettre, casse conservée ;
+  dépasser `Z` → `QropError("Pas assez de lettres pour numéroter.")`) ;
+- sinon (nom libre, `"Planche"`) → `Planche 1, Planche 2, …` (espace avant le chiffre : choix de ce projet) ;
+- `count` entre 1 et 100 ; nom vide → `QropError`.
 
 ---
 
@@ -130,28 +192,34 @@ Même année et même famille sur la même planche → conflit aussi (si interva
 
 ### Inclus
 
-- Page `/parcellaire` à trois onglets :
-  1. **Emplacements** : arbre, détail, création, édition, déplacement, suppression, création de planches en série.
-  2. **Occupation** : diagramme des planches sur 12 mois pour une année (barres = séries, couleur = espèce).
-  3. **Assolement** : tableau planches × années (cases colorées par famille, bordure rouge si alerte).
-- Alertes de sur-occupation et de rotation, visibles dans l'onglet Assolement **et** dans le dialogue de série
-  de la page Plan de culture.
-- Sélecteur d'emplacements du plan de culture : chemin complet (« Parcelle Centre › T1R1 »), planches seulement.
+Page `/parcellaire` avec **trois onglets** :
+
+1. **Parcellaire** (vue principale, calquée sur Qrop) :
+   - barre : case « Séries à placer », recherche, flèches année/saison, bouton « Mode édition » ;
+   - **panneau des emplacements** : arbre avec, pour chaque emplacement, les séries de la saison (pastilles couleur d'espèce),
+     la place restante, l'icône de **conflit** (survol = liste) et l'icône d'**historique** ;
+   - **panneau des séries à placer** : séries de la saison avec la longueur **restant à placer** ;
+   - **mode édition** : ajouter des emplacements, ajouter des sous-emplacements, dupliquer, modifier, déplacer, supprimer ;
+   - **affectation** : sélectionner une série puis « Placer ici » / « Placer ici et suivants » (glisser-déposer en étape bonus).
+2. **Occupation** (amélioration) : diagramme des planches sur 12 mois pour une année.
+3. **Assolement** (amélioration) : tableau planches × années, cases colorées par famille, bordure rouge si alerte.
+
+Aussi : sélecteur d'emplacements du plan de culture avec chemin complet et alertes dans le dialogue de série.
 
 ### Exclu (autres phases)
 
-Calendrier des tâches liées aux emplacements (phase 4), dépenses par emplacement, notes d'emplacement,
-carte dessinée/plan visuel du jardin, import/export, photos.
+Calendrier des tâches liées aux emplacements (phase 4), dépenses et notes par emplacement, plan dessiné du jardin,
+import/export, photos.
 
 ---
 
 ## 4. Architecture cible
 
 ```
-parcel_logic.py      NOUVEAU   fonctions pures : arbre, chemins, surfaces, liens, occupation, rotation, SVG
+parcel_logic.py      NOUVEAU   fonctions pures : arbre, noms, saisons, place libre, répartition, alertes, SVG
 views_parcellaire.py NOUVEAU   page /parcellaire (3 onglets)
-plan_logic.py        MODIFIÉ   extraction de la grille des mois réutilisable (étape 5)
-store.py             MODIFIÉ   méthodes « emplacements » (lecture + écriture) et lecture des occupations
+plan_logic.py        MODIFIÉ   extraction de la grille des mois réutilisable (étape 8)
+store.py             MODIFIÉ   emplacements (lecture + écriture), affectation, alertes
 views_plan.py        MODIFIÉ   sélecteur d'emplacements + alertes dans le dialogue (étape 7)
 main.py              MODIFIÉ   route /parcellaire ; retirer "parcellaire" de PLACEHOLDERS et de la boucle
 test_parcel_logic.py NOUVEAU
@@ -169,232 +237,251 @@ docs/QUESTIONS.md    NOUVEAU (si absent)
 Entrées = dictionnaires/listes simples, **aucun accès base**.
 
 ```python
+def generate_names(base: str, count: int) -> list[str]: ...                   # section 2
+def season_range(year: int, season: int) -> tuple[str, str]: ...              # section 2
 def build_tree(rows: list[dict]) -> list[dict]:
-    """rows = lignes de la requête d'arbre (section 1). Retourne les mêmes lignes enrichies de
-    `children` (liste d'ids), `area` (m²) et `area_with_paths` (m²), dans l'ordre d'affichage.
-    Groupe : area = somme des area des feuilles (None si aucune feuille connue)."""
-
-def leaf_area(row: dict, with_paths: bool = False) -> float | None: ...    # voir section 1
-
-def descendants(rows: list[dict], location_id: int) -> set[int]: ...        # sans lui-même
-def ancestors(rows: list[dict], location_id: int) -> set[int]: ...          # sans lui-même
-def linked(rows: list[dict], a: int, b: int) -> bool: ...                   # a == b, ou ancêtre/descendant
-
-def overlaps(a: tuple[str, str], b: tuple[str, str]) -> bool: ...           # bornes incluses
-
-def capacity_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
-    """occupations : {planting_id, location_id, length, start, end, crop, family_id}.
-    Retourne [{location_id, planting_ids: [a, b], total_length, bed_length, start, end}]."""
-
-def rotation_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
-    """occupations : ajouter `family`, `interval`.
-    Retourne [{location_id, planting_ids: [ancienne, récente], family, interval, years_apart}]."""
+    """rows = requête d'arbre (section 1). Retourne les lignes enrichies de `children` (ids),
+    `area` et `area_with_paths` (m²), dans l'ordre d'affichage. Groupe : somme des feuilles (None si inconnu)."""
+def leaf_area(row: dict, with_paths: bool = False) -> float | None: ...
+def descendants(rows, location_id) -> set[int]: ...                            # sans lui-même
+def ancestors(rows, location_id) -> set[int]: ...                              # sans lui-même
+def leaves_under(rows, location_id) -> list[int]: ...                          # planches, ordre de l'arbre
+def following_siblings(rows, location_id) -> list[int]: ...                    # même parent, après lui
+def linked(rows, a: int, b: int) -> bool: ...
+def overlaps(a: tuple[str, str], b: tuple[str, str]) -> bool: ...              # bornes incluses
+def free_length(rows, occupations, location_id, start, end, exclude_planting_id=None) -> float: ...   # section 2
+def distribute(rows, occupations, planting: dict, target_id: int, following: bool = False) -> list[dict]: ...
+def capacity_conflicts(rows, occupations) -> list[dict]: ...
+def rotation_conflicts(rows, occupations) -> list[dict]: ...
 ```
 
+Formes des données :
+- `occupations` : `{planting_id, location_id, length, start, end, crop, family_id, family, interval}` (une ligne par couple série/emplacement).
+- `planting` (pour `distribute`) : `{planting_id, length, start, end}` + `existing` (affectations actuelles de la série).
+- `capacity_conflicts` → `[{location_id, date, planting_ids, total_length, bed_length}]`.
+- `rotation_conflicts` → `[{location_id, planting_id, previous_planting_id, family, interval, years_apart}]`.
+
 Contraintes :
-- Aucune division par zéro ; dimensions `None` → surface `None`.
-- Une série n'est jamais en conflit avec elle-même.
-- Chaque paire de séries n'est signalée qu'une fois (ordre stable : ancienne puis récente).
-- `rotation_conflicts` ignore `interval` 0 ou `None`.
-- Détecter les **cycles** dans `parent_id` (jeu de données corrompu) : `build_tree` ignore un nœud déjà visité au lieu de boucler.
+- Aucune division par zéro ; dimensions `None` → surface `None`, place libre infinie.
+- `distribute` ne modifie rien et **lève `QropError` sans résultat partiel**.
+- Une série n'est jamais en conflit avec elle-même ; chaque conflit n'est signalé qu'une fois.
+- Détecter les **cycles** dans `parent_id` (base corrompue) : `build_tree` ignore un nœud déjà visité au lieu de boucler.
 
-**Tests** (`test_parcel_logic.py`, sans base) avec un petit arbre en dur :
-- surface d'un groupe = somme des feuilles, et **différente** de `bed_length × bed_width` du groupe (reproduire le piège) ;
-- `linked` : même planche, parent/enfant, frères (non liés) ;
-- chevauchement : bornes incluses, intervalles disjoints ;
-- capacité : 2 séries de 3 m sur une planche de 4 m qui se chevauchent → 1 alerte ; qui ne se chevauchent pas → aucune ;
-- rotation : Solanacées 2022/2025 → conflit ; 2022/2026 → aucun ; intervalle 0 → aucun ; même année → conflit ;
-  série posée sur le **groupe parent** d'une planche → conflit avec une série de la planche.
+**Tests** (`test_parcel_logic.py`, sans base), avec un petit arbre en dur :
+- `generate_names("3", 6) == ["3","4","5","6","7","8"]`, `generate_names("SA", 6)` → `SA…SF`, `generate_names("A", 3)`,
+  `generate_names("Planche", 2) == ["Planche 1","Planche 2"]`, dépassement de `Z`, `count` 0 et 101, nom vide ;
+- `season_range(2024, 0) == ("2024-01-01","2024-03-31")`, `season_range(2024, 1) == ("2024-04-01","2024-06-30")`, `season_range(2024, 3)` finit le `2024-12-31` ;
+- surface d'un groupe = somme des feuilles, **différente** de `bed_length × bed_width` du groupe (le piège) ;
+- `linked` : même planche, parent/enfant, frères (non liés) ; `following_siblings` ;
+- `free_length` : planche de 4 m avec une série de 3 m qui chevauche → 1 m ; qui ne chevauche pas → 4 m ; `bed_length=None` → infini ;
+- `distribute` : série de 6 m sur un groupe de 3 planches de 4 m libres → `[4, 2]` ; planche 1 déjà pleine → `[0 ignoré, 4, 2]` ;
+  série de 20 m sur 3 planches de 4 m → `QropError` ; cible = planche trop petite → `QropError` ; `following=True` continue chez les frères ;
+  longueur 4.5 → dernier emplacement `ceil` ;
+- capacité : 2 séries de 3 m qui se chevauchent sur 4 m → 1 alerte ; non chevauchantes → aucune ; série sur le groupe parent compte pour ses planches ;
+- rotation : Solanacées 2022/2025 → conflit sur la série de 2025 ; 2022/2026 → aucun ; intervalle 0 → aucun ; même année → conflit ;
+  série posée sur le groupe parent d'une planche → conflit avec une série de la planche.
 
-Commit : `parcellaire: logique pure (arbre, occupation, rotation)`
+Commit : `parcellaire: logique pure (arbre, noms, saisons, répartition, alertes)`
 
 ---
 
-### Étape 2 : lecture des emplacements (`Store`)
+### Étape 2 : lecture (`Store`)
 
-Ajouter dans `store.py`, à côté de `list_locations` :
+Dans `store.py`, à côté de `list_locations` :
 
 ```python
-def location_rows(self) -> list[dict]:
-    """Requête d'arbre de la section 1 → liste de dicts (brute, triée)."""
-
-def location_tree(self) -> list[dict]:
-    """parcel_logic.build_tree(self.location_rows())."""
-
+def location_rows(self) -> list[dict]: ...      # requête d'arbre de la section 1
+def location_tree(self) -> list[dict]: ...      # parcel_logic.build_tree(self.location_rows())
 def get_location(self, location_id: int) -> dict | None:
-    """Ligne de l'arbre + `children` + `usage` : nombre de séries directes, de séries dans les
-    descendants, de tâches, de notes."""
-
-def location_occupations(self, year: int | None = None) -> list[dict]:
+    """Ligne de l'arbre + `children` + `usage` : séries directes, séries dans les descendants, tâches, notes."""
+def location_occupations(self, year: int | None = None, season: int | None = None) -> list[dict]:
     """Une ligne par (série, emplacement) : planting_id, location_id, length (repli sur planting.length),
-    start (= planting_date), end (= end_harvest_date), crop, crop_color, family, family_id, interval,
-    variety, finished. year : ne garder que les séries dont l'intervalle chevauche l'année."""
+    start (= planting_date), end (= end_harvest_date), crop, crop_color, variety, family_id, family, interval, finished.
+    year/season : ne garder que les séries dont l'intervalle chevauche la plage (season_range)."""
+def plantings_to_place(self, year: int, season: int | None = None, search: str = "",
+                       include_placed: bool = False) -> list[dict]:
+    """Séries de la saison (planting_view) avec `to_place` = longueur restant à placer et `assigned` = liste des affectations.
+    Par défaut seulement celles où to_place > 0. `search` : espèce, variété, famille (insensible à la casse/accents)."""
+def location_history(self, location_id: int) -> list[dict]:
+    """Toutes les séries passées/présentes de l'emplacement ET de ses descendants, triées par date de plantation décroissante :
+    planting_id, crop, variety, family, planting_date, end_harvest_date, location_name."""
 ```
 
 `list_locations()` **existe déjà et est utilisée par `views_plan.py`** : la conserver compatible
 (clés `location_id`, `name`, `parent_name`) et **ajouter** `path`, `depth`, `is_leaf`. Ne rien retirer.
 
-Requête de `location_occupations` : partir de
-`planting_location pl JOIN planting p USING (planting_id) JOIN planting_view pv USING (planting_id)`.
-Attention : `planting_view` regroupe par série (`GROUP BY planting_id`) et joint `planting_location` :
-**ne pas** s'en servir pour la longueur par emplacement, lire `pl.length` directement.
+⚠️ `planting_view` regroupe par série : lire la longueur **par emplacement** directement dans `planting_location`, jamais via la vue.
+Pour `to_place`, utiliser `COALESCE(SUM(pl.length), 0)` en sous-requête.
 
 **Tests** (fixture `db`) :
-- 24 lignes d'arbre ; « Parcelle Centre › T1R4 » a `depth == 1` et `is_leaf`.
-- Surface totale des feuilles = 89,8.
-- `get_location(28)["usage"]` compte 2 séries (aubergine et laitue sur T1R4).
-- `location_occupations(2022)` contient la laitue et l'aubergine de T1R4 avec leurs dates.
-- `get_location(99999) is None`.
+- 24 lignes d'arbre ; « Parcelle Centre › T1R4 » : `depth == 1`, `is_leaf` ; surface totale des feuilles = 89,8 ;
+- `get_location(28)["usage"]` compte 2 séries ; `get_location(99999) is None` ;
+- `location_occupations(2022)` contient la laitue et l'aubergine de T1R4 avec leurs dates ;
+  en ne gardant que l'emplacement 28 : avec `season=0` seule la laitue (mars) apparaît, avec `season=2` seule l'aubergine ;
+- `plantings_to_place(2022)` contient les séries non placées avec `to_place == length` et **pas** la série 1 (déjà placée en entier) ;
+  `include_placed=True` la montre ; `search="tomate"` filtre ;
+- `location_history(28)` : 2 lignes, la plus récente d'abord ;
 - `list_locations()` garde ses clés historiques.
 
-Commit : `parcellaire: lecture des emplacements et des occupations`
+Commit : `parcellaire: lecture des emplacements, occupations et séries à placer`
 
 ---
 
 ### Étape 3 : écriture des emplacements (`Store`)
 
 ```python
-def save_location(self, values: dict, location_id: int | None = None) -> int: ...
-def create_beds(self, parent_id: int | None, count: int, prefix: str,
-                bed_length: int, bed_width: float, path_width: int | None = None) -> list[int]: ...
+def create_locations(self, parent_ids: list[int | None], base_name: str, count: int,
+                     bed_length: int | None, bed_width: float | None) -> list[int]: ...
+def save_location(self, values: dict, location_id: int) -> int: ...
+def duplicate_location(self, location_id: int) -> int: ...
 def move_location(self, location_id: int, new_parent_id: int | None) -> None: ...
 def delete_location(self, location_id: int) -> None: ...
 def location_delete_impact(self, location_id: int) -> dict: ...
 ```
 
-**`save_location`** (champs : `name`, `bed_length`, `bed_width`, `path_width`, `surface`, `greenhouse`, `parent_id`) :
-- Nom obligatoire (strip) ; **refuser un nom déjà utilisé par un frère** (même `parent_id`) : `QropError("Ce nom existe déjà ici.")`.
-- `bed_length` entier ≥ 0, `bed_width` ≥ 0, `path_width` entier ≥ 0 (cm), vide → NULL. Pas de valeur négative.
-- À l'édition, **ne mettre à jour que les clés présentes** dans `values` (leçon n°2). `parent_id` ne change pas ici : passer par `move_location`.
-- Un enfant hérite de `greenhouse` du parent à la création si la clé est absente.
+**`create_locations`** (équivalent des boutons « Ajouter des emplacements » et « Ajouter des sous-emplacements » de Qrop) :
+- `parent_ids = [None]` → emplacements de premier niveau ; plusieurs parents → **les mêmes sous-emplacements sous chacun** (sélection multiple).
+- Noms = `generate_names(base_name, count)`, calculés **par parent** ; si un nom existe déjà chez ce parent : `QropError("Ce nom existe déjà ici : « X ».")`
+  et **rien n'est créé** (une seule transaction pour tous les parents).
+- `bed_length` entier ≥ 0, `bed_width` ≥ 0, vides → NULL. Les enfants héritent de `greenhouse` du parent.
+- Retourne tous les ids créés.
 
-**`create_beds`** : une seule transaction, noms `f"{prefix}{i}"` pour `i` de 1 à `count`
-(poursuivre la numérotation si des frères portent déjà ce préfixe : max existant + 1). `1 <= count <= 100`.
-Refuser si `parent_id` n'existe pas.
+**`save_location(values, location_id)`** (champs : `name`, `bed_length`, `bed_width`, `path_width` (cm), `surface`, `greenhouse`) :
+nom non vide et unique chez ses frères ; valeurs ≥ 0 ; **ne met à jour que les clés présentes** (leçon n°2). `parent_id` ne change que par `move_location`.
 
-**`move_location`** : refuser de déplacer un emplacement sous lui-même ou sous un de ses descendants
-(`QropError("Impossible de déplacer un emplacement dans lui-même.")`) ; vérifier l'unicité du nom chez le nouveau parent.
+**`duplicate_location`** : copie l'emplacement **et tout son sous-arbre** (dimensions, serre), pas les séries, tâches ni notes ;
+nom = `"<nom> (copie)"`, puis `"(copie 2)"`… si déjà pris chez le même parent. Retourne l'id de la racine copiée.
 
-**`location_delete_impact`** : `{"locations": n (lui + descendants), "plantings": n (séries qui perdront leur emplacement),
-"tasks": n, "notes": n, "expenses": n}`. L'UI l'affiche avant de confirmer.
+**`move_location`** : refuser un déplacement sous lui-même ou sous un descendant ; vérifier l'unicité du nom chez le nouveau parent.
 
-**`delete_location`** : une transaction, `DELETE FROM location WHERE location_id=?` (la cascade fait le reste ; `PRAGMA foreign_keys=ON`
-est déjà activé par `Store.write()`). Les tâches reliées via `location_task` sont supprimées par cascade **de la liaison**,
-pas de la tâche : supprimer ensuite les tâches devenues orphelines (`NOT EXISTS` dans `location_task` **et** `planting_task`), jamais celles encore liées ailleurs.
+**`location_delete_impact`** : `{"locations", "plantings", "tasks", "notes", "expenses"}` (compte l'emplacement et ses descendants).
+L'UI l'affiche avant de confirmer.
 
-**Tests** (créer, **modifier**, supprimer, lecture seule, intégrité) :
-- création d'une planche, d'un groupe ; nom en double chez un frère refusé, accepté ailleurs ;
-- `create_beds(13, 3, "T9R", 4, 0.8)` → T9R1, T9R2, T9R3 ; rappel avec le même préfixe → T9R4…
-- modification du nom **sans** toucher aux dimensions : les dimensions sont conservées ;
-- `move_location` : valide, puis refus sous un descendant ;
-- `delete_location` d'un groupe : enfants supprimés, séries **conservées** sans emplacement, récoltes intactes ;
+**`delete_location`** : une transaction, `DELETE FROM location WHERE location_id=?` (la cascade supprime enfants et liaisons ;
+`PRAGMA foreign_keys=ON` est déjà activé par `Store.write()`). Supprimer ensuite les **tâches orphelines** (plus présentes dans `location_task`
+**ni** dans `planting_task`) ; jamais une tâche encore liée ailleurs. Les séries et récoltes ne sont **jamais** supprimées.
+
+**Tests** (création, **modification**, suppression, lecture seule, intégrité) :
+- `create_locations([None], "J", 3, 8, 4)` → trois emplacements racine nommés `J`, `K`, `L` ;
+- `create_locations([13, 49], "1", 3, 4, 0.8)` → « 1, 2, 3 » sous **chacun** des deux parents ;
+- nom en double chez un frère → erreur **et aucune ligne créée** (compter avant/après) ;
+- `save_location` : renommer **sans** envoyer les dimensions → dimensions conservées ;
+- `duplicate_location(13)` : 5 emplacements copiés (groupe + 4 planches), noms `Parcelle Centre (copie)` ; une 2e copie → `(copie 2)` ;
+- `move_location` valide, puis refusé sous un descendant ;
+- `delete_location(13)` : enfants supprimés, séries **conservées** sans emplacement, récoltes intactes ;
 - tâche liée à deux emplacements : reste après suppression d'un seul ;
 - `store.read_only = True` → `QropError` pour chaque écriture ;
-- helper `_assert_db_ok(db)` (déjà dans `test_store.py`) après chaque scénario.
+- `_assert_db_ok(db)` (déjà dans `test_store.py`) après chaque scénario.
 
-Commit : `parcellaire: création, déplacement, suppression des emplacements`
+Commit : `parcellaire: création, duplication, déplacement, suppression des emplacements`
 
 ---
 
-### Étape 4 : alertes calculées par le `Store`
+### Étape 4 : affectation des séries (`Store`)
 
 ```python
-def location_alerts(self, year: int | None = None) -> dict:
-    """{"capacity": [...], "rotation": [...]} en appelant parcel_logic sur
-    location_rows() et location_occupations().
-    Pour la rotation, passer TOUTES les occupations (pas seulement celles de l'année) :
-    une alerte concerne l'année demandée si la série récente a sa planting_date dans cette année."""
+def assign_planting(self, planting_id: int, location_id: int, following: bool = False) -> list[dict]: ...
+def unassign_planting(self, planting_id: int, location_id: int | None = None) -> None: ...
+```
+
+**`assign_planting`** : lit la série (`get_planting`), ses affectations actuelles et `location_occupations()`, appelle
+`parcel_logic.distribute(...)`, puis **dans une seule transaction** écrit les lignes `planting_location` (`INSERT` ou `UPDATE` de `length` si la
+paire existe déjà). Retourne la liste `[{location_id, length}]` ajoutée. Erreur de place → `QropError` et **rien n'est écrit**.
+Une série sans dates (donc sans intervalle) → `QropError("Cette série n'a pas de dates : impossible de la placer.")`.
+
+**`unassign_planting(planting_id, location_id=None)`** : supprime la liaison pour cet emplacement (et ses descendants), ou **toutes**
+les liaisons de la série si `location_id` est `None`.
+
+> `Store.save_planting` (phase 2) écrit aussi `planting_location` : ne pas le modifier, mais vérifier par un test que les deux chemins
+> d'écriture restent cohérents (une série affectée ici puis éditée dans le plan **garde** ses longueurs par emplacement).
+
+**Tests** :
+- série de 6 m **datée de 2022** (créée par `save_planting`) sur « Parcelle Gauche » : ses 7 planches sont libres en 2022 (les séries déjà placées y sont en 2026) → 2 liaisons (4 + 2) ; relire avec `get_planting` ;
+- deuxième série qui chevauche, sur la même planche déjà pleine → `QropError("Pas assez de place…")`, base inchangée ;
+- `following=True` à partir de T2R6 : 8 m → T2R6 (4) + T2R7 (4) ; 10 m → `QropError("… il manque 2 m.")` et base inchangée ;
+- `unassign_planting(pid)` retire tout ; `unassign_planting(pid, 28)` retire seulement T1R4 ;
+- lecture seule → `QropError` ; intégrité de la base ;
+- éditer une série affectée via `save_planting` sans toucher aux emplacements → longueurs inchangées.
+
+Commit : `parcellaire: affectation et retrait des séries`
+
+---
+
+### Étape 5 : alertes (`Store`)
+
+```python
+def location_alerts(self, year: int, season: int | None = None) -> dict:
+    """{"capacity": [...], "rotation": [...]}.
+    capacity : calculée sur les occupations de la plage.
+    rotation : calculée sur TOUTES les occupations (l'historique compte), mais ne garde que les conflits
+    portés par une série de la plage (la plus récente, section 2)."""
 
 def alerts_for_planting(self, values: dict, planting_id: int | None = None) -> list[str]:
     """Phrases françaises prêtes à afficher pour une série en cours de saisie (dialogue du plan) :
-    values = {location_ids, planting_date, end_harvest_date, length, family_id}. Ne lit que la base."""
+    values = {location_ids, planting_date, end_harvest_date, length, family_id}. Ne lit que la base, n'écrit rien."""
 ```
 
-Messages (exemples exacts à produire) :
+Messages (formes exactes) :
 - `« Solanacées : déjà cultivée sur T1R4 en 2022 (rotation de 4 ans). »`
-- `« T1R4 : 7 m demandés pour 4 m de planche entre S20 et S31. »`
+- `« T1R4 : 7 m prévus pour 4 m de planche autour du 2022-05-15. »`
 
-**Tests** : scénario construit avec `save_planting` (phase 2) :
-- aubergine (Solanacées) déjà en 2022 sur la planche 28 ; ajouter une série Solanacées en 2024 sur 28 → 1 alerte de rotation,
-  en 2026 → aucune ;
-- deux séries de 3 m qui se chevauchent sur une planche de 4 m → 1 alerte de capacité ;
-- `alerts_for_planting` renvoie les mêmes problèmes **avant** l'enregistrement.
+**Tests** : scénario avec `save_planting` + `assign_planting` :
+- aubergine (Solanacées) 2022 sur la planche 28 ; ajouter une série Solanacées en 2024 sur 28 → 1 alerte de rotation ; en 2026 → aucune ;
+- deux séries de 3 m qui se chevauchent sur 4 m → 1 alerte de capacité ;
+- `alerts_for_planting` renvoie les mêmes problèmes **avant** l'enregistrement ;
+- `location_alerts(2022, 0)` ne contient pas l'alerte portée par une série d'été.
 
 Commit : `parcellaire: alertes de capacité et de rotation`
 
 ---
 
-### Étape 5 : rendu du diagramme d'occupation (`parcel_logic.py`, `plan_logic.py`)
-
-1. **Refactor minimal de `plan_logic.build_plan_svg`** : extraire la partie « mois + grille verticale » dans
-   `month_grid_svg(year: int, width: int, height: int) -> list[str]` et la faire appeler par `build_plan_svg`.
-   Aucun changement de sortie : les tests SVG existants restent verts.
-2. Ajouter dans `parcel_logic.py` :
-
-```python
-def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int, today: str,
-                         width: int = 900, row_height: int = 22) -> str:
-    """Une ligne par planche (dans l'ordre de `beds`), une barre par série posée dessus.
-    Barre = [start, end] bornée à l'année, couleur = crop_color de l'espèce.
-    Si plusieurs séries se chevauchent sur la même planche, les empiler verticalement dans la ligne
-    (sous-lignes de hauteur row_height / n) ; contour rouge si la planche est en alerte de capacité."""
-```
-
-- En-tête : `plan_logic.HEADER_HEIGHT` ; hauteur totale = `HEADER_HEIGHT + len(beds) * row_height`.
-- **Une planche = exactement `row_height` px**, même si elle contient plusieurs séries (alignement !).
-- Réutiliser `plan_logic.day_of_year_fraction` ; échapper les textes une seule fois ; `<title>` par barre :
-  `« Tomate — Cerise : 2022-05-01 → 2022-10-31 »`.
-- Ligne « aujourd'hui » rouge `#d32f2f`, comme le plan.
-
-**Tests** : hauteur du SVG = `HEADER_HEIGHT + n × 22` ; deux séries qui se chevauchent sur une même planche → deux `rect` dans la même ligne ;
-série hors année → aucune barre ; échappement de `<script>` ; planche sans série → ligne vide mais présente.
-
-Commit : `parcellaire: diagramme d'occupation des planches`
-
----
-
-### Étape 6 : page `/parcellaire` (`views_parcellaire.py`) et branchement
+### Étape 6 : page `/parcellaire`, onglet « Parcellaire » (`views_parcellaire.py`)
 
 `render()` calquée sur `views_plan.render()` : `with page_frame("parcellaire")`, `require_db()`, `ui.refreshable`.
-Trois onglets (`ui.tabs` / `ui.tab_panels`).
+Trois onglets (`ui.tabs`/`ui.tab_panels`) ; **cette étape ne fait que le premier**, les deux autres arrivent à l'étape 8.
+État : `view = {"year", "season", "search", "show_plantings": True, "edit": False, "selected": None, "picked": None}`.
 
-**Onglet « Emplacements »** (deux colonnes) :
-- Gauche : `ui.tree` construit depuis `store.location_tree()` (`node_key="location_id"`, label `nom — surface m²`).
-  Icône 🌡️ ou `ac_unit`/`home` pour les serres. Bouton « Nouvel emplacement » et « Créer des planches… ».
-- Droite : détail de l'emplacement sélectionné : nom, parent, dimensions, surface, surface avec allées, séries de l'année
-  (liste), boutons Modifier, Déplacer, Supprimer.
-- Dialogue d'édition : nom, longueur, largeur, allée (cm), serre ; avec aperçu de la surface en direct.
-- Dialogue « Créer des planches » : parent (select, par défaut l'élément sélectionné), nombre, préfixe, longueur, largeur, allée.
-- Supprimer : afficher `location_delete_impact` dans `ui_kit.confirm`
-  (« 5 emplacement(s), 3 série(s) perdront leur emplacement… »).
-- Tout bouton d'écriture désactivé si `not store.writable`.
+**Barre** (comme Qrop) : case « Séries à placer » ; champ de recherche ; flèches `«` `‹` `›` `»` = année précédente, saison précédente,
+saison suivante, année suivante (libellé « 2022 · Printemps ») ; bouton « Mode édition » (désactivé si `not store.writable`).
 
-**Onglet « Occupation »** :
-- Sélecteur d'année (`‹ année ›`, année par défaut = `store.default_plan_year()`), filtre « groupe » (racine).
-- Colonne gauche : **une ligne par planche, `ROW_HEIGHT` px, espaceur `plan_logic.HEADER_HEIGHT` en haut, aucune autre ligne**
-  (leçon n°1). Libellé = chemin (« Parcelle Centre › T1R1 »), tronqué. SVG à droite dans un conteneur `overflow-x:auto`.
-- Clic sur une barre : non nécessaire ; clic sur le libellé → sélectionne l'emplacement dans l'onglet Emplacements.
+**Panneau des emplacements** (gauche) :
+- une ligne par emplacement, indentée selon `depth`, **fond coloré selon le niveau pour les groupes** (jaune pâle niveau 0, puis plus clair),
+  **fond blanc pour les planches** ;
+- à droite de chaque ligne : place restante (« 1 m libres » ou « complet »), icône ⚠ **conflit** (infobulle = liste des alertes de l'emplacement
+  pour la saison), icône 🕘 **historique** (ouvre un dialogue avec `location_history`) ;
+- sous le nom : pastilles des séries de la saison (couleur `crop_color`, texte « Espèce — variété · n m », clic = désaffecter avec confirmation) ;
+- clic sur une ligne = la sélectionne (utile pour le mode édition) ;
+- **chaque ligne fait la même hauteur** et reste lisible : pas de table imbriquée (les groupes pliables ne sont pas requis).
 
-**Onglet « Assolement »** :
-- Tableau HTML (ou `ui.table`) : lignes = planches, colonnes = années (de la plus ancienne à la plus récente occupation, +1 an),
-  cellule = noms des espèces de l'année, fond = `family.color` (clair), **bordure rouge** si une alerte de rotation ou de capacité
-  concerne la case, infobulle = texte de l'alerte.
-- Légende des familles ; compteur « N alerte(s) ».
+**Panneau des séries à placer** (droite, masquable par la case) :
+- `store.plantings_to_place(year, season, search)` ; chaque carte : « Espèce — variété », dates, `reste X m`, couleur d'espèce ;
+- clic sur une carte = la **choisit** (`view["picked"]`, surbrillance) ; clic à nouveau = annule ;
+- quand une série est choisie, chaque ligne d'emplacement affiche deux boutons : **« Placer ici »** et **« Placer ici et suivants »** ;
+  les boutons sont **grisés** avec l'infobulle « Pas de place » si `parcel_logic.free_length(...) <= 0` sur toutes les planches cibles ;
+- clic sur un bouton → `store.assign_planting(...)` dans `try/except QropError` → `notify_error(e)` ou `ui.notify(...)` puis `content.refresh()`.
+
+**Mode édition** (barre d'outils en plus) :
+- « Ajouter des emplacements » (racine) et « Ajouter des sous-emplacements » (sous l'emplacement **ou les emplacements cochés**) →
+  dialogue : nom, longueur, largeur, nombre + **aperçu des noms générés** (`generate_names`) ; erreurs en rouge dans le dialogue ;
+- « Dupliquer », « Modifier » (nom, longueur, largeur, allée en cm, serre ; aperçu de la surface), « Déplacer » (select du nouveau parent, racine possible),
+  « Supprimer » (`ui_kit.confirm` affichant `location_delete_impact`) ;
+- les cases à cocher n'apparaissent qu'en mode édition (`ui.checkbox` par ligne, état dans `view["checked"]`).
 
 **Branchement `main.py`** :
 - supprimer la clé `"parcellaire"` de `PLACEHOLDERS` **et** de la boucle `for _key, _route in (...)` ;
 - ajouter `@ui.page("/parcellaire") @secured def parcellaire(): views_parcellaire.render()` et l'import.
 
 **Tests UI** (`test_ui.py`, utilisateur NiceGUI) :
-- `/parcellaire` s'ouvre, affiche les 5 groupes racine (Parcelle Centre, Parcelle Gauche, serre, Zone F, Zone Bois) ;
-- sélectionner T1R4 affiche ses 2 séries ;
-- créer un emplacement via le dialogue puis le retrouver dans l'arbre et en base (helper `q(db, ...)`) ;
-- supprimer un groupe : message d'impact, puis arbre mis à jour ;
+- `/parcellaire` s'ouvre et affiche « Parcelle Centre », « Zone Bois » ; en saison 1 de 2022 la laitue de T1R4 apparaît ;
+- changer d'année/saison met à jour les pastilles ;
+- choisir une série puis « Placer ici » sur une planche libre crée la liaison (vérifier en base avec `q(db, ...)`) ;
+- placer sur une planche pleine : message d'erreur, base inchangée ;
+- « Placer ici » sur un groupe répartit sur plusieurs planches ;
+- mode édition : ajouter 3 sous-emplacements « 1 » à deux parents cochés → 6 lignes en base ; dupliquer ; supprimer avec message d'impact ;
 - lecture seule : boutons d'écriture désactivés ;
-- onglet Assolement : une alerte visible après avoir créé le scénario de rotation (étape 4).
-- Vérifier que `/taches` et `/semences` affichent toujours leur « Module prévu en phase… » (la boucle de `main.py` a changé).
+- `/taches` et `/semences` affichent toujours « Module prévu en phase… ».
 
-Commit : `parcellaire: page /parcellaire (emplacements, occupation, assolement)`
+Commit : `parcellaire: page /parcellaire (vue parcellaire, affectation, édition)`
 
 ---
 
@@ -402,29 +489,69 @@ Commit : `parcellaire: page /parcellaire (emplacements, occupation, assolement)`
 
 Dans le dialogue de série :
 1. Le sélecteur « Emplacements » propose **les planches uniquement** (`is_leaf`), libellé = `path`, groupé par racine ;
-   conserver la sélection existante même si elle pointe sur un groupe (ne pas la perdre à l'édition).
-2. Sous l'aperçu des dates, afficher en orange les phrases de `store.alerts_for_planting(...)` (recalculées à chaque changement
-   de date, de durée, de longueur ou d'emplacement). Les alertes **informent** : elles n'empêchent pas l'enregistrement.
-3. Afficher « Libre sur la planche : X m » quand un seul emplacement est choisi (`bed_length` moins la somme des longueurs qui se chevauchent).
+   **conserver** la sélection existante même si elle pointe sur un groupe (ne pas la perdre à l'édition).
+2. Sous l'aperçu des dates, afficher en orange les phrases de `store.alerts_for_planting(...)`, recalculées à chaque changement de date, de durée,
+   de longueur ou d'emplacement. Les alertes **informent** : elles n'empêchent pas l'enregistrement.
+3. Afficher « Libre sur la planche : X m » quand un seul emplacement est choisi (`parcel_logic.free_length`).
 4. Conserver les longueurs par emplacement (`locations_from_form` existe déjà) : ne pas réintroduire la régression de la phase 2.
 
-**Tests** : le dialogue propose T1R1 et pas « Parcelle Centre » ; une alerte de rotation apparaît pour le scénario de l'étape 4 ;
+**Tests** : le dialogue propose T1R1 et pas « Parcelle Centre » ; une alerte de rotation apparaît pour le scénario de l'étape 5 ;
 enregistrer malgré l'alerte réussit.
 
 Commit : `plan: emplacements (planches) et alertes dans le dialogue de série`
 
 ---
 
-### Étape 8 : finitions
+### Étape 8 : onglets « Occupation » et « Assolement » (améliorations)
 
-1. README : section « Parcellaire et assolement » (5 à 8 lignes) **et** rappel pour le déploiement Docker : le code vit dans le
-   volume `qrop_source`, initialisé une seule fois ; après une mise à jour, remplacer les fichiers par SFTP puis redémarrer `app`
+1. **Refactor minimal de `plan_logic.build_plan_svg`** : extraire « mois + grille verticale » dans
+   `month_grid_svg(year: int, width: int, height: int) -> list[str]`, appelée par `build_plan_svg`. Sortie identique : les tests SVG existants restent verts.
+2. Dans `parcel_logic.py` :
+
+```python
+def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int, today: str,
+                         width: int = 900, row_height: int = 22) -> str: ...
+```
+- une ligne par planche (ordre de `beds`), une barre par série (couleur `crop_color`) bornée à l'année ;
+- **une planche = exactement `row_height` px**, même si plusieurs séries s'y chevauchent (sous-lignes de `row_height / n`) ;
+- hauteur totale = `plan_logic.HEADER_HEIGHT + len(beds) * row_height` ; contour rouge si alerte de capacité ;
+- `<title>` par barre ; texte échappé **une seule fois** ; ligne « aujourd'hui » `#d32f2f`.
+3. **Onglet Occupation** : sélecteur d'année + filtre de groupe ; colonne de gauche = **une ligne par planche, `ROW_HEIGHT` px,
+   espaceur `plan_logic.HEADER_HEIGHT` en haut, rien d'autre** (leçon n°1) ; SVG à droite en largeur fixe dans un conteneur `overflow-x:auto`.
+4. **Onglet Assolement** : tableau planches × années (de la plus ancienne occupation à l'année suivante la plus récente) ; cellule = espèces,
+   fond = couleur de famille (clair), **bordure rouge** si alerte de rotation/capacité, infobulle = texte ; légende des familles ; compteur d'alertes.
+
+**Tests** : hauteur du SVG ; deux séries chevauchantes sur une planche = deux `rect` dans la même ligne ; série hors année → aucune barre ;
+échappement de `<script>` ; planche vide = ligne présente ; test UI : l'onglet Assolement montre une bordure d'alerte après le scénario de rotation.
+
+Commit : `parcellaire: onglets occupation et assolement`
+
+---
+
+### Étape 9 (bonus) : glisser-déposer
+
+À ne faire que si les étapes 1 à 8 sont **vertes et fusionnées**. Même comportement que le cliquer-placer, sans nouvelle logique serveur :
+- cartes de séries : `.props("draggable=true")` ; `on("dragstart", ...)` mémorise `view["picked"]` côté serveur ;
+- lignes d'emplacements : `.on("dragover.prevent", ...)` et `.on("drop", handler, args=["ctrlKey"])` ;
+- le gestionnaire appelle `store.assign_planting(picked, location_id, following=e.args["ctrlKey"])` ;
+- survol : afficher en infobulle les dates de plantation et de fin de récolte (équivalent des « deux barres » de Qrop).
+Tester par appel direct du gestionnaire (le glisser réel n'est pas testable avec l'utilisateur simulé).
+
+Commit : `parcellaire: glisser-déposer des séries`
+
+---
+
+### Étape 10 : finitions
+
+1. **Raccourcis** (comme Qrop, dans la vue Parcellaire uniquement) : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année
+   (`ui.keyboard`, voir `ui_kit.py` ligne ~138 pour le motif ; ne pas entrer en conflit avec `Ctrl+1…6` déjà utilisés). Mettre à jour le texte de `ui_kit.about()`.
+2. README : section « Parcellaire et assolement » (5 à 8 lignes) **et** rappel pour le déploiement Docker : le code vit dans le volume
+   `qrop_source`, initialisé une seule fois ; après une mise à jour, remplacer les fichiers par SFTP puis redémarrer `app`
    (ne jamais utiliser `docker compose down -v`, il efface aussi la base).
-2. Impression : `@media print` existe déjà ; vérifier que les trois onglets s'impriment (masquer les boutons avec `no-print`).
-3. `docs/QUESTIONS.md` : consigner la règle de rotation (section 2) et toute autre hypothèse prise.
-4. Mettre à jour le texte « Raccourcis » de `ui_kit.about()` seulement si nécessaire (Ctrl/Alt+3 mène déjà à `/parcellaire`).
+3. Impression : `@media print` existe déjà ; masquer les boutons avec `no-print`.
+4. `docs/QUESTIONS.md` : consigner la règle de rotation (section 2), les saisons de 3 mois, le nommage libre avec espace, et toute autre hypothèse.
 
-Commit : `parcellaire: finitions, README, questions ouvertes`
+Commit : `parcellaire: raccourcis, finitions, README, questions ouvertes`
 
 ---
 
@@ -433,20 +560,26 @@ Commit : `parcellaire: finitions, README, questions ouvertes`
 - [ ] `pytest` entièrement vert (anciens et nouveaux tests).
 - [ ] `PRAGMA integrity_check` = `ok` et `PRAGMA foreign_key_check` vide après chaque scénario d'écriture.
 - [ ] `user_version` inchangé, aucun changement de schéma ; la base reste ouvrable dans Qrop.
-- [ ] `/parcellaire` : arbre de 24 emplacements, surface totale des planches **89,8 m²** sur `qrop.db`.
-- [ ] Créer, renommer, déplacer, supprimer un emplacement fonctionne ; la suppression ne supprime jamais de série ni de récolte.
-- [ ] Une alerte de rotation et une de capacité sont produites sur les scénarios de test, et affichées dans l'onglet Assolement
-  et dans le dialogue de série.
+- [ ] `/parcellaire` : 24 emplacements, surface totale des planches **89,8 m²** sur `qrop.db`.
+- [ ] **Comme dans Qrop** : navigation année/saison ; panneau des séries à placer avec recherche ; affectation d'une série à une planche,
+  à un groupe (répartition automatique) et « et suivants » ; impossibilité de placer sans place libre ; icônes de conflit et d'historique.
+- [ ] Ajouter des emplacements et des sous-emplacements (plusieurs parents à la fois), nommage automatique numérique / lettres / libre,
+  dupliquer, modifier, déplacer, supprimer ; la suppression ne supprime jamais de série ni de récolte.
+- [ ] Une alerte de rotation et une de capacité sont produites sur les scénarios de test ; elles s'affichent dans la vue Parcellaire,
+  l'onglet Assolement et le dialogue de série du plan.
 - [ ] **Alignement vérifié** : dans l'onglet Occupation, chaque libellé est en face de sa ligne d'occupation
   (même hauteur de ligne, même espaceur d'en-tête).
 - [ ] Interface entièrement en français ; texte de la base échappé une seule fois dans les SVG.
+- [ ] `docs/QUESTIONS.md` consigne la règle de rotation (non vérifiée) et les hypothèses de saisons.
 
 ## 7. Pièges à éviter (rappel)
 
 - Les dimensions d'un **groupe** ne servent à rien : calculer depuis les feuilles.
 - `path_width` est en **centimètres**, `bed_width` en **mètres**.
-- `bed_length` est un `INTEGER` : ne pas stocker de décimales.
+- `bed_length` et `planting_location.length` sont des **entiers** ; `planting.length` est un réel : arrondir au mètre supérieur sur le dernier emplacement.
 - `planting_view` est en lecture seule et regroupe par série : ne pas l'utiliser pour `planting_location.length`.
+- Les **saisons** n'existent pas dans la base : état de l'interface uniquement, ne rien écrire.
+- Une écriture d'affectation est **tout ou rien** : une erreur de place ne doit laisser aucune ligne partielle.
 - Supprimer un emplacement supprime ses descendants : toujours afficher l'impact avant de confirmer.
 - Un `ON DELETE CASCADE` ne supprime pas les **tâches** liées, seulement la liaison : nettoyer les orphelines avec prudence.
 - Cycles dans `parent_id` possibles sur une base corrompue : la lecture ne doit jamais boucler.
