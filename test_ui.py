@@ -43,6 +43,12 @@ async def test_navigation_placeholders(user: User, db):
     await user.should_see("streamlit run app.py")
 
 
+async def test_plan_page_opens_on_default_year(user: User, db):
+    await user.open("/plan")
+    await user.should_see("2022")
+    await user.should_see("34 série(s)")
+
+
 async def test_search_filters_the_list(user: User, db):
     await user.open("/recoltes")
     search = next(i for i in user.find(kind=ui.input).elements if i.props.get("placeholder") == "Rechercher…")
