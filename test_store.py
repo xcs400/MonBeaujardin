@@ -276,3 +276,114 @@ def test_plan_write_refused_when_read_only(db):
         s.save_planting(_plan_values())
     with pytest.raises(QropError):
         s.delete_planting(1)
+
+
+def test_location_read_methods_and_season_filters(db):
+    s = Store(db)
+    tree = s.location_tree()
+    assert len(tree) == 24
+    assert round(sum(row["area"] or 0 for row in tree if row["is_leaf"]), 1) == 89.8
+    assert s.get_location(28)["usage"]["series"] == 2
+    assert s.get_location(99999) is None
+    centre = next(row for row in s.list_locations() if row["location_id"] == 20)
+    assert centre["path"] == "Parcelle Centre › T1R1"
+    assert centre["depth"] == 1 and centre["is_leaf"]
+    spring = [row for row in s.location_occupations(2022, 0)
+              if row["location_id"] == 28]
+    assert [row["crop"] for row in spring] == ["Laitue"]
+    summer = [row for row in s.location_occupations(2022, 2)
+              if row["location_id"] == 28]
+    assert [row["crop"] for row in summer] == ["Aubergine"]
+    assert len(s.location_history(28)) == 2
+    not_placed = s.plantings_to_place(2022)
+    assert all(row["planting_id"] != 1 for row in not_placed)
+    assert all(row["to_place"] > 0 for row in not_placed)
+    assert any(row["crop"] == "Tomate" for row in s.plantings_to_place(2022, search="tomate"))
+
+
+def test_location_crud_is_transactional_and_preserves_unedited_fields(db):
+    s = Store(db)
+    ids = s.create_locations([None], "J", 3, 8, 4)
+    assert [rows(db, "SELECT name FROM location WHERE location_id=?", lid)[0][0]
+            for lid in ids] == ["J", "K", "L"]
+    before = rows(db, "SELECT COUNT(*) FROM location")[0][0]
+    with pytest.raises(QropError, match="existe déjà"):
+        s.create_locations([None], "J", 1, 4, 0.8)
+    assert rows(db, "SELECT COUNT(*) FROM location")[0][0] == before
+    s.save_location({"name": "T1R1 modifiée"}, 20)
+    assert rows(db, "SELECT name,bed_length,bed_width FROM location WHERE location_id=20")[0] == (
+        "T1R1 modifiée", 4, 0.8)
+    duplicated = s.duplicate_location(13)
+    assert rows(db, "SELECT name FROM location WHERE location_id=?", duplicated)[0][0] == \
+        "Parcelle Centre (copie)"
+    assert rows(db, "SELECT COUNT(*) FROM location WHERE parent_id=?", duplicated)[0][0] == 4
+    duplicate_again = s.duplicate_location(13)
+    assert rows(db, "SELECT name FROM location WHERE location_id=?", duplicate_again)[0][0] == \
+        "Parcelle Centre (copie 2)"
+    new_children = s.create_locations([13, 49], "1", 2, 4, 0.8)
+    assert len(new_children) == 4
+    s.move_location(20, 49)
+    with pytest.raises(QropError, match="sous lui-même"):
+        s.move_location(49, 20)
+    _assert_db_ok(db)
+
+
+def test_location_assignment_removal_and_read_only(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(length=6, planting_date="2022-06-01"))
+    placement = s.assign_planting(pid, 49)
+    assert placement == [{"location_id": 50, "length": 4}, {"location_id": 51, "length": 2}]
+    assert [entry["length"] for entry in s.get_planting(pid)["emplacements"]] == [4.0, 2.0]
+    s.save_planting(_plan_values(length=6, planting_date="2022-06-01",
+                                 locations=[{"location_id": 50, "length": 4},
+                                            {"location_id": 51, "length": 2}]),
+                    planting_id=pid)
+    assert [entry["length"] for entry in s.get_planting(pid)["emplacements"]] == [4.0, 2.0]
+    s.unassign_planting(pid, 50)
+    assert [entry["location_id"] for entry in s.get_planting(pid)["emplacements"]] == [51]
+    s.unassign_planting(pid)
+    assert s.get_planting(pid)["emplacements"] == []
+    readonly = Store(db, read_only=True)
+    with pytest.raises(QropError):
+        readonly.create_locations([None], "X", 1, 4, 1)
+    _assert_db_ok(db)
+
+
+def test_location_delete_keeps_plantings_and_harvests(db):
+    s = Store(db)
+    impact = s.location_delete_impact(13)
+    assert impact["locations"] == 5 and impact["plantings"] == 5
+    before_harvests = rows(db, "SELECT COUNT(*) FROM harvest")[0][0]
+    s.delete_location(13)
+    assert rows(db, "SELECT COUNT(*) FROM location WHERE location_id IN (13,20,26,27,28)")[0][0] == 0
+    assert rows(db, "SELECT COUNT(*) FROM planting WHERE planting_id IN (1,17)")[0][0] == 2
+    assert rows(db, "SELECT COUNT(*) FROM planting_location WHERE location_id IN (13,20,26,27,28)")[0][0] == 0
+    assert rows(db, "SELECT COUNT(*) FROM harvest")[0][0] == before_harvests
+    _assert_db_ok(db)
+
+
+def test_location_alerts_cover_capacity_and_rotation(db):
+    s = Store(db)
+    values = _plan_values(crop_id=29, variety_id=34, planting_date="2024-05-01",
+                          length=3, locations=[])
+    preview = s.alerts_for_planting({
+        "location_ids": [28], "planting_date": "2024-05-01",
+        "end_harvest_date": "2024-08-01", "length": 3, "family_id": 8,
+    })
+    assert any("Solanacées" in item and "2022" in item for item in preview)
+    first = s.save_planting({**values, "locations": [{"location_id": 28, "length": 3}]})
+    second_preview = s.alerts_for_planting({
+        "location_ids": [28], "planting_date": "2024-06-01",
+        "end_harvest_date": "2024-09-01", "length": 3, "family_id": 8,
+    })
+    assert any("6 m prévus pour 4 m" in item for item in second_preview)
+    second = s.save_planting({
+        **_plan_values(crop_id=29, variety_id=34, planting_date="2024-06-01",
+                       length=3, locations=[{"location_id": 28, "length": 3}])
+    })
+    alerts = s.location_alerts(2024)
+    assert len(alerts["capacity"]) == 1
+    assert {first, second}.issubset(set(alerts["capacity"][0]["planting_ids"]))
+    assert any(item["planting_id"] == first for item in alerts["rotation"])
+    assert s.location_alerts(2024, 0)["capacity"] == []
+    _assert_db_ok(db)

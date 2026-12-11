@@ -67,3 +67,16 @@ Les tests utilisent une copie de `qrop.db` comme base de données de test.
 La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs
 périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
 dupliquer ou supprimer une série et d'ajouter des notes, sans modifier le schéma Qrop.
+
+## Parcellaire et assolement
+
+La page **Parcellaire** affiche l'arbre des emplacements, les séries de chaque saison,
+les séries restant à placer, ainsi que l'historique et les alertes de capacité et de rotation.
+Une série peut être répartie sur un groupe de planches ou sur les emplacements suivants.
+Le mode édition permet d'ajouter, modifier, déplacer, dupliquer et supprimer des emplacements.
+Les onglets **Occupation** et **Assolement** montrent respectivement le calendrier annuel et
+les cultures par planche et par année. Le schéma SQLite Qrop n'est pas modifié.
+
+Dans Docker, le code est conservé dans `qrop_source`, initialisé une seule fois.
+Après une mise à jour, remplacez les fichiers via SFTP puis redémarrez le service `app` ;
+ne lancez pas `docker compose down -v`, qui supprimerait aussi la base et les volumes.

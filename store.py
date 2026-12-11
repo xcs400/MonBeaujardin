@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sqlite3
+import unicodedata
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -518,11 +519,427 @@ class Store:
     def list_locations(self) -> list[dict]:
         with self.read() as con:
             rows = con.execute("""
-                SELECT l.location_id, l.name, p.name AS parent_name
-                FROM location l LEFT JOIN location p ON p.location_id=l.parent_id
-                ORDER BY COALESCE(p.name,''), l.name
+                WITH RECURSIVE tree(location_id, name, parent_id, depth, path, root_id) AS (
+                    SELECT location_id, name, parent_id, 0, name, location_id
+                    FROM location WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT l.location_id, l.name, l.parent_id, t.depth+1,
+                           t.path || ' › ' || l.name, t.root_id
+                    FROM location l JOIN tree t ON l.parent_id=t.location_id
+                )
+                SELECT t.location_id, t.name, p.name AS parent_name, t.path, t.depth,
+                       NOT EXISTS (SELECT 1 FROM location k WHERE k.parent_id=t.location_id) AS is_leaf
+                FROM tree t LEFT JOIN location p ON p.location_id=t.parent_id
+                ORDER BY t.root_id, t.path
             """).fetchall()
         return [dict(r) for r in rows]
+
+    def location_rows(self) -> list[dict]:
+        with self.read() as con:
+            rows = con.execute("""
+                WITH RECURSIVE tree(location_id, name, parent_id, depth, path, root_id) AS (
+                    SELECT location_id, name, parent_id, 0, name, location_id
+                    FROM location WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT l.location_id, l.name, l.parent_id, t.depth+1,
+                           t.path || ' › ' || l.name, t.root_id
+                    FROM location l JOIN tree t ON l.parent_id=t.location_id
+                )
+                SELECT t.*, l.bed_length, l.bed_width, l.path_width, l.surface, l.greenhouse,
+                       NOT EXISTS (SELECT 1 FROM location k WHERE k.parent_id=t.location_id) AS is_leaf
+                FROM tree t JOIN location l USING (location_id)
+                ORDER BY t.root_id, t.path
+            """).fetchall()
+        return [dict(row) for row in rows]
+
+    def location_tree(self) -> list[dict]:
+        import parcel_logic
+        return parcel_logic.build_tree(self.location_rows())
+
+    def get_location(self, location_id: int) -> dict | None:
+        rows = self.location_tree()
+        location = next((dict(row) for row in rows
+                         if int(row["location_id"]) == int(location_id)), None)
+        if location is None:
+            return None
+        import parcel_logic
+        ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
+        with self.read() as con:
+            marks = ",".join("?" for _ in ids)
+            usage = {
+                "plantings": con.execute(
+                    f"SELECT COUNT(DISTINCT planting_id) FROM planting_location "
+                    f"WHERE location_id IN ({marks})", tuple(ids)).fetchone()[0],
+                "tasks": con.execute(
+                    f"SELECT COUNT(DISTINCT task_id) FROM location_task "
+                    f"WHERE location_id IN ({marks})", tuple(ids)).fetchone()[0],
+                "notes": con.execute(
+                    f"SELECT COUNT(DISTINCT note_id) FROM location_note "
+                    f"WHERE location_id IN ({marks})", tuple(ids)).fetchone()[0],
+            }
+            usage["series"] = usage["plantings"]
+        location["usage"] = usage
+        return location
+
+    def location_occupations(self, year: int | None = None,
+                             season: int | None = None) -> list[dict]:
+        import parcel_logic
+        sql = """
+            SELECT pl.planting_id, pl.location_id,
+                   COALESCE(pl.length, pv.length) AS length,
+                   pv.planting_date AS start, pv.end_harvest_date AS end,
+                   pv.crop, pv.crop_color, pv.variety, pv.family_id, pv.family,
+                   pv.family_color, pv.family_interval AS interval, pv.finished
+            FROM planting_location pl
+            JOIN planting_view pv USING (planting_id)
+            ORDER BY pl.location_id, pv.planting_date, pl.planting_id
+        """
+        with self.read() as con:
+            result = [dict(row) for row in con.execute(sql)]
+        if year is None and season is None:
+            return result
+        if season is not None and year is None:
+            raise QropError("Une année est nécessaire pour filtrer par saison.")
+        if season is not None:
+            period = parcel_logic.season_range(int(year), int(season))
+        else:
+            period = (f"{int(year)}-01-01", f"{int(year)}-12-31")
+        return [row for row in result if row["start"] and row["end"]
+                and parcel_logic.overlaps((str(row["start"])[:10], str(row["end"])[:10]), period)]
+
+    def plantings_to_place(self, year: int, season: int | None = None,
+                           search: str = "", include_placed: bool = False) -> list[dict]:
+        import parcel_logic
+        if season is not None:
+            period = parcel_logic.season_range(year, season)
+        else:
+            period = (f"{int(year)}-01-01", f"{int(year)}-12-31")
+        with self.read() as con:
+            rows = [dict(row) for row in con.execute("""
+                SELECT pv.planting_id, pv.crop, pv.crop_color, pv.variety, pv.family,
+                       pv.family_id, pv.family_interval, pv.planting_date AS start,
+                       pv.end_harvest_date AS end, pv.length, pv.finished,
+                       COALESCE((SELECT SUM(pl.length) FROM planting_location pl
+                                 WHERE pl.planting_id=pv.planting_id), 0) AS placed_length,
+                       (SELECT group_concat(l.name, ', ') FROM planting_location pl
+                        JOIN location l USING (location_id)
+                        WHERE pl.planting_id=pv.planting_id) AS assigned_names
+                FROM planting_view pv
+                ORDER BY pv.crop COLLATE NOCASE, pv.planting_date, pv.planting_id
+            """)]
+            assignments = {}
+            for row in con.execute("""
+                    SELECT planting_id, location_id, length FROM planting_location
+                    ORDER BY location_id"""):
+                assignments.setdefault(int(row["planting_id"]), []).append(dict(row))
+        normalized = unicodedata.normalize("NFKD", search.strip().casefold())
+        normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+        result = []
+        for row in rows:
+            if row["start"] and row["end"]:
+                if not parcel_logic.overlaps((str(row["start"])[:10], str(row["end"])[:10]), period):
+                    continue
+            row["start"] = str(row["start"])[:10] if row["start"] else None
+            row["end"] = str(row["end"])[:10] if row["end"] else None
+            row["assigned"] = assignments.get(int(row["planting_id"]), [])
+            row["to_place"] = max(0.0, float(row.get("length") or 0) -
+                                  float(row.get("placed_length") or 0))
+            if not include_placed and row["to_place"] <= 0:
+                continue
+            haystack = " ".join(str(row.get(key) or "") for key in ("crop", "variety", "family"))
+            haystack = unicodedata.normalize("NFKD", haystack.casefold())
+            haystack = "".join(c for c in haystack if not unicodedata.combining(c))
+            if normalized and normalized not in haystack:
+                continue
+            result.append(row)
+        return result
+
+    def location_history(self, location_id: int) -> list[dict]:
+        import parcel_logic
+        rows = self.location_tree()
+        if int(location_id) not in {int(row["location_id"]) for row in rows}:
+            return []
+        ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
+        marks = ",".join("?" for _ in ids)
+        with self.read() as con:
+            return [dict(row) for row in con.execute(f"""
+                SELECT pl.planting_id, pv.crop, pv.variety, pv.family, pv.planting_date,
+                       pv.end_harvest_date, l.name AS location_name
+                FROM planting_location pl JOIN location l USING (location_id)
+                JOIN planting_view pv USING (planting_id)
+                WHERE pl.location_id IN ({marks})
+                ORDER BY pv.planting_date DESC, pl.planting_id DESC
+            """, tuple(ids))]
+
+    @staticmethod
+    def _location_value(value, label: str, kind: str):
+        if value in (None, ""):
+            return None
+        try:
+            parsed = int(value) if kind == "int" else float(value)
+        except (TypeError, ValueError):
+            raise QropError(f"{label} invalide.") from None
+        if kind == "int" and float(value) != parsed:
+            raise QropError(f"{label} invalide.")
+        if parsed < 0:
+            raise QropError(f"{label} ne peut pas être négatif.")
+        return parsed
+
+    def create_locations(self, parent_ids: list[int | None], base_name: str, count: int,
+                         bed_length: int | None, bed_width: float | None) -> list[int]:
+        import parcel_logic
+        names = parcel_logic.generate_names(base_name, count)
+        length = self._location_value(bed_length, "Longueur", "int")
+        width = self._location_value(bed_width, "Largeur", "float")
+        parent_ids = list(dict.fromkeys(parent_ids))
+        if not parent_ids:
+            raise QropError("Choisis au moins un emplacement parent.")
+        ids: list[int] = []
+        with self.write() as con:
+            for parent_id in parent_ids:
+                if parent_id is not None and con.execute(
+                        "SELECT 1 FROM location WHERE location_id=?", (parent_id,)).fetchone() is None:
+                    raise QropError("L'emplacement parent n'existe plus.")
+                for name in names:
+                    duplicate = con.execute(
+                        "SELECT 1 FROM location WHERE name=? AND parent_id IS ?",
+                        (name, parent_id)).fetchone()
+                    if duplicate:
+                        raise QropError(f"Ce nom existe déjà ici : « {name} ».")
+                greenhouse = (con.execute("SELECT greenhouse FROM location WHERE location_id=?",
+                                          (parent_id,)).fetchone()[0] if parent_id is not None else 0)
+                for name in names:
+                    cur = con.execute("""
+                        INSERT INTO location (name, bed_length, bed_width, parent_id, greenhouse)
+                        VALUES (?,?,?,?,?)
+                    """, (name, length, width, parent_id, greenhouse))
+                    ids.append(cur.lastrowid)
+        return ids
+
+    def save_location(self, values: dict, location_id: int) -> int:
+        allowed = {"name", "bed_length", "bed_width", "path_width", "surface", "greenhouse"}
+        data = {}
+        for key in allowed.intersection(values):
+            value = values[key]
+            if key == "name":
+                value = str(value or "").strip()
+                if not value:
+                    raise QropError("« Nom » est obligatoire.")
+            elif key == "greenhouse":
+                value = 1 if value else 0
+            else:
+                value = self._location_value(value, {
+                    "bed_length": "Longueur", "bed_width": "Largeur",
+                    "path_width": "Largeur d'allée", "surface": "Surface",
+                }[key], "int" if key in ("bed_length", "path_width") else "float")
+            data[key] = value
+        if not data:
+            return int(location_id)
+        with self.write() as con:
+            row = con.execute("SELECT parent_id FROM location WHERE location_id=?",
+                              (location_id,)).fetchone()
+            if row is None:
+                raise QropError("Cet emplacement n'existe plus.")
+            if "name" in data and con.execute(
+                    "SELECT 1 FROM location WHERE name=? AND parent_id IS ? AND location_id<>?",
+                    (data["name"], row["parent_id"], location_id)).fetchone():
+                raise QropError(f"Ce nom existe déjà ici : « {data['name']} ».")
+            con.execute(f"UPDATE location SET {','.join(f'{key}=?' for key in data)} "
+                        "WHERE location_id=?", (*data.values(), location_id))
+        return int(location_id)
+
+    def duplicate_location(self, location_id: int) -> int:
+        with self.write() as con:
+            source = con.execute("SELECT * FROM location WHERE location_id=?",
+                                 (location_id,)).fetchone()
+            if source is None:
+                raise QropError("Cet emplacement n'existe plus.")
+            root = dict(source)
+            existing_names = {r[0] for r in con.execute(
+                "SELECT name FROM location WHERE parent_id IS ?", (root["parent_id"],))}
+            base, name, number = f"{root['name']} (copie)", f"{root['name']} (copie)", 2
+            while name in existing_names:
+                name = f"{base[:-1]} {number})"
+                number += 1
+            root["name"] = name
+            cur = con.execute("""
+                INSERT INTO location(name,bed_length,bed_width,path_width,surface,parent_id,greenhouse)
+                VALUES(?,?,?,?,?,?,?)
+            """, tuple(root[key] for key in
+                       ("name", "bed_length", "bed_width", "path_width", "surface", "parent_id", "greenhouse")))
+            new_root = cur.lastrowid
+            pending = [(int(location_id), new_root)]
+            while pending:
+                original_parent, copied_parent = pending.pop()
+                child_rows = con.execute("SELECT * FROM location WHERE parent_id=? "
+                                         "ORDER BY location_id", (original_parent,)).fetchall()
+                for child in child_rows:
+                    child = dict(child)
+                    cur = con.execute("""
+                        INSERT INTO location(name,bed_length,bed_width,path_width,surface,parent_id,greenhouse)
+                        VALUES(?,?,?,?,?,?,?)
+                    """, (child["name"], child["bed_length"], child["bed_width"], child["path_width"],
+                          child["surface"], copied_parent, child["greenhouse"]))
+                    pending.append((child["location_id"], cur.lastrowid))
+        return new_root
+
+    def move_location(self, location_id: int, new_parent_id: int | None) -> None:
+        import parcel_logic
+        rows = self.location_tree()
+        if int(location_id) not in {int(row["location_id"]) for row in rows}:
+            raise QropError("Cet emplacement n'existe plus.")
+        if new_parent_id is not None and int(new_parent_id) in {
+                int(location_id), *parcel_logic.descendants(rows, location_id)}:
+            raise QropError("Un emplacement ne peut pas être déplacé sous lui-même.")
+        with self.write() as con:
+            row = con.execute("SELECT name FROM location WHERE location_id=?",
+                              (location_id,)).fetchone()
+            if new_parent_id is not None and con.execute(
+                    "SELECT 1 FROM location WHERE location_id=?", (new_parent_id,)).fetchone() is None:
+                raise QropError("Le nouvel emplacement parent n'existe plus.")
+            if con.execute("SELECT 1 FROM location WHERE name=? AND parent_id IS ? AND location_id<>?",
+                           (row["name"], new_parent_id, location_id)).fetchone():
+                raise QropError(f"Ce nom existe déjà ici : « {row['name']} ».")
+            con.execute("UPDATE location SET parent_id=? WHERE location_id=?",
+                        (new_parent_id, location_id))
+
+    def location_delete_impact(self, location_id: int) -> dict:
+        import parcel_logic
+        rows = self.location_tree()
+        if int(location_id) not in {int(row["location_id"]) for row in rows}:
+            raise QropError("Cet emplacement n'existe plus.")
+        ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
+        marks = ",".join("?" for _ in ids)
+        with self.read() as con:
+            return {
+                "locations": len(ids),
+                "plantings": con.execute(
+                    f"SELECT COUNT(DISTINCT planting_id) FROM planting_location WHERE location_id IN ({marks})",
+                    tuple(ids)).fetchone()[0],
+                "tasks": con.execute(
+                    f"SELECT COUNT(DISTINCT task_id) FROM location_task WHERE location_id IN ({marks})",
+                    tuple(ids)).fetchone()[0],
+                "notes": con.execute(
+                    f"SELECT COUNT(DISTINCT note_id) FROM location_note WHERE location_id IN ({marks})",
+                    tuple(ids)).fetchone()[0],
+                "expenses": con.execute(
+                    f"SELECT COUNT(DISTINCT expense_id) FROM location_expense WHERE location_id IN ({marks})",
+                    tuple(ids)).fetchone()[0],
+            }
+
+    def delete_location(self, location_id: int) -> None:
+        with self.write() as con:
+            deleted = con.execute("DELETE FROM location WHERE location_id=?",
+                                  (location_id,)).rowcount
+            if not deleted:
+                raise QropError("Cet emplacement n'existe plus.")
+            con.execute("""
+                DELETE FROM task WHERE NOT EXISTS (
+                    SELECT 1 FROM location_task WHERE location_task.task_id=task.task_id
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM planting_task WHERE planting_task.task_id=task.task_id
+                )
+            """)
+
+    def assign_planting(self, planting_id: int, location_id: int,
+                        following: bool = False) -> list[dict]:
+        import parcel_logic
+        planting = self.get_planting(planting_id)
+        if planting is None:
+            raise QropError("Cette série n'existe plus.")
+        start, end = planting.get("planting_date"), planting.get("end_harvest_date")
+        if not start or not end:
+            raise QropError("Cette série n'a pas de dates : impossible de la placer.")
+        existing = [{"location_id": row["location_id"], "length": row["length"]}
+                    for row in planting["emplacements"]]
+        rows = self.location_tree()
+        occupations = self.location_occupations()
+        placements = parcel_logic.distribute(
+            rows, occupations,
+            {"planting_id": planting_id, "length": planting["length"],
+             "start": str(start)[:10], "end": str(end)[:10], "existing": existing},
+            location_id, following)
+        with self.write() as con:
+            for item in placements:
+                con.execute("""
+                    INSERT INTO planting_location(planting_id,location_id,length)
+                    VALUES(?,?,?)
+                    ON CONFLICT(planting_id,location_id) DO UPDATE SET length=excluded.length
+                """, (planting_id, item["location_id"], item["length"]))
+        return placements
+
+    def unassign_planting(self, planting_id: int, location_id: int | None = None) -> None:
+        with self.write() as con:
+            if location_id is None:
+                con.execute("DELETE FROM planting_location WHERE planting_id=?", (planting_id,))
+                return
+            import parcel_logic
+            rows = self.location_tree()
+            ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
+            marks = ",".join("?" for _ in ids)
+            con.execute(f"DELETE FROM planting_location WHERE planting_id=? AND location_id IN ({marks})",
+                        (planting_id, *ids))
+
+    def location_alerts(self, year: int, season: int | None = None) -> dict:
+        import parcel_logic
+        rows = self.location_tree()
+        all_occupations = self.location_occupations()
+        visible = self.location_occupations(year, season)
+        current_ids = {int(row["planting_id"]) for row in visible}
+        capacity = parcel_logic.capacity_conflicts(rows, visible)
+        rotation = [alert for alert in parcel_logic.rotation_conflicts(rows, all_occupations)
+                    if int(alert["planting_id"]) in current_ids]
+        return {"capacity": capacity, "rotation": rotation}
+
+    def alerts_for_planting(self, values: dict, planting_id: int | None = None) -> list[str]:
+        import parcel_logic
+        from ui_kit import fr_num
+        rows = self.location_tree()
+        occupations = self.location_occupations()
+        start, end = values.get("planting_date"), values.get("end_harvest_date")
+        if not start or not end:
+            return []
+        family_id = values.get("family_id")
+        if family_id not in (None, ""):
+            family_id = int(family_id)
+        family, interval = "", 0
+        if family_id not in (None, ""):
+            with self.read() as con:
+                row = con.execute("SELECT family, interval FROM family WHERE family_id=?",
+                                  (family_id,)).fetchone()
+            if row:
+                family, interval = row["family"], int(row["interval"] or 0)
+        for key in ("location_ids", "locations"):
+            if key in values:
+                selected = values[key]
+                break
+        else:
+            selected = []
+        location_ids = [int(x["location_id"] if isinstance(x, dict) else x) for x in selected]
+        length = float(values.get("length") or 0)
+        messages = []
+        for location_id in location_ids:
+            for previous in occupations:
+                if (int(previous["planting_id"]) == planting_id or
+                        previous.get("family_id") != family_id or not previous.get("start") or
+                        not previous.get("end") or not parcel_logic.linked(
+                            rows, location_id, int(previous["location_id"]))):
+                    continue
+                if (str(previous["start"]) < str(start) and interval > 0 and
+                        0 <= int(str(start)[:4]) - int(str(previous["start"])[:4]) < interval):
+                    location = next((r["name"] for r in rows
+                                     if int(r["location_id"]) == int(previous["location_id"])), "")
+                    messages.append(f"« {family} : déjà cultivée sur {location} en "
+                                    f"{str(previous['start'])[:4]} (rotation de {interval} ans). »")
+            row = next((r for r in rows if int(r["location_id"]) == location_id), None)
+            if row and row.get("bed_length") is not None:
+                available = parcel_logic.free_length(rows, occupations, location_id,
+                                                     str(start), str(end), planting_id)
+                if length > float(available):
+                    total = length + (float(row["bed_length"]) - available)
+                    messages.append(f"« {row['name']} : {fr_num(total, 1)} m prévus pour "
+                                    f"{fr_num(row['bed_length'], 1)} m de planche autour du {start}. »")
+        return list(dict.fromkeys(messages))
 
     # -- plan de culture (écriture) -----------------------------------------
     def save_planting(self, values: dict, planting_id: int | None = None) -> int:

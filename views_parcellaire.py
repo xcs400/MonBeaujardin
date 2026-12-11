@@ -1,0 +1,536 @@
+"""Interface du parcellaire, des occupations et de l'assolement."""
+from __future__ import annotations
+
+import html
+import math
+import re
+from datetime import date
+
+from nicegui import ui
+
+import appstate
+import parcel_logic
+import plan_logic
+from store import QropError
+from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
+
+ROW_HEIGHT = 22
+SEASONS = ("Hiver", "Printemps", "Été", "Automne")
+
+
+def _season_for(store, year: int) -> int:
+    today = date.today()
+    if today.year == year:
+        current = (today.month - 1) // 3
+        if store.plantings_to_place(year, current, include_placed=True):
+            return current
+    counts = [len(store.plantings_to_place(year, season, include_placed=True))
+              for season in range(4)]
+    return max(range(4), key=lambda index: (counts[index], index))
+
+
+def render() -> None:
+    store = appstate.STORE
+    with page_frame("parcellaire"):
+        if not require_db():
+            return
+        year = store.default_plan_year()
+        view = {"year": year, "season": _season_for(store, year), "search": "",
+                "show_plantings": True, "edit": False, "selected": None,
+                "checked": set(), "picked": None}
+
+        with ui.tabs().classes("w-full") as tabs:
+            main_tab = ui.tab("Parcellaire")
+            occupation_tab = ui.tab("Occupation")
+            rotation_tab = ui.tab("Assolement")
+        with ui.tab_panels(tabs, value=main_tab).classes("w-full"):
+            with ui.tab_panel(main_tab):
+                @ui.refreshable
+                def parcel_content():
+                    rows = store.location_tree()
+                    occupations = store.location_occupations()
+                    seasonal = store.location_occupations(view["year"], view["season"])
+                    plantings = store.plantings_to_place(
+                        view["year"], view["season"], view["search"])
+                    alerts = store.location_alerts(view["year"], view["season"])
+                    alerts_by_location: dict[int, list[str]] = {}
+                    for item in alerts["capacity"]:
+                        alerts_by_location.setdefault(int(item["location_id"]), []).append(
+                            f"Sur-occupation le {item['date']} : "
+                            f"{fr_num(item['total_length'], 1)} m pour {item['bed_length']} m.")
+                    for item in alerts["rotation"]:
+                        alerts_by_location.setdefault(int(item["location_id"]), []).append(
+                            f"{item['family']} : rotation de {item['interval']} ans, "
+                            f"{item['years_apart']} an(s) d'intervalle.")
+
+                    assigned: dict[int, list[dict]] = {}
+                    for item in seasonal:
+                        assigned.setdefault(int(item["location_id"]), []).append(item)
+
+                    with ui.row().classes("w-full items-start gap-4"):
+                        with ui.column().classes("grow min-w-0 gap-1"):
+                            for row in rows:
+                                location_id = int(row["location_id"])
+                                is_leaf = bool(row["is_leaf"])
+                                indent = int(row["depth"]) * 20
+                                background = ("#fff" if is_leaf else
+                                              ("#fff8e1" if int(row["depth"]) == 0 else "#fffdf5"))
+                                line = ui.row().classes(
+                                    "w-full items-center no-wrap border-b border-grey-3 gap-1"
+                                ).style(f"height:34px;padding-left:{indent}px;background:{background}")
+                                line.on("click", lambda e, lid=location_id: select_location(lid))
+                                with line:
+                                    if view["edit"]:
+                                        cb = ui.checkbox(value=location_id in view["checked"])
+                                        cb.on_value_change(
+                                            lambda e, lid=location_id: toggle_checked(lid, e.value))
+                                    ui.label(row["name"]).classes(
+                                        "font-medium cursor-pointer truncate min-w-[100px]")
+                                    if row.get("area") is not None and not is_leaf:
+                                        ui.label(f"{fr_num(row['area'], 1)} m²").classes(
+                                            "text-xs text-grey-7")
+                                    line_items = assigned.get(location_id, [])
+                                    for item in line_items:
+                                        label = (f"{item.get('crop') or '—'} — "
+                                                 f"{item.get('variety') or '—'} · "
+                                                 f"{fr_num(item.get('length') or 0, 1)} m")
+                                        chip = ui.chip(label, color=item.get("crop_color") or "green",
+                                                       text_color="white")
+                                        chip.on("click.stop", lambda e, pid=item["planting_id"],
+                                                lid=location_id: unassign(pid, lid))
+                                        chip.tooltip("Cliquer pour retirer cette série")
+                                    free = row.get("bed_length")
+                                    if is_leaf and free is not None:
+                                        season_start, season_end = parcel_logic.season_range(
+                                            view["year"], view["season"])
+                                        free_now = parcel_logic.free_length(
+                                            rows, seasonal, location_id, season_start, season_end)
+                                        ui.label("complet" if free_now <= 0 else
+                                                 f"{fr_num(free_now, 1)} m libres"
+                                                 ).classes("text-xs text-grey-7 ml-auto")
+                                    warning = alerts_by_location.get(location_id, [])
+                                    if warning:
+                                        ui.icon("warning", color="negative").tooltip(
+                                            "\n".join(warning))
+                                    history_button = ui.button(
+                                        icon="history",
+                                        on_click=lambda e, lid=location_id: show_history(lid)
+                                    ).props("flat round dense size=sm").tooltip("Historique")
+                                    if view["picked"] is not None:
+                                        disable_here = not _has_room(
+                                            rows, occupations, location_id, view["picked"], False)
+                                        ui.button("Placer ici",
+                                            on_click=lambda e, lid=location_id: assign(lid, False)
+                                        ).props("dense flat").tooltip(
+                                            "Pas de place" if disable_here else "Placer ici"
+                                        ).set_enabled(not disable_here)
+                                        disable_follow = not _has_room(
+                                            rows, occupations, location_id, view["picked"], True)
+                                        ui.button("Ici et suivants",
+                                            on_click=lambda e, lid=location_id: assign(lid, True)
+                                        ).props("dense flat").tooltip(
+                                            "Pas de place" if disable_follow else "Placer ici et suivants"
+                                        ).set_enabled(not disable_follow)
+                            if not rows:
+                                ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
+
+                        if view["show_plantings"]:
+                            with ui.column().classes("w-[340px] shrink-0 border-l pl-3"):
+                                ui.label("Séries à placer").classes("text-lg font-medium")
+                                for planting in plantings:
+                                    picked = view["picked"] == int(planting["planting_id"])
+                                    card = ui.card().classes(
+                                        "w-full cursor-pointer " +
+                                        ("bg-green-1" if picked else ""))
+                                    card.on("click", lambda e, pid=int(planting["planting_id"]):
+                                            pick_planting(pid))
+                                    with card:
+                                        ui.label(f"{planting.get('crop') or '—'} — "
+                                                 f"{planting.get('variety') or '—'}").classes(
+                                                     "font-medium")
+                                        ui.label(
+                                            f"{fmt_date(planting.get('start'))} → "
+                                            f"{fmt_date(planting.get('end'))} · "
+                                            f"reste {fr_num(planting['to_place'], 1)} m"
+                                        ).classes("text-sm text-grey-7")
+                                if not plantings:
+                                    ui.label("Aucune série à placer pour cette saison.").classes(
+                                        "text-grey-7")
+
+                    if view["edit"]:
+                        with ui.row().classes("w-full gap-2 mt-2"):
+                            ui.button("Ajouter des emplacements", icon="add",
+                                      on_click=lambda: open_create([None]))
+                            parents = sorted(view["checked"]) or (
+                                [view["selected"]] if view["selected"] is not None else [])
+                            ui.button("Ajouter des sous-emplacements", icon="account_tree",
+                                      on_click=lambda: open_create(parents)).set_enabled(bool(parents))
+                            ui.button("Dupliquer", icon="content_copy",
+                                      on_click=duplicate_selected).set_enabled(
+                                          view["selected"] is not None)
+                            ui.button("Modifier", icon="edit",
+                                      on_click=edit_selected).set_enabled(
+                                          view["selected"] is not None)
+                            ui.button("Déplacer", icon="drive_file_move",
+                                      on_click=move_selected).set_enabled(
+                                          view["selected"] is not None)
+                            ui.button("Supprimer", icon="delete",
+                                      on_click=delete_selected).props("color=negative").set_enabled(
+                                          view["selected"] is not None)
+
+                def set_year(delta: int) -> None:
+                    view["year"] += delta
+                    year_label.set_text(f"{view['year']} · {SEASONS[view['season']]}")
+                    parcel_content.refresh()
+
+                def set_season(delta: int) -> None:
+                    season = view["season"] + delta
+                    if season < 0:
+                        view["year"] -= 1
+                        season = 3
+                    elif season > 3:
+                        view["year"] += 1
+                        season = 0
+                    view["season"] = season
+                    year_label.set_text(f"{view['year']} · {SEASONS[season]}")
+                    parcel_content.refresh()
+
+                def search_changed(event) -> None:
+                    view["search"] = event.value or ""
+                    parcel_content.refresh()
+
+                def toggle_checked(location_id: int, checked: bool) -> None:
+                    if checked:
+                        view["checked"].add(location_id)
+                    else:
+                        view["checked"].discard(location_id)
+
+                def select_location(location_id: int) -> None:
+                    view["selected"] = location_id
+                    if view["edit"]:
+                        parcel_content.refresh()
+
+                def pick_planting(planting_id: int) -> None:
+                    view["picked"] = None if view["picked"] == planting_id else planting_id
+                    parcel_content.refresh()
+
+                def _has_room(rows: list[dict], occupations: list[dict],
+                              target_id: int, planting_id: int, following: bool) -> bool:
+                    planting = next((p for p in store.plantings_to_place(
+                        view["year"], view["season"], include_placed=True)
+                        if int(p["planting_id"]) == int(planting_id)), None)
+                    if planting is None or not planting.get("start") or not planting.get("end"):
+                        return False
+                    targets = parcel_logic.leaves_under(rows, target_id)
+                    if following:
+                        targets.extend(lid for sibling in parcel_logic.following_siblings(
+                            rows, target_id) for lid in parcel_logic.leaves_under(rows, sibling))
+                    total = sum(parcel_logic.free_length(
+                        rows, occupations, lid, planting["start"], planting["end"], planting_id)
+                        for lid in dict.fromkeys(targets))
+                    return total >= math.ceil(float(planting["to_place"]))
+
+                def assign(location_id: int, following: bool) -> None:
+                    try:
+                        store.assign_planting(int(view["picked"]), location_id, following)
+                    except QropError as error:
+                        notify_error(error)
+                        return
+                    view["picked"] = None
+                    ui.notify("Série placée.", type="positive")
+                    parcel_content.refresh()
+                    occupation_content.refresh()
+                    rotation_content.refresh()
+
+                def unassign(planting_id: int, location_id: int) -> None:
+                    confirm("Retirer cette série de cet emplacement ?",
+                            lambda: _do_unassign(planting_id, location_id),
+                            yes_label="Retirer", danger=False)
+
+                def _do_unassign(planting_id: int, location_id: int) -> None:
+                    try:
+                        store.unassign_planting(planting_id, location_id)
+                    except QropError as error:
+                        notify_error(error)
+                        return
+                    parcel_content.refresh()
+
+                def show_history(location_id: int) -> None:
+                    history = store.location_history(location_id)
+                    with ui.dialog() as dialog, ui.card().classes("min-w-[400px]"):
+                        ui.label("Historique de l'emplacement").classes("text-lg font-bold")
+                        if not history:
+                            ui.label("Aucune série associée.")
+                        for item in history:
+                            ui.label(
+                                f"{item['planting_date'] or '—'} · {item['crop']} — "
+                                f"{item['variety']} · {item['location_name']}")
+                        ui.button("Fermer", on_click=dialog.close).props("flat")
+                    dialog.on("hide", dialog.delete)
+                    dialog.open()
+
+                def open_create(parent_ids: list[int | None]) -> None:
+                    if not store.writable:
+                        ui.notify(store.status or "Écriture impossible.", type="warning")
+                        return
+                    with ui.dialog() as dialog, ui.card().classes("w-[420px]"):
+                        ui.label("Ajouter des emplacements").classes("text-lg font-bold")
+                        name = ui.input("Nom de départ", value="1")
+                        count = ui.number("Nombre", value=1, min=1, max=100, precision=0)
+                        length = ui.number("Longueur (m)", value=4, min=0)
+                        width = ui.number("Largeur (m)", value=0.8, min=0)
+                        preview = ui.label()
+
+                        def update_names() -> None:
+                            try:
+                                preview.set_text(" · ".join(parcel_logic.generate_names(
+                                    name.value, int(count.value or 1))))
+                            except QropError as error:
+                                preview.set_text(str(error))
+
+                        def create() -> None:
+                            try:
+                                store.create_locations(
+                                    parent_ids, name.value, int(count.value),
+                                    length.value, width.value)
+                            except QropError as error:
+                                notify_error(error)
+                                return
+                            dialog.close()
+                            ui.notify("Emplacements ajoutés.", type="positive")
+                            parcel_content.refresh()
+                            occupation_content.refresh()
+                            rotation_content.refresh()
+
+                        name.on_value_change(update_names)
+                        count.on_value_change(update_names)
+                        update_names()
+                        with ui.row().classes("w-full justify-end"):
+                            ui.button("Annuler", on_click=dialog.close).props("flat")
+                            ui.button("Ajouter", on_click=create).props("color=primary")
+                    dialog.on("hide", dialog.delete)
+                    dialog.open()
+
+                def edit_selected() -> None:
+                    location = store.get_location(view["selected"])
+                    if location is None:
+                        return
+                    with ui.dialog() as dialog, ui.card().classes("w-[420px]"):
+                        ui.label("Modifier l'emplacement").classes("text-lg font-bold")
+                        name = ui.input("Nom", value=location["name"])
+                        length = ui.number("Longueur (m)", value=location["bed_length"], min=0)
+                        width = ui.number("Largeur (m)", value=location["bed_width"], min=0)
+                        path = ui.number("Largeur d'allée (cm)", value=location["path_width"], min=0)
+                        greenhouse = ui.checkbox("Serre", value=bool(location["greenhouse"]))
+                        surface = ui.number("Surface (m²)", value=location["surface"], min=0)
+
+                        def save() -> None:
+                            try:
+                                store.save_location({
+                                    "name": name.value, "bed_length": length.value,
+                                    "bed_width": width.value, "path_width": path.value,
+                                    "greenhouse": greenhouse.value, "surface": surface.value,
+                                }, view["selected"])
+                            except QropError as error:
+                                notify_error(error)
+                                return
+                            dialog.close()
+                            parcel_content.refresh()
+                            occupation_content.refresh()
+                            rotation_content.refresh()
+
+                        with ui.row().classes("w-full justify-end"):
+                            ui.button("Annuler", on_click=dialog.close).props("flat")
+                            ui.button("Enregistrer", on_click=save).props("color=primary")
+                    dialog.on("hide", dialog.delete)
+                    dialog.open()
+
+                def duplicate_selected() -> None:
+                    try:
+                        store.duplicate_location(view["selected"])
+                    except QropError as error:
+                        notify_error(error)
+                        return
+                    parcel_content.refresh()
+
+                def move_selected() -> None:
+                    rows = store.location_tree()
+                    options = {"": "Racine", **{
+                        str(row["location_id"]): row["path"] for row in rows
+                        if int(row["location_id"]) != int(view["selected"])
+                        and int(row["location_id"]) not in
+                        parcel_logic.descendants(rows, view["selected"])
+                    }}
+                    with ui.dialog() as dialog, ui.card():
+                        ui.label("Déplacer l'emplacement").classes("text-lg font-bold")
+                        parent = ui.select(options, value="", label="Nouvel emplacement parent")
+
+                        def move() -> None:
+                            try:
+                                store.move_location(
+                                    view["selected"],
+                                    int(parent.value) if parent.value not in ("", None) else None)
+                            except QropError as error:
+                                notify_error(error)
+                                return
+                            dialog.close()
+                            parcel_content.refresh()
+
+                        ui.button("Déplacer", on_click=move)
+                    dialog.on("hide", dialog.delete)
+                    dialog.open()
+
+                def delete_selected() -> None:
+                    impact = store.location_delete_impact(view["selected"])
+                    message = (
+                        f"Supprimer {impact['locations']} emplacement(s), "
+                        f"{impact['plantings']} liaison(s) de série, {impact['tasks']} tâche(s), "
+                        f"{impact['notes']} note(s) et {impact['expenses']} dépense(s) ?"
+                    )
+
+                    def remove() -> None:
+                        try:
+                            store.delete_location(view["selected"])
+                        except QropError as error:
+                            notify_error(error)
+                            return
+                        view["selected"] = None
+                        parcel_content.refresh()
+                        occupation_content.refresh()
+                        rotation_content.refresh()
+
+                    confirm(message, remove)
+
+                with ui.row().classes("w-full items-center gap-2 no-print"):
+                    ui.label("Parcellaire").classes("text-2xl font-bold")
+                    show_cb = ui.checkbox("Séries à placer", value=True)
+                    show_cb.on_value_change(lambda e: (
+                        view.update(show_plantings=bool(e.value)), parcel_content.refresh()))
+                    ui.input(placeholder="Rechercher…", on_change=search_changed).props(
+                        "dense outlined clearable").classes("w-48")
+                    ui.space()
+                    ui.button("«", on_click=lambda: set_year(-1)).props("flat dense")
+                    ui.button("‹", on_click=lambda: set_season(-1)).props("flat dense")
+                    year_label = ui.label(
+                        f"{view['year']} · {SEASONS[view['season']]}").classes("min-w-36 text-center")
+                    ui.button("›", on_click=lambda: set_season(1)).props("flat dense")
+                    ui.button("»", on_click=lambda: set_year(1)).props("flat dense")
+                    edit_button = ui.button("Mode édition", icon="edit",
+                                            on_click=lambda: toggle_edit())
+                    if not store.writable:
+                        edit_button.disable()
+
+                def toggle_edit() -> None:
+                    view["edit"] = not view["edit"]
+                    view["checked"].clear()
+                    edit_button.set_text("Terminer l'édition" if view["edit"] else "Mode édition")
+                    parcel_content.refresh()
+
+                parcel_content()
+
+            with ui.tab_panel(occupation_tab):
+                @ui.refreshable
+                def occupation_content():
+                    year_value = occupation_year.value
+                    try:
+                        selected_year = int(year_value)
+                    except (TypeError, ValueError):
+                        selected_year = store.default_plan_year()
+                    tree_rows = store.location_tree()
+                    rows = [r for r in tree_rows if r.get("is_leaf")]
+                    occupations = store.location_occupations(selected_year)
+                    expanded_occupations = []
+                    for item in occupations:
+                        for bed in rows:
+                            if parcel_logic.linked(
+                                    tree_rows, int(bed["location_id"]), int(item["location_id"])):
+                                expanded_occupations.append(
+                                    {**item, "location_id": int(bed["location_id"])})
+                    svg = parcel_logic.build_occupation_svg(
+                        rows, expanded_occupations, selected_year, date.today().isoformat(),
+                        width=900, row_height=ROW_HEIGHT)
+                    with ui.row().classes("w-full no-wrap items-start gap-3"):
+                        with ui.column().classes("w-[360px] shrink-0 gap-0"):
+                            ui.element("div").style(
+                                f"height:{plan_logic.HEADER_HEIGHT}px")
+                            for row in rows:
+                                ui.label(row["path"]).classes("truncate border-b border-grey-3 w-full").style(
+                                    f"height:{ROW_HEIGHT}px;line-height:{ROW_HEIGHT}px")
+                        with ui.element("div").classes("grow min-w-0 overflow-x-auto"):
+                            ui.html(svg, sanitize=False)
+
+                def change_occupation_year(event) -> None:
+                    occupation_content.refresh()
+
+                occupation_year = ui.number(
+                    "Année", value=view["year"], precision=0).props("outlined dense")
+                occupation_year.on_value_change(change_occupation_year)
+                occupation_content()
+
+            with ui.tab_panel(rotation_tab):
+                @ui.refreshable
+                def rotation_content():
+                    tree_rows = store.location_tree()
+                    rows = [r for r in tree_rows if r.get("is_leaf")]
+                    occupations = store.location_occupations()
+                    dates = [str(row["start"])[:4] for row in occupations if row.get("start")]
+                    first_year = min(map(int, dates), default=view["year"])
+                    last_year = max(map(int, dates), default=view["year"]) + 1
+                    years = list(range(first_year, last_year + 1))
+                    rotation_alerts = parcel_logic.rotation_conflicts(
+                        tree_rows, occupations)
+                    capacity_alerts = parcel_logic.capacity_conflicts(
+                        tree_rows, occupations)
+                    alert_pairs = {(int(a["location_id"]), int(a["planting_id"]))
+                                   for a in rotation_alerts}
+                    alert_pairs.update(
+                        (int(a["location_id"]), int(pid))
+                        for a in capacity_alerts for pid in a["planting_ids"])
+                    ui.label(f"{len(rotation_alerts) + len(capacity_alerts)} alerte(s)").classes(
+                        "text-sm text-grey-7")
+                    parts = ['<div class="overflow-x-auto"><table class="q-table w-full"><thead><tr>',
+                             '<th>Planche</th>']
+                    parts.extend(f"<th>{year}</th>" for year in years)
+                    parts.append("</tr></thead><tbody>")
+                    for bed in rows:
+                        parts.append(f'<tr><td>{html.escape(str(bed["path"]))}</td>')
+                        for y in years:
+                            year_items = [item for item in occupations
+                                          if parcel_logic.linked(
+                                              tree_rows, int(bed["location_id"]),
+                                              int(item["location_id"]))
+                                          and item.get("start")
+                                          and str(item["start"])[:4] == str(y)]
+                            labels = []
+                            family_color = "#eeeeee"
+                            alerted = False
+                            for item in year_items:
+                                crop = str(item.get("crop") or "—")
+                                variety = str(item.get("variety") or "")
+                                labels.append(f"{crop} — {variety}" if variety else crop)
+                                color = str(item.get("family_color") or "")
+                                if re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                                    rgb = [int(color[index:index + 2], 16)
+                                           for index in (1, 3, 5)]
+                                    family_color = "#" + "".join(
+                                        f"{round(channel + (255 - channel) * 0.82):02x}"
+                                        for channel in rgb)
+                                alerted |= (int(item["location_id"]), int(item["planting_id"])) in alert_pairs
+                                alerted |= any(pid == int(item["planting_id"])
+                                               and parcel_logic.linked(
+                                                   tree_rows, alert_location, int(bed["location_id"]))
+                                               for alert_location, pid in alert_pairs)
+                            tooltip = html.escape("\n".join(labels), quote=True)
+                            style = f"background:{family_color};"
+                            if alerted:
+                                style += "border:2px solid #d32f2f;"
+                            content = html.escape(" · ".join(dict.fromkeys(labels)))
+                            parts.append(f'<td style="{style}" title="{tooltip}">{content}</td>')
+                        parts.append("</tr>")
+                    parts.append("</tbody></table></div>")
+                    ui.html("".join(parts), sanitize=False)
+                    families = store.ref_options("family")
+                    ui.label("Familles : " + " · ".join(families.values())).classes(
+                        "text-sm text-grey-7")
+
+                rotation_content()

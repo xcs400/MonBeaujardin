@@ -111,6 +111,22 @@ def day_of_year_fraction(iso: str, year: int) -> float:
     return (d - start).days / ((end - start).days or 365)
 
 
+def month_grid_svg(year: int, width: int, height: int) -> list[str]:
+    """Grille mensuelle partagée par les diagrammes annuels."""
+    start = date(int(year), 1, 1)
+    days_year = (date(int(year), 12, 31) - start).days + 1
+    labels = ("janv.", "févr.", "mars", "avr.", "mai", "juin",
+              "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+    parts = []
+    for month in range(1, 13):
+        days_before = (date(int(year), month, 1) - start).days
+        x = width * days_before / days_year
+        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" fill="#555">'
+                     f'{html.escape(labels[month - 1])}</text>')
+        parts.append(f'<line x1="{x:.2f}" y1="24" x2="{x:.2f}" y2="{height}" stroke="#ddd"/>')
+    return parts
+
+
 def bar_segments(row: dict, year: int) -> list[dict]:
     ptype = int(row.get("planting_type") or 0)
     boundaries = [
@@ -142,15 +158,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img">',
     ]
-    start = date(int(year), 1, 1)
-    for month in range(1, 13):
-        days_before = (date(year, month, 1) - start).days
-        days_year = (date(year, 12, 31) - start).days + 1
-        x = left + chart_width * days_before / days_year
-        label = ("janv.", "févr.", "mars", "avr.", "mai", "juin",
-                 "juil.", "août", "sept.", "oct.", "nov.", "déc.")[month - 1]
-        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" fill="#555">{html.escape(label)}</text>')
-        parts.append(f'<line x1="{x:.2f}" y1="24" x2="{x:.2f}" y2="{height}" stroke="#ddd"/>')
+    parts.extend(month_grid_svg(year, chart_width, height))
     colors = {"pepiniere": "#c5e1a5", "croissance": "#66bb6a", "recolte": "#2e7d32"}
     for i, row in enumerate(rows):
         y = header_h + i * row_height

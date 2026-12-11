@@ -6,6 +6,7 @@ from datetime import date
 from nicegui import ui
 
 import appstate
+import parcel_logic
 import plan_logic
 from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
@@ -147,7 +148,11 @@ def render() -> None:
             crop_options = store.ref_options("crop")
             unit_options = store.ref_options("unit")
             keyword_options = store.ref_options("keyword")
-            location_options = {r["location_id"]: r["name"] for r in store.list_locations()}
+            selected_location_ids = {r["location_id"] for r in planting["emplacements"]} if planting else set()
+            location_options = {
+                r["location_id"]: r["path"] for r in store.list_locations()
+                if r["is_leaf"] or r["location_id"] in selected_location_ids
+            }
 
             crop_id = planting["crop_id"] if planting else next(iter(crop_options), None)
             variety_options = {r["variety_id"]: r["variety"]
@@ -223,6 +228,9 @@ def render() -> None:
                             multiple=True).props("outlined dense use-chips")
                         preview = ui.label().classes(
                             "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
+                        alert_preview = ui.label().classes(
+                            "whitespace-pre-line text-orange-9 text-sm")
+                        free_preview = ui.label().classes("text-sm text-grey-7")
 
                 if editing:
                     ui.separator()
@@ -273,8 +281,41 @@ def render() -> None:
                         f"À démarrer : {quantities['plants_to_start']}  ·  "
                         f"Graines : {quantities['seeds_number']}")
                     preview.set_text(text)
+                    with store.read() as con:
+                        family_row = con.execute(
+                            "SELECT family_id FROM crop WHERE crop_id=?",
+                            (crop_select.value,)).fetchone()
+                    family_id = family_row["family_id"] if family_row else None
+                    alerts = store.alerts_for_planting({
+                        "location_ids": list(location_select.value or []),
+                        "planting_date": dates["planting"],
+                        "end_harvest_date": dates["end_harvest"],
+                        "length": length_in.value,
+                        "family_id": family_id,
+                    }, planting_id)
+                    alert_preview.set_text("\n".join(alerts))
+                    chosen = list(location_select.value or [])
+                    if len(chosen) == 1:
+                        location_id = int(chosen[0])
+                        rows = store.location_tree()
+                        selected_row = next((r for r in rows
+                                             if int(r["location_id"]) == location_id), None)
+                        if selected_row and selected_row["is_leaf"]:
+                            occupations = store.location_occupations()
+                            free = parcel_logic.free_length(
+                                rows, occupations, location_id, dates["planting"],
+                                dates["end_harvest"], planting_id)
+                            free_preview.set_text(
+                                "Libre sur la planche : sans limite" if free == float("inf") else
+                                f"Libre sur la planche : {fr_num(free, 1)} m")
+                        else:
+                            free_preview.set_text("")
+                    else:
+                        free_preview.set_text("")
                 except (QropError, ValueError, TypeError):
                     preview.set_text("Renseigne une date et des valeurs valides.")
+                    alert_preview.set_text("")
+                    free_preview.set_text("")
 
             known_lengths = ({r["location_id"]: r["length"] for r in planting["emplacements"]}
                              if planting else {})
@@ -285,8 +326,8 @@ def render() -> None:
                 chosen = [int(v) for v in (location_select.value or [])]
                 total = float(length_in.value or 0)
                 return [{"location_id": v,
-                         "length": total if len(chosen) == 1 or known_lengths.get(v) is None
-                         else known_lengths[v]} for v in chosen]
+                         "length": known_lengths[v] if known_lengths.get(v) is not None
+                         else total} for v in chosen]
 
             def values_from_form() -> dict:
                 return {
@@ -376,7 +417,8 @@ def render() -> None:
 
             crop_select.on_value_change(lambda: refresh_varieties())
             for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
-                            length_in, rows_in, spacing_in, loss_in, seeds_in):
+                            length_in, rows_in, spacing_in, loss_in, seeds_in,
+                            location_select, crop_select):
                 element.on_value_change(lambda: refresh_preview())
             refresh_preview()
             refresh_notes()

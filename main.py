@@ -19,6 +19,7 @@ import config
 import views_parametres
 import views_recoltes
 import views_plan
+import views_parcellaire
 from ui_kit import PASSWORD, page_frame, placeholder, require_db, secured
 
 appstate.init()
@@ -47,13 +48,16 @@ def plan() -> None:
     views_plan.render()
 
 
+@ui.page("/parcellaire")
+@secured
+def parcellaire() -> None:
+    views_parcellaire.render()
+
+
 PLACEHOLDERS = {
     "taches": ("Calendrier des tâches", "phase 4", [
         "Vue par semaine : à faire / faites / en retard",
         "Itinéraires (groupes de tâches) applicables à plusieurs séries"]),
-    "parcellaire": ("Parcellaire et assolement", "phase 3", [
-        "Hiérarchie libre d'emplacements, affectation des séries",
-        "Alertes de rotation selon l'intervalle de la famille"]),
     "semences": ("Semences et plants", "phase 5", [
         "Listes à commander générées depuis le plan de culture, impression"]),
 }
@@ -67,7 +71,7 @@ def _placeholder_page(key: str) -> None:
 
 
 for _key, _route in (("taches", "/taches"),
-                     ("parcellaire", "/parcellaire"), ("semences", "/semences")):
+                     ("semences", "/semences")):
     ui.page(_route)(secured(lambda k=_key: _placeholder_page(k)))
 
 

@@ -4,11 +4,11 @@ Plan d'exécution pas à pas pour un agent IA. **Suivre les étapes dans l'ordre
 l'architecture.** Chaque étape est petite : fichiers, signatures, tests, message de commit.
 
 Source d'inspiration, **lue en entier** : <https://qrop.frama.io/fr/use/location-view/>
-(vue « Parcellaire et assolement » de Qrop). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée).
+(vue « Parcellaire et assolement » de Qrop). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée,).
 
 ## Révision : ce que dit la page Qrop et ce qui a été retenu
 
-La première version de ce document avait été écrite **sans lire la page**. Après lecture, voici les écarts.
+La première version (archiver dans git) de ce document avait été écrite **sans lire la page**. Après lecture, voici les écarts.
 
 | Ce que fait Qrop (page officielle) | Décision pour ce projet |
 |---|---|

@@ -49,6 +49,13 @@ async def test_plan_page_opens_on_default_year(user: User, db):
     await user.should_see("34 série(s)")
 
 
+async def test_parcel_page_renders_tree_and_tabs(user: User, db):
+    await user.open("/parcellaire")
+    await user.should_see("Parcelle Centre")
+    await user.should_see("Zone Bois")
+    await user.should_see("Séries à placer")
+
+
 async def test_search_filters_the_list(user: User, db):
     await user.open("/recoltes")
     search = next(i for i in user.find(kind=ui.input).elements if i.props.get("placeholder") == "Rechercher…")

@@ -1,0 +1,334 @@
+"""Calculs purs pour le parcellaire, les occupations et les rotations."""
+from __future__ import annotations
+
+import calendar
+import html
+import math
+from datetime import date
+
+
+def _error(message: str) -> Exception:
+    from store import QropError
+    return QropError(message)
+
+
+def generate_names(base: str, count: int) -> list[str]:
+    base = str(base or "").strip()
+    if not base:
+        raise _error("Le nom ne peut pas être vide.")
+    try:
+        if isinstance(count, float) and not count.is_integer():
+            raise ValueError
+        count = int(count)
+    except (TypeError, ValueError):
+        raise _error("Le nombre doit être compris entre 1 et 100.") from None
+    if not 1 <= count <= 100:
+        raise _error("Le nombre doit être compris entre 1 et 100.")
+    if base.isdigit():
+        return [str(int(base) + i) for i in range(count)]
+    if len(base) <= 2 and base.isalpha():
+        first, last = base[:-1], base[-1]
+        start = ord(last)
+        if start + count - 1 > ord("Z" if last.isupper() else "z"):
+            raise _error("Pas assez de lettres pour numéroter.")
+        return [first + chr(start + i) for i in range(count)]
+    return [f"{base} {i}" for i in range(1, count + 1)]
+
+
+def season_range(year: int, season: int) -> tuple[str, str]:
+    if int(season) not in range(4):
+        raise _error("Saison invalide.")
+    first_month = int(season) * 3 + 1
+    end_month = first_month + 2
+    last_day = calendar.monthrange(int(year), end_month)[1]
+    return (f"{int(year):04d}-{first_month:02d}-01",
+            f"{int(year):04d}-{end_month:02d}-{last_day:02d}")
+
+
+def leaf_area(row: dict, with_paths: bool = False) -> float | None:
+    length, width = row.get("bed_length"), row.get("bed_width")
+    if length is None or width is None:
+        return None
+    width = float(width)
+    if with_paths:
+        width += float(row.get("path_width") or 0) / 100
+    return float(length) * width
+
+
+def build_tree(rows: list[dict]) -> list[dict]:
+    ordered = [dict(row) for row in rows]
+    by_id = {int(row["location_id"]): row for row in ordered}
+    children: dict[int, list[int]] = {key: [] for key in by_id}
+    roots: list[int] = []
+    for row in ordered:
+        ident, parent = int(row["location_id"]), row.get("parent_id")
+        if parent is not None and int(parent) in by_id and int(parent) != ident:
+            children[int(parent)].append(ident)
+        else:
+            roots.append(ident)
+    for row in ordered:
+        row["children"] = children[int(row["location_id"])]
+        row["is_leaf"] = not row["children"]
+
+    visited: set[int] = set()
+
+    def visit(ident: int) -> tuple[float | None, float | None]:
+        if ident in visited:
+            return None, None
+        visited.add(ident)
+        row = by_id[ident]
+        if not children[ident]:
+            area = leaf_area(row)
+            paths = leaf_area(row, with_paths=True)
+        else:
+            subareas = [visit(child) for child in children[ident]]
+            area = None if any(a is None for a, _ in subareas) else sum(a for a, _ in subareas)
+            paths = None if any(p is None for _, p in subareas) else sum(p for _, p in subareas)
+        row["area"], row["area_with_paths"] = area, paths
+        return area, paths
+
+    display_order: list[int] = []
+
+    def flatten(ident: int) -> None:
+        if ident in display_order or ident not in by_id:
+            return
+        display_order.append(ident)
+        for child in children[ident]:
+            flatten(child)
+
+    for ident in roots:
+        visit(ident)
+        flatten(ident)
+    return [by_id[ident] for ident in display_order]
+
+
+def _row_map(rows: list[dict]) -> dict[int, dict]:
+    return {int(row["location_id"]): row for row in rows}
+
+
+def descendants(rows: list[dict], location_id: int) -> set[int]:
+    mapping = _row_map(rows)
+    found: set[int] = set()
+    todo = [int(location_id)]
+    while todo:
+        current = todo.pop()
+        if current in found:
+            continue
+        found.add(current)
+        row = mapping.get(current)
+        if row:
+            todo.extend(int(r["location_id"]) for r in rows
+                        if r.get("parent_id") is not None and int(r["parent_id"]) == current)
+    found.discard(int(location_id))
+    return found
+
+
+def ancestors(rows: list[dict], location_id: int) -> set[int]:
+    mapping, found = _row_map(rows), set()
+    current = int(location_id)
+    while current in mapping:
+        parent = mapping[current].get("parent_id")
+        if parent is None or int(parent) in found:
+            break
+        current = int(parent)
+        found.add(current)
+    found.discard(int(location_id))
+    return found
+
+
+def leaves_under(rows: list[dict], location_id: int) -> list[int]:
+    mapping = _row_map(rows)
+    result: list[int] = []
+    seen: set[int] = set()
+
+    def visit(ident: int) -> None:
+        if ident in seen:
+            return
+        seen.add(ident)
+        row = mapping.get(ident)
+        if not row:
+            return
+        kids = row.get("children")
+        if kids is None:
+            kids = [r["location_id"] for r in rows if r.get("parent_id") == ident]
+        if not kids:
+            result.append(ident)
+            return
+        for child in kids:
+            visit(int(child))
+
+    visit(int(location_id))
+    return result
+
+
+def following_siblings(rows: list[dict], location_id: int) -> list[int]:
+    mapping = _row_map(rows)
+    current = mapping.get(int(location_id))
+    if current is None:
+        return []
+    parent = current.get("parent_id")
+    siblings = [int(r["location_id"]) for r in rows if r.get("parent_id") == parent]
+    try:
+        index = siblings.index(int(location_id))
+    except ValueError:
+        return []
+    return siblings[index + 1:]
+
+
+def linked(rows: list[dict], a: int, b: int) -> bool:
+    return int(a) == int(b) or int(a) in ancestors(rows, b) or int(b) in ancestors(rows, a)
+
+
+def overlaps(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    return a[0] <= b[1] and b[0] <= a[1]
+
+
+def free_length(rows: list[dict], occupations: list[dict], location_id: int,
+                start: str, end: str, exclude_planting_id: int | None = None) -> float:
+    mapping = _row_map(rows)
+    bed = mapping.get(int(location_id), {}).get("bed_length")
+    if bed is None:
+        return math.inf
+    relevant = [o for o in occupations
+                if int(o["planting_id"]) != exclude_planting_id
+                and linked(rows, location_id, int(o["location_id"]))
+                and o.get("start") and o.get("end")
+                and overlaps((start, end), (str(o["start"]), str(o["end"])))]
+    instants = {start}
+    instants.update(str(o["start"]) for o in relevant if start <= str(o["start"]) <= end)
+    maximum = max((sum(float(o.get("length") or 0) for o in relevant
+                       if str(o["start"]) <= instant <= str(o["end"]))
+                   for instant in instants), default=0)
+    return max(0.0, float(bed) - maximum)
+
+
+def distribute(rows: list[dict], occupations: list[dict], planting: dict,
+               target_id: int, following: bool = False) -> list[dict]:
+    pid = int(planting["planting_id"])
+    existing = planting.get("existing") or []
+    placed = sum(float(item.get("length") or 0) for item in existing)
+    remaining = max(0, math.ceil(float(planting.get("length") or 0) - placed))
+    if remaining <= 0:
+        return []
+    targets = leaves_under(rows, target_id)
+    if following:
+        for sibling in following_siblings(rows, target_id):
+            targets.extend(leaves_under(rows, sibling))
+    existing_by_id = {int(item["location_id"]): item for item in existing}
+    output: list[dict] = []
+    for location_id in dict.fromkeys(targets):
+        if remaining <= 0:
+            break
+        capacity = free_length(rows, occupations, location_id, planting["start"],
+                               planting["end"], exclude_planting_id=pid)
+        if not math.isinf(capacity):
+            capacity = math.floor(capacity)
+        allocation = min(remaining, int(capacity)) if not math.isinf(capacity) else remaining
+        if allocation <= 0:
+            continue
+        allocation += int(float(existing_by_id.get(location_id, {}).get("length") or 0))
+        output.append({"location_id": location_id, "length": allocation})
+        remaining -= min(remaining, allocation - int(
+            float(existing_by_id.get(location_id, {}).get("length") or 0)))
+    if remaining:
+        raise _error(f"Pas assez de place : il manque {remaining} m.")
+    return output
+
+
+def capacity_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
+    leaves = [r for r in rows if not any(
+        x.get("parent_id") == r["location_id"] for x in rows)]
+    result = []
+    for bed in leaves:
+        ident, length = int(bed["location_id"]), bed.get("bed_length")
+        if length is None:
+            continue
+        related = [o for o in occupations if o.get("start") and o.get("end")
+                   and linked(rows, ident, int(o["location_id"]))]
+        instants = sorted({str(o["start"]) for o in related})
+        candidates = []
+        for instant in instants:
+            active = [o for o in related if str(o["start"]) <= instant <= str(o["end"])]
+            total = sum(float(o.get("length") or 0) for o in active)
+            if total > float(length):
+                candidates.append((total, instant, active))
+        if candidates:
+            max_total = max(candidate[0] for candidate in candidates)
+            maximum = next(candidate for candidate in candidates if candidate[0] == max_total)
+            total, instant, active = maximum
+            result.append({"location_id": ident, "date": instant,
+                           "planting_ids": list(dict.fromkeys(int(o["planting_id"]) for o in active)),
+                           "total_length": total, "bed_length": length})
+    return result
+
+
+def rotation_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
+    valid = [o for o in occupations if o.get("start") and o.get("end")
+             and o.get("family_id") is not None and int(o.get("interval") or 0) > 0]
+    result, seen = [], set()
+    for newer in valid:
+        for older in valid:
+            if int(older["planting_id"]) == int(newer["planting_id"]):
+                continue
+            if older.get("family_id") != newer.get("family_id") or not linked(
+                    rows, int(older["location_id"]), int(newer["location_id"])):
+                continue
+            if (str(older["start"]), int(older["planting_id"])) >= (
+                    str(newer["start"]), int(newer["planting_id"])):
+                continue
+            years = int(str(newer["start"])[:4]) - int(str(older["start"])[:4])
+            interval = int(newer.get("interval") or older.get("interval") or 0)
+            key = (int(newer["planting_id"]), int(older["planting_id"]))
+            if years < interval and key not in seen:
+                seen.add(key)
+                result.append({"location_id": int(newer["location_id"]),
+                               "planting_id": int(newer["planting_id"]),
+                               "previous_planting_id": int(older["planting_id"]),
+                               "family": newer.get("family") or older.get("family"),
+                               "interval": interval, "years_apart": years})
+    return result
+
+
+def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int,
+                         today: str, width: int = 900, row_height: int = 22) -> str:
+    from plan_logic import HEADER_HEIGHT, day_of_year_fraction, month_grid_svg
+    height = HEADER_HEIGHT + len(beds) * row_height
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+             f'viewBox="0 0 {width} {height}" role="img">']
+    parts.extend(month_grid_svg(year, width, height))
+    for index, bed in enumerate(beds):
+        y = HEADER_HEIGHT + index * row_height
+        entries = [o for o in occupations if linked(
+                       beds, int(o["location_id"]), int(bed["location_id"]))
+                   and o.get("start") and o.get("end")
+                   and overlaps((f"{year}-01-01", f"{year}-12-31"),
+                                (str(o["start"]), str(o["end"])))]
+        for slot, item in enumerate(entries):
+            begin = max(str(item["start"]), f"{year}-01-01")
+            finish = min(str(item["end"]), f"{year}-12-31")
+            x0 = day_of_year_fraction(begin, year) * width
+            x1 = day_of_year_fraction(finish, year) * width
+            bar_h = row_height / max(1, len(entries))
+            label = f"{item.get('crop') or ''} — {item.get('variety') or ''}"
+            parts.append(f'<rect x="{x0:.2f}" y="{y + slot * bar_h:.2f}" '
+                         f'width="{max(1, x1 - x0):.2f}" height="{bar_h:.2f}" '
+                         f'fill="{html.escape(str(item.get("crop_color") or "#66bb6a"), quote=True)}">'
+                         f'<title>{html.escape(label)}</title></rect>')
+        bed_length = bed.get("bed_length")
+        if bed_length is not None:
+            starts = sorted({str(item["start"]) for item in entries})
+            if any(sum(float(item.get("length") or 0) for item in entries
+                       if str(item["start"]) <= instant <= str(item["end"])) > float(bed_length)
+                   for instant in starts):
+                parts.append(f'<rect x="0" y="{y}" width="{width}" height="{row_height}" '
+                             'fill="none" stroke="#d32f2f" stroke-width="2"/>')
+    try:
+        today_date = date.fromisoformat(today)
+        if today_date.year == int(year):
+            x = day_of_year_fraction(today, year) * width
+            parts.append(f'<line x1="{x:.2f}" y1="{HEADER_HEIGHT}" x2="{x:.2f}" y2="{height}" '
+                         'stroke="#d32f2f" stroke-width="2"/>')
+    except (TypeError, ValueError):
+        pass
+    parts.append("</svg>")
+    return "".join(parts)
