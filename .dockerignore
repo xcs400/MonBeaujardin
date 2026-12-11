@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+config.json
+qrop_backup.db
+*.db-shm
+*.db-wal
+test_*.py
+conftest.py
+.coverage
+htmlcov

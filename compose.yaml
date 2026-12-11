@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      QROP_UI_PASSWORD: "${QROP_UI_PASSWORD:?Set QROP_UI_PASSWORD before starting the application}"
+    volumes:
+      - qrop_data:/data
+    restart: unless-stopped
+
+volumes:
+  qrop_data:
