@@ -37,8 +37,8 @@ async def test_home_redirects_to_harvests_and_lists_data(user: User, db):
 
 
 async def test_navigation_placeholders(user: User, db):
-    await user.open("/plan")
-    await user.should_see("Module prévu en phase 2")
+    await user.open("/taches")
+    await user.should_see("Module prévu en phase 4")
     await user.open("/analyses")
     await user.should_see("streamlit run app.py")
 

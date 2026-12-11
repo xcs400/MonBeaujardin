@@ -134,3 +134,51 @@ def test_validation_and_unique(db):
         s.ref_save("family", {"family": "X", "interval": -1, "color": "#000000"})
     with pytest.raises(QropError, match="parent"):
         s.ref_save("crop", {"crop": "Orpheline", "color": "#000000"})
+
+
+def test_plan_reading(db):
+    s = Store(db)
+    assert s.default_plan_year() == 2022
+    assert len(s.list_plan(2022)) == 34
+    assert len(s.list_plan(2020)) == 2
+    planting = s.get_planting(1)
+    assert planting["planting_type"] == 2
+    assert planting["sowing_task_id"] == 29
+    assert planting["planting_task_id"] == 1
+    assert s.get_planting(99999) is None
+
+
+def test_plan_creation_types(db):
+    s = Store(db)
+    base = {
+        "crop_id": 29,
+        "variety_id": 34,
+        "unit_id": 1,
+        "in_greenhouse": False,
+        "dtm": 60,
+        "harvest_window": 30,
+        "length": 4,
+        "rows": 1,
+        "spacing_plants": 80,
+        "spacing_rows": 50,
+        "estimated_gh_loss": 0,
+        "seeds_per_hole": 2,
+        "yield_per_bed_meter": 1,
+        "average_price": 2,
+        "locations": [],
+        "keyword_ids": [],
+    }
+    for ptype, dtt, task_count in ((1, 0, 1), (2, 40, 2), (3, 0, 1)):
+        values = {**base, "planting_type": ptype, "dtt": dtt,
+                  "planting_date": "2022-06-01"}
+        pid = s.save_planting(values)
+        planting = s.get_planting(pid)
+        assert planting["planting_type"] == ptype
+        count = rows(db, """
+            SELECT COUNT(*) FROM planting_task pt JOIN task t USING(task_id)
+            WHERE pt.planting_id=?""", pid)[0][0]
+        assert count == task_count
+    c = sqlite3.connect(db)
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    c.close()

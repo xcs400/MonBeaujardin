@@ -18,6 +18,7 @@ import appstate
 import config
 import views_parametres
 import views_recoltes
+import views_plan
 from ui_kit import PASSWORD, page_frame, placeholder, require_db, secured
 
 appstate.init()
@@ -40,11 +41,13 @@ def parametres() -> None:
     views_parametres.render()
 
 
+@ui.page("/plan")
+@secured
+def plan() -> None:
+    views_plan.render()
+
+
 PLACEHOLDERS = {
-    "plan": ("Plan de culture", "phase 2", [
-        "Tableau des séries avec diagramme semis → plantation → récolte",
-        "Dialogue d'ajout et d'édition de séries (successions, durées, semences, rendement, prix)",
-        "Notes et photos, import/export CSV, duplication vers une autre année"]),
     "taches": ("Calendrier des tâches", "phase 4", [
         "Vue par semaine : à faire / faites / en retard",
         "Itinéraires (groupes de tâches) applicables à plusieurs séries"]),
@@ -63,7 +66,7 @@ def _placeholder_page(key: str) -> None:
             placeholder(title, phase, items)
 
 
-for _key, _route in (("plan", "/plan"), ("taches", "/taches"),
+for _key, _route in (("taches", "/taches"),
                      ("parcellaire", "/parcellaire"), ("semences", "/semences")):
     ui.page(_route)(secured(lambda k=_key: _placeholder_page(k)))
 

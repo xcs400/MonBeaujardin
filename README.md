@@ -61,3 +61,9 @@ Installez les dépendances de développement puis lancez les tests :
 ```
 
 Les tests utilisent une copie de `qrop.db` comme base de données de test.
+
+## Plan de culture
+
+La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs
+périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
+dupliquer ou supprimer une série et d'ajouter des notes, sans modifier le schéma Qrop.

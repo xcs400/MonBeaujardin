@@ -1,0 +1,191 @@
+"""Fonctions purement calculatoires du plan de culture."""
+from __future__ import annotations
+
+import calendar
+import html
+import math
+from datetime import date, timedelta
+
+
+def add_days(iso: str, n: int) -> str:
+    d = date.fromisoformat(str(iso).strip())
+    return (d + timedelta(days=int(n))).isoformat()
+
+
+def compute_dates(planting_type: int, planting_date: str, dtt: int, dtm: int,
+                  harvest_window: int) -> dict[str, str | None]:
+    planting_type = int(planting_type)
+    planting = date.fromisoformat(str(planting_date).strip()).isoformat()
+    if planting_type == 1:
+        sowing = planting
+    elif planting_type == 2:
+        sowing = (date.fromisoformat(planting) - timedelta(days=int(dtt))).isoformat()
+    else:
+        sowing = None
+    beg = (date.fromisoformat(planting) + timedelta(days=int(dtm))).isoformat()
+    end = (date.fromisoformat(planting) + timedelta(days=int(dtm) + int(harvest_window))).isoformat()
+    return {"sowing": sowing, "planting": planting, "beg_harvest": beg, "end_harvest": end}
+
+
+def compute_quantities(length: float, rows: int, spacing_plants: int,
+                       estimated_gh_loss: int, seeds_per_hole: int,
+                       planting_type: int) -> dict:
+    length = float(length or 0)
+    rows = int(rows or 0)
+    spacing = int(spacing_plants or 0)
+    loss = int(estimated_gh_loss or 0)
+    plants = math.ceil(length / (spacing / 100) * rows) if length > 0 and spacing > 0 else 0
+    if int(planting_type) == 2:
+        if loss >= 100:
+            from store import QropError
+            raise QropError("Perte en pépinière invalide.")
+        plants_to_start = math.ceil(plants / (1 - loss / 100)) if plants else 0
+        seeds = plants_to_start * max(int(seeds_per_hole or 0), 1)
+    elif int(planting_type) == 1:
+        plants_to_start = plants
+        seeds = plants_to_start * max(int(seeds_per_hole or 0), 1)
+    else:
+        plants_to_start = plants
+        seeds = 0
+    return {"plants_needed": plants, "plants_to_start": plants_to_start, "seeds_number": seeds}
+
+
+def validate_planting(values: dict) -> None:
+    """Valide les champs utilisateur essentiels d'une série."""
+    from store import QropError
+
+    variety = values.get("variety_id")
+    crop = values.get("crop_id")
+    if crop in (None, "") or variety in (None, ""):
+        raise QropError("Choisis une espèce et une variété.")
+    try:
+        planting_type = int(values.get("planting_type"))
+    except (TypeError, ValueError):
+        raise QropError("Choisis un type de série valide.") from None
+    if planting_type not in (1, 2, 3):
+        raise QropError("Choisis un type de série valide.")
+
+    for key, label in (("dtm", "Délai jusqu'à la récolte"),
+                       ("harvest_window", "Fenêtre de récolte"), ("dtt", "Jours en pépinière"),
+                       ("length", "Longueur de planche"), ("rows", "Nombre de rangs"),
+                       ("spacing_plants", "Espacement sur le rang")):
+        try:
+            value = float(values.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            raise QropError(f"{label} invalide.") from None
+        if key in ("dtm", "harvest_window", "dtt") and value < 0:
+            raise QropError(f"{label} ne peut pas être négatif.")
+    try:
+        if float(values.get("length", 0) or 0) < 0:
+            raise QropError("La longueur de planche ne peut pas être négative.")
+    except (TypeError, ValueError):
+        raise QropError("Longueur de planche invalide.") from None
+    if float(values.get("rows", 0) or 0) < 1:
+        raise QropError("Le nombre de rangs doit être au moins 1.")
+    if float(values.get("length", 0) or 0) > 0 and int(float(values.get("spacing_plants", 0) or 0)) < 1:
+        raise QropError("L'espacement sur le rang doit être au moins 1 cm.")
+    try:
+        loss = int(values.get("estimated_gh_loss", 0) or 0)
+    except (TypeError, ValueError):
+        raise QropError("Perte en pépinière invalide.") from None
+    if planting_type == 2 and loss >= 100:
+        raise QropError("Perte en pépinière invalide.")
+    planting_date = values.get("planting_date")
+    try:
+        date.fromisoformat(str(planting_date).strip())
+    except (TypeError, ValueError):
+        raise QropError("Date de plantation invalide.") from None
+
+
+def day_of_year_fraction(iso: str, year: int) -> float:
+    d = date.fromisoformat(str(iso).strip())
+    start = date(int(year), 1, 1)
+    end = date(int(year), 12, 31)
+    if d < start:
+        return 0.0
+    if d > end:
+        return 1.0
+    return (d - start).days / ((end - start).days or 365)
+
+
+def bar_segments(row: dict, year: int) -> list[dict]:
+    ptype = int(row.get("planting_type") or 0)
+    boundaries = [
+        ("pepiniere", row.get("sowing_date"), row.get("planting_date")) if ptype == 2 else None,
+        ("croissance", row.get("planting_date"), row.get("beg_harvest_date")),
+        ("recolte", row.get("beg_harvest_date"), row.get("end_harvest_date")),
+    ]
+    out = []
+    for item in boundaries:
+        if item is None:
+            continue
+        kind, start, end = item
+        if not start or not end:
+            continue
+        x0 = day_of_year_fraction(start, year)
+        x1 = day_of_year_fraction(end, year)
+        if x1 > x0:
+            out.append({"kind": kind, "x0": x0, "x1": x1})
+    return out
+
+
+def build_plan_svg(rows: list[dict], year: int, today: str,
+                   width: int = 900, row_height: int = 22) -> str:
+    header_h = 28
+    left = 0
+    chart_width = width
+    height = header_h + len(rows) * row_height
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img">',
+    ]
+    start = date(int(year), 1, 1)
+    for month in range(1, 13):
+        days_before = (date(year, month, 1) - start).days
+        days_year = (date(year, 12, 31) - start).days + 1
+        x = left + chart_width * days_before / days_year
+        label = ("janv.", "févr.", "mars", "avr.", "mai", "juin",
+                 "juil.", "août", "sept.", "oct.", "nov.", "déc.")[month - 1]
+        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" fill="#555">{html.escape(label)}</text>')
+        parts.append(f'<line x1="{x:.2f}" y1="24" x2="{x:.2f}" y2="{height}" stroke="#ddd"/>')
+    colors = {"pepiniere": "#c5e1a5", "croissance": "#66bb6a", "recolte": "#2e7d32"}
+    for i, row in enumerate(rows):
+        y = header_h + i * row_height
+        crop = html.escape(str(row.get("crop") or ""))
+        variety = html.escape(str(row.get("variety") or ""))
+        planting = row.get("planting_date")
+        beg = row.get("beg_harvest_date")
+        end = row.get("end_harvest_date")
+        title = f"{crop} — {variety}"
+        try:
+            pd = date.fromisoformat(planting) if planting else None
+            bd = date.fromisoformat(beg) if beg else None
+            ed = date.fromisoformat(end) if end else None
+            if pd and bd and ed:
+                title = (f"{crop} : plantation S{pd.isocalendar().week} "
+                         f"→ récolte S{bd.isocalendar().week}–S{ed.isocalendar().week}")
+        except (TypeError, ValueError):
+            pass
+        for seg in bar_segments(row, year):
+            x0 = seg["x0"] * chart_width
+            x1 = seg["x1"] * chart_width
+            parts.append(
+                f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
+                f'height="{row_height-10}" fill="{colors[seg["kind"]]}" rx="3">'
+                f'<title>{html.escape(title)}</title></rect>')
+            if seg["x0"] == 0.0:
+                parts.append(
+                    f'<text x="{x0 + 2:.2f}" y="{y + 16}" font-size="10" fill="#555">◀</text>')
+            if seg["x1"] == 1.0:
+                parts.append(
+                    f'<text x="{x1 - 12:.2f}" y="{y + 16}" font-size="10" fill="#555">▶</text>')
+    try:
+        today_date = date.fromisoformat(str(today).strip())
+        if today_date.year == int(year):
+            tx = day_of_year_fraction(today, year) * chart_width
+            parts.append(f'<line x1="{tx:.2f}" y1="24" x2="{tx:.2f}" y2="{height}" '
+                         f'stroke="#d32f2f" stroke-width="2"/>')
+    except (TypeError, ValueError):
+        pass
+    parts.append("</svg>")
+    return "".join(parts)
