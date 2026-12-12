@@ -16,7 +16,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 | **Affectation des séries par glisser-déposer** ; si on survole un emplacement sans place, le curseur est interdit. | **Adopté**, mais d'abord en **cliquer-placer** (plus simple et testable) ; le glisser-déposer est une étape bonus (étape 9). *Absent de ma première version : c'était le cœur de la vue.* |
 | Déposer sur un **groupe** : la série est répartie sur tous les sous-emplacements **disponibles et nécessaires**. | **Adopté** (algorithme de répartition, section 2). |
 | `Ctrl` + dépôt : affecte aux **emplacements suivants** celui visé. | **Adopté** (bouton « Placer ici et suivants » + `Ctrl` au glisser-déposer). |
-| Navigation par **année** (flèches extérieures) et **saison** (flèches intérieures) ; seules les séries de la saison s'affichent. | **Adopté** (saisons de 3 mois, section 2). Les saisons ne sont **pas** dans `qrop.db` : état de l'interface uniquement. |
+| Navigation par **année** (flèches extérieures) et **saison** (flèches intérieures) ; le tableau montre **toute l'année** ; la saison choisie est seulement matérialisée par une **bande grisée** sur le calendrier (pas de filtre). | **Adopté** (saisons de 3 mois, section 2). Les saisons ne sont **pas** dans `qrop.db` : état de l'interface uniquement. |
 | **Icône de conflit** sur l'emplacement (survol = liste) quand une série **ne respecte pas l'intervalle de rotation** de sa famille. | **Adopté**. La page **ne donne pas la formule** : ma règle (section 2) reste un choix **non vérifié**. |
 | **Icône d'historique** : séries passées de l'emplacement. | **Adopté** (*absent de ma première version*). |
 | Édition : **ajouter, dupliquer, supprimer** des emplacements ; « Ajouter des emplacements » (racine) et « Ajouter des sous-emplacements » (sélection, éventuellement **plusieurs** à la fois). | **Adopté** (*la duplication manquait*). |
@@ -585,3 +585,11 @@ Commit : `parcellaire: raccourcis, finitions, README, questions ouvertes`
 - Cycles dans `parent_id` possibles sur une base corrompue : la lecture ne doit jamais boucler.
 - Les noms d'emplacements ne sont pas uniques dans le schéma : l'unicité chez un même parent est une règle **de l'application**.
 - NiceGUI : `.refresh()` après chaque écriture ; les dialogues se détruisent sur `hide`.
+
+---
+
+## Mise à jour : la saison n'est plus un filtre
+
+Dans l'onglet « Parcellaire », les barres d'occupation, la liste « Séries à placer » et les alertes couvrent **toute l'année**.
+Les flèches `‹` `›` déplacent une **bande grisée** (`parcel_logic.season_shade`, dessinée dans l'en-tête et dans chaque ligne du calendrier).
+La mention « m libres » d'une planche reste calculée sur la saison grisée (info-bulle).

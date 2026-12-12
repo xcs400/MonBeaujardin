@@ -119,3 +119,14 @@ def test_occupation_span_clips_to_calendar_year():
     assert parcel_logic.occupation_span("2023-12-20", "2024-01-11", 2024) == (
         0.0, 10 / 366)
     assert parcel_logic.occupation_span("2023-01-01", "2023-02-01", 2024) is None
+
+
+def test_season_shade_fractions_and_svg():
+    a, b = parcel_logic.season_shade(2023, 0)            # hiver : janvier → mars
+    assert a == 0 and round(b * 365) == 90
+    a, b = parcel_logic.season_shade(2024, 3)            # automne : octobre → décembre, année bissextile
+    assert round(a * 366) == 274 and b == 1
+    assert 'class="season-shade"' in parcel_logic.build_parcel_calendar_header_svg(2023, 900, (0.25, 0.5))
+    assert 'x="225.00" y="0" width="225.00"' in parcel_logic.build_parcel_calendar_row_grid_svg(
+        2023, 900, 30, (0.25, 0.5))
+    assert "season-shade" not in parcel_logic.build_parcel_calendar_row_grid_svg(2023, 900, 30)

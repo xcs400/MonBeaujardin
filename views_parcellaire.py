@@ -122,10 +122,12 @@ def render() -> None:
                 def parcel_content():
                     rows = store.location_tree()
                     occupations = store.location_occupations()
-                    seasonal = store.location_occupations(view["year"], view["season"])
-                    plantings = store.plantings_to_place(
-                        view["year"], view["season"], view["search"])
-                    alerts = store.location_alerts(view["year"], view["season"])
+                    # Le tableau montre toute l'année ; la saison choisie n'est qu'une bande grisée.
+                    yearly = store.location_occupations(view["year"])
+                    seasonal = store.location_occupations(view["year"], view["season"])  # « m libres »
+                    shade = parcel_logic.season_shade(view["year"], view["season"])
+                    plantings = store.plantings_to_place(view["year"], None, view["search"])
+                    alerts = store.location_alerts(view["year"])
                     catalog = ImageCatalog()
                     image_by_variety: dict[tuple[str, str], str | None] = {}
                     image_error_notified = False
@@ -154,7 +156,7 @@ def render() -> None:
                             f"{item['years_apart']} an(s) d'intervalle.")
 
                     assigned: dict[int, list[dict]] = {}
-                    for item in seasonal:
+                    for item in yearly:
                         assigned.setdefault(int(item["location_id"]), []).append(item)
 
                     with ui.row().classes("w-full items-start gap-4"):
@@ -172,7 +174,7 @@ def render() -> None:
                                 ):
                                     ui.label("Emplacement").classes("text-xs text-grey-7")
                                 ui.html(parcel_logic.build_parcel_calendar_header_svg(
-                                    view["year"], TIMELINE_WIDTH
+                                    view["year"], TIMELINE_WIDTH, shade
                                 ), sanitize=False).mark("parcel-table-calendar-header")
 
                             for row in rows:
@@ -214,7 +216,8 @@ def render() -> None:
                                                 rows, seasonal, location_id, season_start, season_end)
                                             ui.label("complet" if free_now <= 0 else
                                                      f"{fr_num(free_now, 1)} m libres"
-                                                     ).classes("text-xs text-grey-7 ml-auto")
+                                                     ).classes("text-xs text-grey-7 ml-auto").tooltip(
+                                                f"Place libre sur la saison grisée ({SEASONS[view['season']]})")
                                         warning = alerts_by_location.get(location_id, [])
                                         if warning:
                                             ui.icon("warning", color="negative").tooltip(
@@ -244,7 +247,7 @@ def render() -> None:
                                         f"width:{TIMELINE_WIDTH}px;height:{line_height}px"
                                     ).mark("parcel-table-calendar-row"):
                                         ui.html(parcel_logic.build_parcel_calendar_row_grid_svg(
-                                            view["year"], TIMELINE_WIDTH, line_height
+                                            view["year"], TIMELINE_WIDTH, line_height, shade
                                         ), sanitize=False).classes(
                                             "absolute inset-0 pointer-events-none")
                                         for slot, item in enumerate(line_items):
@@ -313,7 +316,7 @@ def render() -> None:
                                             f"reste {fr_num(planting['to_place'], 1)} m"
                                         ).classes("text-sm text-grey-7")
                                 if not plantings:
-                                    ui.label("Aucune série à placer pour cette saison.").classes(
+                                    ui.label("Aucune série à placer pour cette année.").classes(
                                         "text-grey-7")
 
                     if view["edit"]:
@@ -378,7 +381,7 @@ def render() -> None:
                 def _has_room(rows: list[dict], occupations: list[dict],
                               target_id: int, planting_id: int, following: bool) -> bool:
                     planting = next((p for p in store.plantings_to_place(
-                        view["year"], view["season"], include_placed=True)
+                        view["year"], None, include_placed=True)
                         if int(p["planting_id"]) == int(planting_id)), None)
                     if planting is None or not planting.get("start") or not planting.get("end"):
                         return False

@@ -876,3 +876,20 @@ async def test_analyses_has_a_cumul_tab_like_harvests(user: User, db):
     await user.should_see("Options de calcul")
     user.find(kind=ui.tab, content="Prix du marché").click()
     await user.should_see("Prix de vente saisis dans Qrop")
+
+
+async def test_parcel_season_only_shades_and_never_filters(user: User, db):
+    await user.open("/parcellaire")
+    bars = lambda: len(user.find(marker="parcel-table-calendar-bar").elements)
+    shaded = lambda: sum("season-shade" in e.content
+                         for e in user.find(marker="parcel-table-calendar-header").elements)
+    n = bars()
+    assert n > 0 and shaded() == 1
+    def season_label():
+        return next(l.text for l in user.find(kind=ui.label).elements
+                    if " · " in l.text and l.text.split(" · ", 1)[0].isdigit())
+    for _ in range(4):                          # on reste dans la même année (jamais de passage d'année)
+        last = season_label().endswith("Automne")
+        user.find(marker="parcel-season-prev" if last else "parcel-season-next").click()
+        assert bars() == n                      # même contenu quelle que soit la saison
+        assert shaded() == 1
