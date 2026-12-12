@@ -15,6 +15,20 @@ from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_
 ROW_HEIGHT = 22
 
 
+def with_icon(field, name: str):
+    """Ajoute une icône à gauche d'un champ (retourne le champ)."""
+    with field.add_slot("prepend"):
+        ui.icon(name)
+    return field
+
+
+def section(icon: str, title: str) -> None:
+    """Titre de groupe du formulaire."""
+    with ui.row().classes("items-center gap-2 mt-1"):
+        ui.icon(icon, color="primary")
+        ui.label(title).classes("text-subtitle1 font-medium text-primary")
+
+
 def render() -> None:
     store = appstate.STORE
     with page_frame("plan"):
@@ -164,68 +178,76 @@ def render() -> None:
                     "text-xl font-bold")
                 with ui.row().classes("w-full gap-6 items-start"):
                     with ui.column().classes("w-[420px] gap-2"):
-                        crop_select = ui.select(crop_options, value=crop_id,
-                                                label="Espèce").props("outlined dense")
-                        variety_select = ui.select(variety_options, value=variety_id,
-                                                   label="Variété").props("outlined dense")
+                        section("eco", "Culture")
+                        crop_select = with_icon(ui.select(crop_options, value=crop_id,
+                                                label="Espèce").props("outlined dense"), "eco")
+                        variety_select = with_icon(ui.select(variety_options, value=variety_id,
+                                                   label="Variété").props("outlined dense"), "spa")
                         type_select = ui.radio(
                             {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
                             value=planting["planting_type"] if planting else 1)
                         greenhouse_cb = ui.checkbox("Sous serre",
                                                     value=bool(planting["in_greenhouse"]) if planting else False)
 
-                        planting_date_in = ui.input(
+                        section("event", "Calendrier")
+                        planting_date_in = with_icon(ui.input(
                             "Date de plantation",
                             value=planting["planting_date"] if planting else date.today().isoformat()
-                        ).props("outlined dense")
-                        dtt_in = ui.number("Jours en pépinière",
+                        ).props("outlined dense"), "event")
+                        dtt_in = with_icon(ui.number("Jours en pépinière",
                                             value=planting["dtt"] if planting else 0,
-                                            min=0).props("outlined dense")
-                        dtm_in = ui.number("Jours jusqu'à récolte",
+                                            min=0).props("outlined dense"), "grass")
+                        dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
                                            value=planting["dtm"] if planting else 0,
-                                           min=0).props("outlined dense")
-                        window_in = ui.number("Fenêtre de récolte (jours)",
+                                           min=0).props("outlined dense"), "schedule")
+                        window_in = with_icon(ui.number("Fenêtre de récolte (jours)",
                                               value=planting["harvest_window"] if planting else 0,
-                                              min=0).props("outlined dense")
+                                              min=0).props("outlined dense"), "date_range")
                     with ui.column().classes("w-[300px] gap-2"):
-                        length_in = ui.number("Longueur de planche (m)",
+                        section("straighten", "Implantation")
+                        length_in = with_icon(ui.number("Longueur de planche (m)",
                                               value=planting["length"] if planting else 0,
-                                              min=0).props("outlined dense")
-                        rows_in = ui.number("Rangs",
+                                              min=0).props("outlined dense"), "straighten")
+                        rows_in = with_icon(ui.number("Rangs",
                                             value=planting["rows"] if planting else 1,
-                                            min=1).props("outlined dense")
-                        spacing_in = ui.number("Espacement sur le rang (cm)",
+                                            min=1).props("outlined dense"), "view_week")
+                        spacing_in = with_icon(ui.number("Espacement sur le rang (cm)",
                                                value=planting["spacing_plants"] if planting else 0,
-                                               min=0).props("outlined dense")
-                        spacing_rows_in = ui.number("Espacement entre rangs (cm)",
+                                               min=0).props("outlined dense"), "swap_horiz")
+                        spacing_rows_in = with_icon(ui.number("Espacement entre rangs (cm)",
                                                     value=planting["spacing_rows"] if planting else 0,
-                                                    min=0).props("outlined dense")
-                        loss_in = ui.number("Perte en pépinière (%)",
+                                                    min=0).props("outlined dense"), "swap_vert")
+                        loss_in = with_icon(ui.number("Perte en pépinière (%)",
                                             value=planting["estimated_gh_loss"] if planting else 0,
-                                            min=0).props("outlined dense")
-                        seeds_in = ui.number("Graines par trou",
+                                            min=0).props("outlined dense"), "trending_down")
+                        seeds_in = with_icon(ui.number("Graines par trou",
                                              value=planting["seeds_per_hole"] if planting else 1,
-                                             min=1).props("outlined dense")
-                        unit_select = ui.select(unit_options,
-                                                value=planting["unit_id"] if planting else None,
-                                                label="Unité").props("outlined dense")
-                        yield_in = ui.number("Rendement par m",
-                                             value=planting["yield_per_bed_meter"] if planting else 0,
-                                             min=0).props("outlined dense")
-                        price_in = ui.number("Prix moyen",
-                                             value=planting["average_price"] if planting else 0,
-                                             min=0).props("outlined dense")
+                                             min=1).props("outlined dense"), "grain")
                     with ui.column().classes("grow gap-2"):
-                        location_select = ui.select(
+                        section("sell", "Vente")
+                        unit_select = with_icon(ui.select(unit_options,
+                                                value=planting["unit_id"] if planting else None,
+                                                label="Unité").props("outlined dense"), "scale")
+                        yield_in = with_icon(ui.number("Rendement par m",
+                                             value=planting["yield_per_bed_meter"] if planting else 0,
+                                             min=0).props("outlined dense"), "agriculture")
+                        price_in = with_icon(ui.number("Prix moyen",
+                                             value=planting["average_price"] if planting else 0,
+                                             min=0).props("outlined dense"), "euro")
+                        ui.label("Prix par unité choisie ci-dessus (€/kg si l'unité est le kg).").classes(
+                            "text-caption text-grey-7")
+
+                        section("place", "Emplacement")
+                        location_select = with_icon(ui.select(
                             location_options,
                             value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
                             label="Emplacements",
-                            multiple=True).props("outlined dense use-chips")
-                        keyword_select = ui.select(
+                            multiple=True).props("outlined dense use-chips"), "place")
+                        keyword_select = with_icon(ui.select(
                             keyword_options,
                             value=planting["keyword_ids"] if planting else [],
                             label="Mots-clés",
-                            multiple=True).props("outlined dense use-chips")
+                            multiple=True).props("outlined dense use-chips"), "label")
                         preview = ui.label().classes(
                             "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
                         alert_preview = ui.label().classes(

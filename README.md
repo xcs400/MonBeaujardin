@@ -90,6 +90,15 @@ des variantes, d'afficher le conventionnel et de charger l'historique sur 12 moi
 - Le site n'a pas d'API : si son HTML change, `rnm.parse_prices` est le seul endroit à adapter.
 - Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
 
+**Modifier un prix** : clique sur une ligne du tableau de comparaison. Le dialogue montre le prix
+actuel et celui du marché ; « Appliquer le prix du marché » le recopie dans le champ, qu'on peut
+aussi saisir librement. On choisit d'appliquer le prix à **toutes les séries** de la variété ou à
+celles d'**une année** (année de la date de plantation). Le prix est enregistré dans le champ
+« Prix moyen » de chaque série (il n'existe pas de prix par variété dans la base), reconverti dans
+l'unité de la série : avec l'option « par unité de la plantation », un prix en g vaut le prix au kg ÷ 1000.
+Seules les séries vendues au kg ou au g sont concernées. Une sauvegarde de la base est faite avant
+la première écriture.
+
 ## Plan de culture
 
 La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs
