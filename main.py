@@ -18,6 +18,7 @@ import appstate
 import config
 import views_analyses
 import views_parametres
+import views_tasks
 import views_recoltes
 import views_plan
 import views_parcellaire
@@ -56,9 +57,6 @@ def parcellaire() -> None:
 
 
 PLACEHOLDERS = {
-    "taches": ("Calendrier des tâches", "phase 4", [
-        "Vue par semaine : à faire / faites / en retard",
-        "Itinéraires (groupes de tâches) applicables à plusieurs séries"]),
     "semences": ("Semences et plants", "phase 5", [
         "Listes à commander générées depuis le plan de culture, impression"]),
 }
@@ -71,8 +69,13 @@ def _placeholder_page(key: str) -> None:
             placeholder(title, phase, items)
 
 
-for _key, _route in (("taches", "/taches"),
-                     ("semences", "/semences")):
+@ui.page("/taches")
+@secured
+def taches() -> None:
+    views_tasks.render()
+
+
+for _key, _route in (("semences", "/semences"),):
     ui.page(_route)(secured(lambda k=_key: _placeholder_page(k)))
 
 

@@ -1348,6 +1348,148 @@ class Store:
         return note_id
 
     # -- récoltes -----------------------------------------------------------
+    # -- tâches (calendrier des tâches) -------------------------------------
+    _TASK_SQL = """
+        SELECT t.task_id, t.assigned_date, t.completed_date, t.duration, t.labor_time,
+               t.description, t.task_type_id, t.task_method_id, t.task_implement_id,
+               tt.type, tt.color, tm.method, ti.implement
+        FROM task t JOIN task_type tt USING (task_type_id)
+        LEFT JOIN task_method tm USING (task_method_id)
+        LEFT JOIN task_implement ti USING (task_implement_id)"""
+
+    def _task_rows(self, con, where: str, args: tuple) -> list[dict]:
+        rows = [dict(r) for r in con.execute(f"{self._TASK_SQL} {where}", args)]
+        for t in rows:
+            plantings = con.execute("""
+                SELECT p.planting_id, cr.crop || ' — ' || v.variety AS label
+                FROM planting_task pt JOIN planting p USING (planting_id)
+                JOIN variety v USING (variety_id) JOIN crop cr USING (crop_id)
+                WHERE pt.task_id=? ORDER BY cr.crop COLLATE NOCASE, p.planting_id""",
+                                    (t["task_id"],)).fetchall()
+            locations = con.execute("""
+                SELECT l.location_id, l.name AS label FROM location_task lt
+                JOIN location l USING (location_id) WHERE lt.task_id=?
+                ORDER BY l.name COLLATE NOCASE""", (t["task_id"],)).fetchall()
+            t["kind"] = "location" if locations and not plantings else "planting"
+            items = locations if t["kind"] == "location" else plantings
+            t["planting_ids"] = [r["planting_id"] for r in plantings]
+            t["location_ids"] = [r["location_id"] for r in locations]
+            t["target_labels"] = [r["label"] for r in items]
+            t["targets"] = ", ".join(t["target_labels"])
+        return rows
+
+    def list_tasks(self, start: str, end: str, include_late: bool = False) -> list[dict]:
+        """Tâches d'une période : faites (date de réalisation) ou à faire (date prévue) ;
+        avec include_late, ajoute les tâches non faites prévues avant `start`."""
+        where = ("WHERE (t.completed_date BETWEEN ? AND ?) "
+                 "OR (t.completed_date IS NULL AND t.assigned_date BETWEEN ? AND ?)")
+        args: tuple = (start, end, start, end)
+        if include_late:
+            where += " OR (t.completed_date IS NULL AND t.assigned_date < ?)"
+            args += (start,)
+        with self.read() as con:
+            return self._task_rows(con, where + " ORDER BY t.assigned_date, t.task_id", args)
+
+    def get_task(self, task_id: int) -> dict | None:
+        with self.read() as con:
+            rows = self._task_rows(con, "WHERE t.task_id=?", (task_id,))
+        return rows[0] if rows else None
+
+    @staticmethod
+    def _task_columns(values: dict) -> dict:
+        if not values.get("task_type_id"):
+            raise QropError("Choisis un type de tâche.")
+        assigned = parse_date(values.get("assigned_date"))
+        done = values.get("completed_date")
+        duration = values.get("duration")
+        try:
+            duration = int(duration) if duration not in (None, "") else None
+        except (TypeError, ValueError):
+            raise QropError("La durée doit être un nombre de jours.") from None
+        if duration is not None and duration < 0:
+            raise QropError("La durée ne peut pas être négative.")
+        return {
+            "assigned_date": assigned,
+            "completed_date": parse_date(done) if done else None,
+            "duration": duration,
+            "labor_time": norm_time(values.get("labor_time")),
+            "description": (values.get("description") or "").strip() or None,
+            "task_type_id": int(values["task_type_id"]),
+            "task_method_id": int(values["task_method_id"]) if values.get("task_method_id") else None,
+            "task_implement_id": int(values["task_implement_id"]) if values.get("task_implement_id") else None,
+        }
+
+    def save_task(self, values: dict, task_id: int | None = None) -> int:
+        """Crée ou modifie une tâche affectée à des séries (planting_ids) ou à des emplacements
+        (location_ids). On ne peut pas passer de l'un à l'autre en modification (comme dans Qrop)."""
+        cols = self._task_columns(values)
+        pids = sorted({int(x) for x in values.get("planting_ids") or []})
+        lids = sorted({int(x) for x in values.get("location_ids") or []})
+        if bool(pids) == bool(lids):
+            raise QropError("Affecte la tâche à au moins une série, ou à au moins un emplacement "
+                            "(pas les deux).")
+        with self.write() as con:
+            if task_id is None:
+                cur = con.execute(
+                    f"INSERT INTO task ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                    tuple(cols.values()))
+                task_id = cur.lastrowid
+            else:
+                was_loc = con.execute("SELECT 1 FROM location_task WHERE task_id=? LIMIT 1",
+                                      (task_id,)).fetchone()
+                was_pl = con.execute("SELECT 1 FROM planting_task WHERE task_id=? LIMIT 1",
+                                     (task_id,)).fetchone()
+                if not (was_loc or was_pl):
+                    raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                if (was_loc and pids) or (was_pl and lids):
+                    raise QropError("Impossible de passer une tâche des séries aux emplacements "
+                                    "(ou inversement) : crée une nouvelle tâche.")
+                con.execute(f"UPDATE task SET {', '.join(f'{c}=?' for c in cols)} WHERE task_id=?",
+                            (*cols.values(), task_id))
+            table, key, ids = (("planting_task", "planting_id", pids) if pids
+                               else ("location_task", "location_id", lids))
+            # on ajoute avant de retirer : le déclencheur de location_task supprime la tâche
+            # quand son dernier emplacement disparaît.
+            for i in ids:
+                con.execute(f"INSERT OR IGNORE INTO {table} ({key}, task_id) VALUES (?,?)", (i, task_id))
+            marks = ",".join("?" * len(ids))
+            con.execute(f"DELETE FROM {table} WHERE task_id=? AND {key} NOT IN ({marks})",
+                        (task_id, *ids))
+        return task_id
+
+    def set_task_done(self, task_id: int, done_date: str | None) -> None:
+        """Marque faite (à la date donnée) ou non faite (None)."""
+        done_date = parse_date(done_date) if done_date else None
+        with self.write() as con:
+            cur = con.execute("UPDATE task SET completed_date=? WHERE task_id=?", (done_date, task_id))
+            if cur.rowcount == 0:
+                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+
+    def shift_task(self, task_id: int, days: int) -> str:
+        """Décale la date prévue (les tâches liées suivent grâce aux déclencheurs de Qrop)."""
+        import task_logic
+        with self.write() as con:
+            row = con.execute("SELECT assigned_date, completed_date FROM task WHERE task_id=?",
+                              (task_id,)).fetchone()
+            if row is None:
+                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+            if row["completed_date"]:
+                raise QropError("Cette tâche est déjà faite : décoche-la avant de la reporter.")
+            new = task_logic.shift_date(row["assigned_date"], days)
+            con.execute("UPDATE task SET assigned_date=? WHERE task_id=?", (new, task_id))
+        return new
+
+    def delete_task(self, task_id: int) -> None:
+        import task_logic
+        task = self.get_task(task_id)
+        if task is None:
+            raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+        reason = task_logic.can_delete(task)
+        if reason:
+            raise QropError(reason)
+        with self.write() as con:
+            con.execute("DELETE FROM task WHERE task_id=?", (task_id,))
+
     def harvest_years(self) -> list[int]:
         with self.read() as con:
             return [int(r[0]) for r in con.execute(

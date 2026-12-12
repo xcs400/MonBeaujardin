@@ -1,0 +1,38 @@
+# Module « Calendrier des tâches »
+
+Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (raccourci `Ctrl`/`Alt` + 2).
+
+## Fonctionnement
+
+- Vue **hebdomadaire** (semaine ISO, lundi → dimanche) ; saisie directe de la semaine et de l'année, bouton « Aujourd'hui ».
+- Statuts : **faite** (rangée à sa date de réalisation), **à faire** (date prévue), **en retard** (prévue avant aujourd'hui, non faite).
+  Les tâches en retard plus anciennes sont rappelées dans la semaine courante.
+- Filtres : recherche texte (type, méthode, outil, description, série/emplacement) et cases Faites / À faire / En retard.
+- Par tâche : icône de statut (clic = faite aujourd'hui / annuler), calendrier (faite à une autre date), `−7` / `+7` (reporter), suppression, détails des séries (si plusieurs).
+- Ajout / édition : type, méthode, outil, date prévue, date de réalisation, durée (jours), temps de travail (HH:MM), description, affectation à des **séries** *ou* des **emplacements** (pas de passage de l'un à l'autre en édition, comme Qrop).
+- Les tâches de semis/plantation (types 1, 2, 3) définissent les dates d'une série : elles se **reportent** mais ne se **suppriment** pas ici.
+- Les tâches liées de Qrop (`link_task_id`) suivent automatiquement un report, grâce aux déclencheurs SQL existants.
+
+## Raccourcis (hors champs de saisie)
+
+| Touche | Action |
+|---|---|
+| `↑` `↓` | tâche suivante / précédente |
+| `←` `→` | reporter la tâche de −7 / +7 jours |
+| `Espace` / `Ctrl`+`Espace` | faite aujourd'hui / choisir la date |
+| `E` / `D` / `Suppr` | éditer / détails / supprimer |
+| `Ctrl`+`N` / `Ctrl`+`F` | ajouter / rechercher |
+| `Ctrl`+`J` `K` `L` | afficher/cacher faites / à faire / en retard |
+
+(`Alt` fonctionne comme `Ctrl`, utile car les navigateurs réservent certains `Ctrl`+lettre.)
+
+## Code
+
+- `task_logic.py` : logique pure (semaines, statuts, filtres, règle de suppression).
+- `store.py` : `list_tasks`, `get_task`, `save_task`, `set_task_done`, `shift_task`, `delete_task` (toutes les écritures via `Store.write()`, schéma inchangé).
+- `views_tasks.py` : interface NiceGUI.
+- Tests : `test_tasks.py` et la fin de `test_ui.py`.
+
+## Non inclus (suite possible)
+
+Itinéraires / groupes de tâches (`template_task`), notes de tâche, affectation à des utilisateurs, temps passé par culture.
