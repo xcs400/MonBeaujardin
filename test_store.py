@@ -387,3 +387,91 @@ def test_location_alerts_cover_capacity_and_rotation(db):
     assert any(item["planting_id"] == first for item in alerts["rotation"])
     assert s.location_alerts(2024, 0)["capacity"] == []
     _assert_db_ok(db)
+
+
+# ---------------------------------------------------------------- prix de vente d'une variété
+def _kg_series(s, year, price, variety_id=34, crop_id=29):
+    return s.save_planting(_plan_values(planting_type=3, dtt=0, unit_id=1, average_price=price,
+                                        planting_date=f"{year}-06-01", variety_id=variety_id,
+                                        crop_id=crop_id))
+
+
+def _prices(db, variety):
+    return rows(db, "SELECT p.average_price FROM planting p JOIN variety v USING(variety_id) "
+                    "WHERE v.variety=? ORDER BY p.planting_id", variety)
+
+
+def test_price_constants_match_qrop_db():
+    import qrop_db
+    assert {u for u, (_, base) in qrop_db.UNIT_TO_BASE.items() if base == "kg"} == set(store.MASS_UNITS)
+    assert store.price_multiplier("g", "planting") == 1000 and store.price_multiplier("g", "base") == 1
+    assert store.price_multiplier("kg", "planting") == 1 and store.price_multiplier(None) == 1
+
+
+@pytest.mark.parametrize("basis", ["base", "planting"])
+def test_variety_price_plantings_agree_with_the_analysis(db, basis):
+    import qrop_db
+    s = Store(db)
+    shown = qrop_db.load_qrop_prices(db, basis).set_index("variete")["prix_qrop"]
+    for crop, variety in (("Carotte", "Géantes de Tilques"), ("Tomate", "Tomate cerise GH")):
+        (p,) = s.variety_price_plantings(crop, variety, basis)
+        assert p["price_kg"] == pytest.approx(shown[variety])
+    assert s.variety_price_plantings("Carotte", "Géantes de Tilques")[0]["unit"] == "g"
+    assert s.variety_price_plantings("Chou pommé", "pommé vert") == []          # vendu à la pièce
+
+
+def test_set_variety_price_converts_to_the_series_unit(db):
+    s = Store(db)
+    assert s.set_variety_price("Carotte", "Géantes de Tilques", 2.6) == 1       # base : déjà au kg
+    assert _prices(db, "Géantes de Tilques") == [(2.6,)]
+    s.set_variety_price("Carotte", "Géantes de Tilques", 2.6, basis="planting")  # g : 2,6 €/kg = 0,0026 €/g
+    assert _prices(db, "Géantes de Tilques") == [(0.0026,)]
+    assert s.variety_price_plantings("Carotte", "Géantes de Tilques", "planting")[0]["price_kg"] == 2.6
+    s.set_variety_price("Tomate", "Tomate cerise GH", 9.5, basis="planting")     # kg : inchangé
+    assert _prices(db, "Tomate cerise GH") == [(9.5,)]
+    _assert_db_ok(db)
+
+
+def test_set_variety_price_by_year(db):
+    s = Store(db)
+    _kg_series(s, 2023, 4)
+    _kg_series(s, 2024, 4)
+    before = _prices(db, "Black beauty")
+    assert len(before) == 3                                                       # 2022 + 2023 + 2024
+    assert s.set_variety_price("Aubergine", "Black beauty", 5, year=2024) == 1
+    got = _prices(db, "Black beauty")
+    assert got[:2] == before[:2] and got[2] == (5.0,)                             # seule 2024 change
+    infos = s.variety_price_plantings("Aubergine", "Black beauty")
+    assert [p["year"] for p in infos] == [2022, 2023, 2024]
+    assert s.set_variety_price("Aubergine", "Black beauty", 6) == 3
+    assert {r[0] for r in _prices(db, "Black beauty")} == {6.0}
+    with pytest.raises(QropError, match="2030"):
+        s.set_variety_price("Aubergine", "Black beauty", 6, year=2030)
+    _assert_db_ok(db)
+
+
+def test_set_variety_price_fills_series_without_price(db):
+    s = Store(db)
+    pid = _kg_series(s, 2025, 0)
+    assert s.variety_price_plantings("Aubergine", "Black beauty")[-1]["price_kg"] is None
+    s.set_variety_price("Aubergine", "Black beauty", 3, year=2025)
+    assert rows(db, "SELECT average_price FROM planting WHERE planting_id=?", pid) == [(3.0,)]
+
+
+@pytest.mark.parametrize("bad", [0, -1, "abc", None, float("inf")])
+def test_set_variety_price_validation(db, bad):
+    before = _prices(db, "Géantes de Tilques")
+    with pytest.raises(QropError):
+        Store(db).set_variety_price("Carotte", "Géantes de Tilques", bad)
+    assert _prices(db, "Géantes de Tilques") == before
+
+
+def test_set_variety_price_errors(db):
+    s = Store(db)
+    with pytest.raises(QropError, match="Aucune série"):
+        s.set_variety_price("Chou pommé", "pommé vert", 3)                        # à la pièce : refusé
+    with pytest.raises(QropError, match="Base de prix"):
+        s.set_variety_price("Carotte", "Géantes de Tilques", 3, basis="x")
+    with pytest.raises(QropError):
+        Store(db, read_only=True).set_variety_price("Carotte", "Géantes de Tilques", 3)
+    assert _prices(db, "pommé vert") == [(2.0,)]

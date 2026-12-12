@@ -9,6 +9,8 @@ from __future__ import annotations
 import appstate
 import marche
 import rnm
+from collections import Counter
+
 from nicegui import run, ui
 from store import QropError
 from ui_kit import notify_error, page_frame, require_db
@@ -31,7 +33,7 @@ DETAIL_COLUMNS = [{"name": k, "label": label, "field": k,
                    "align": "right" if k in ("prix_moyen", "variation", "mini", "maxi", "qte")
                    else "left"} for k, label in marche.DETAIL_LABELS.items()]
 LINK_CELL = ('<q-td :props="props"><a v-if="props.row.url && props.value" :href="props.row.url" '
-             'target="_blank" rel="noopener">{{ props.value }}</a>'
+             'target="_blank" rel="noopener" @click.stop>{{ props.value }}</a>'
              '<span v-else>{{ props.value }}</span></q-td>')
 
 
@@ -140,6 +142,105 @@ def render() -> None:
                 status.set_text("")
             results.refresh()
 
+        # ------------------------------------------------------------ modification d'un prix
+        def open_price(crop: str, variety: str, market: float | None, stage: str | None) -> None:
+            """Dialogue : prix actuel, prix du marché, nouveau prix, portée (toutes les séries ou une année)."""
+            try:
+                plantings = store.variety_price_plantings(crop, variety, state["basis"])
+            except QropError as e:
+                notify_error(e)
+                return
+            if not plantings:
+                ui.notify("Aucune série vendue au kg ou au g pour cette variété.", type="warning")
+                return
+            known = [p["price_kg"] for p in plantings if p["price_kg"]]
+            average = round(sum(known) / len(known), 2) if known else None
+            years = Counter(p["year"] for p in plantings if p["year"])
+            scopes = {"all": f"Toutes les séries ({len(plantings)})",
+                      **{y: f"Année {y} ({n} série{'s' if n > 1 else ''})" for y, n in sorted(years.items())}}
+
+            with ui.dialog() as dlg, ui.card().classes("w-[min(540px,96vw)] gap-3"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.icon("euro", size="sm", color="primary")
+                    ui.label(f"Prix de vente : {crop} · {variety}").classes("text-lg font-bold")
+                with ui.row().classes("w-full gap-4"):
+                    for icon, title, value in (
+                            ("sell", "Prix actuel", f"{fixed(average, 2)} €/kg" if average else "non renseigné"),
+                            ("storefront", f"Marché bio{f' ({stage})' if stage else ''}",
+                             f"{fixed(market, 2)} €/kg" if market is not None else "aucun prix")):
+                        with ui.card().tight().classes("px-3 py-2 grow"):
+                            with ui.row().classes("items-center gap-1 text-grey-7"):
+                                ui.icon(icon, size="xs")
+                                ui.label(title).classes("text-caption")
+                            ui.label(value).classes("text-subtitle1")
+                price_in = ui.number("Nouveau prix (€/kg)", value=average if average else market,
+                                     min=0, step=0.1, format="%.2f").props("outlined dense").classes("w-full")
+                with price_in.add_slot("prepend"):
+                    ui.icon("euro")
+                with ui.row().classes("w-full items-center"):
+                    apply_btn = ui.button(
+                        f"Appliquer le prix du marché ({fixed(market, 2)} €)" if market is not None
+                        else "Appliquer le prix du marché", icon="storefront",
+                        on_click=lambda: price_in.set_value(round(market, 2))).props("flat no-caps")
+                    if market is None:
+                        apply_btn.disable()
+                        apply_btn.tooltip("Aucun prix bio lu pour cette culture au stade choisi.")
+                    gap = ui.label().classes("text-caption text-grey-7 ml-auto")
+                scope = ui.select(scopes, value="all", label="Appliquer à").props("outlined dense").classes("w-full")
+                with scope.add_slot("prepend"):
+                    ui.icon("date_range")
+                preview = ui.label().classes("whitespace-pre-line text-sm")
+                note = ui.label().classes("text-caption text-grey-7")
+                if state["basis"] == "planting" and any(p["unit"] == "g" for p in plantings):
+                    note.set_text("Le prix est reconverti dans l'unité de chaque série (ex. par g).")
+
+                def concerned() -> list[dict]:
+                    return [p for p in plantings if scope.value == "all" or p["year"] == scope.value]
+
+                def update() -> None:
+                    rows = concerned()
+                    counts = Counter(p["price_kg"] for p in rows)
+                    parts = [f"{n} × " + (f"{fixed(v, 2)} €" if v else "sans prix")
+                             for v, n in sorted(counts.items(), key=lambda kv: (kv[0] is None, kv[0] or 0))]
+                    text = f"{len(rows)} série(s) modifiée(s). Prix actuels : " + ", ".join(parts) + "."
+                    if len(counts) > 1:
+                        text += "\n⚠️ Ces séries ont des prix différents : ils seront tous remplacés."
+                    preview.set_text(text)
+                    v, ref = price_in.value, market
+                    gap.set_text("" if not v or ref is None else
+                                 f"Écart avec le marché : {100 * (v - ref) / ref:+.1f} %".replace(".", ","))
+
+                price_in.on_value_change(lambda _: update())
+                scope.on_value_change(lambda _: update())
+                update()
+
+                def save() -> None:
+                    year = None if scope.value == "all" else int(scope.value)
+                    try:
+                        n = store.set_variety_price(crop, variety, price_in.value, state["basis"], year)
+                    except QropError as e:
+                        notify_error(e)
+                        return
+                    dlg.close()
+                    ui.notify(f"Prix mis à jour sur {n} série(s).", type="positive")
+                    results.refresh()
+
+                with ui.row().classes("w-full justify-end"):
+                    ui.button("Annuler", on_click=dlg.close).props("flat")
+                    save_btn = ui.button("Enregistrer", icon="check", on_click=save).props(
+                        "color=primary").mark("price-save")
+                    if not store.writable:
+                        save_btn.disable()
+                        save_btn.tooltip("Base en lecture seule.")
+            dlg.on("hide", dlg.delete)
+            dlg.open()
+
+        def on_row_click(e, cmp_df) -> None:
+            row = cmp_df.loc[e.args[1]["_id"]]
+            market = row["Prix marché bio (€/kg)"]
+            open_price(row["Culture"], row["Variété"], None if market != market else float(market),
+                       state["stage"])
+
         # ------------------------------------------------------------ résultats
         @ui.refreshable
         def results() -> None:
@@ -168,8 +269,11 @@ def render() -> None:
             cmp_df = marche.compare(qp, entries, state["stage"], state["excl"], state["tol"])
             t = ui.table(columns=COMPARE_COLUMNS, rows=marche.compare_rows(cmp_df, fixed),
                          row_key="_id", pagination={"rowsPerPage": 0}).props(
-                "flat bordered dense hide-pagination").classes("w-full cumul")
+                "flat bordered dense hide-pagination").classes("w-full")
             t.add_slot("body-cell-prix_marche", LINK_CELL)
+            t.on("rowClick", lambda e: on_row_click(e, cmp_df))
+            ui.label("Clique sur une ligne pour modifier le prix de la variété."
+                     ).classes("text-caption text-grey-7")
             if skipped := marche.not_compared(qp):
                 ui.label("Non comparés (unité autre que le kg) : " + ", ".join(skipped)
                          ).classes("text-caption text-grey-7")

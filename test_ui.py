@@ -397,3 +397,92 @@ async def test_analyses_without_any_price(user: User, db):
     c.close()
     await user.open("/analyses")
     await user.should_see("Aucun prix de vente saisi dans Qrop")
+
+
+# ---------------------------------------------------------------- analyses : modifier un prix
+def click_row(table, row_id: int):
+    """Clic sur une ligne, comme l'événement 'rowClick' du navigateur."""
+    from nicegui import events
+    for listener in table._event_listeners.values():
+        if listener.type == "rowClick":
+            events.handle_event(listener.handler, events.GenericEventArguments(
+                sender=table, client=table.client, args=[{}, {"_id": row_id}, 0]))
+            return
+    raise AssertionError("aucun gestionnaire rowClick sur le tableau")
+
+
+def num(user: User, label: str):
+    return next(n for n in user.find(kind=ui.number).elements if n.props.get("label") == label)
+
+
+async def open_price_dialog(user: User, db, variety: str, monkeypatch):
+    import rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
+    await user.open("/analyses")
+    await click_fetch(user)
+    await until(lambda: len(market_tables(user)) == 2)
+    click_row(market_table(user, "comparison"), market_rows(user)[variety]["_id"])
+    await until(lambda: num(user, "Nouveau prix (€/kg)") is not None)
+
+
+async def test_analyses_edit_price_with_market_price(user: User, db, monkeypatch):
+    await open_price_dialog(user, db, "Géantes de Tilques", monkeypatch)
+    price = num(user, "Nouveau prix (€/kg)")
+    assert price.value == 3.0                                    # prix actuel en €/kg
+    for text in ("Prix de vente : Carotte · Géantes de Tilques", "3,00 €/kg", "2,60 €/kg",
+                 "Marché bio (Grossistes)", "Écart avec le marché : +15,4 %", "1 série(s) modifiée(s)"):
+        await user.should_see(text)
+    user.find(kind=ui.button, content="Appliquer le prix du marché (2,60 €)").click()
+    await until(lambda: price.value == 2.6)
+    await user.should_see("Écart avec le marché : +0,0 %")
+    user.find(marker="price-save").click()
+    await until(lambda: q(db, "SELECT average_price FROM planting p JOIN variety v USING(variety_id) "
+                              "WHERE v.variety='Géantes de Tilques'") == [(2.6,)])
+    await until(lambda: market_rows(user)["Géantes de Tilques"]["prix_qrop"] == "2,60")
+    assert market_rows(user)["Géantes de Tilques"]["suggestion"] == "✅ cohérent"
+
+
+async def test_analyses_edit_price_free_value_and_year_scope(user: User, db, monkeypatch):
+    import appstate
+    appstate.STORE.save_planting({
+        "crop_id": 32, "variety_id": 32, "unit_id": 1, "planting_type": 3, "dtt": 0, "dtm": 60,
+        "harvest_window": 30, "length": 4, "rows": 1, "spacing_plants": 50, "average_price": 12,
+        "planting_date": "2027-05-01", "locations": [], "keyword_ids": []})
+    await open_price_dialog(user, db, "Tomate cerise GH", monkeypatch)
+    scope = next(s for s in user.find(kind=ui.select).elements if s.props.get("label") == "Appliquer à")
+    assert set(scope.options) == {"all", 2026, 2027}
+    await user.should_see("2 série(s) modifiée(s)")
+    await user.should_see("Ces séries ont des prix différents")
+    scope.set_value(2027)
+    await user.should_see("1 série(s) modifiée(s)")
+    num(user, "Nouveau prix (€/kg)").set_value(11)
+    user.find(marker="price-save").click()
+    await until(lambda: sorted(r[0] for r in q(db, "SELECT average_price FROM planting p JOIN variety v "
+                                               "USING(variety_id) WHERE v.variety='Tomate cerise GH'"))
+                == [10.0, 11.0])
+
+
+async def test_analyses_price_dialog_without_market_price_and_read_only(user: User, db, monkeypatch):
+    import appstate
+    appstate.STORE.read_only = True
+    await open_price_dialog(user, db, "Ail rose", monkeypatch)    # aucune page RNM pour l'ail
+    await user.should_see("aucun prix")
+    apply_btn = next(b for b in user.find(kind=ui.button).elements
+                     if (b.text or "").startswith("Appliquer le prix du marché"))
+    assert not apply_btn.enabled
+    assert not next(iter(user.find(marker="price-save").elements)).enabled
+    assert q(db, "SELECT average_price FROM planting p JOIN variety v USING(variety_id) "
+                 "WHERE v.variety='Ail rose'") == [(7.0,)]
+
+
+# ---------------------------------------------------------------- formulaire de série
+async def test_series_dialog_has_icons_and_a_visible_sales_group(user: User, db):
+    await user.open("/plan")
+    user.find(kind=ui.button, content="Nouvelle série").click()
+    await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
+    labels = {e.text for e in user.find(kind=ui.label).elements}
+    assert {"Culture", "Calendrier", "Implantation", "Vente", "Emplacement"} <= labels
+    for name in ("Prix moyen", "Rendement par m", "Longueur de planche (m)", "Jours en pépinière"):
+        field = num(user, name)
+        assert any(getattr(c, "props", {}).get("name") for slot in field.slots.values() for c in slot.children), name

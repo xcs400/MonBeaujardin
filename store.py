@@ -28,6 +28,17 @@ class QropError(Exception):
 
 
 # ---------------------------------------------------------------- utilitaires purs
+
+PRICE_BASES = ("base", "planting")      # prix « par kg » ou « par unité de la plantation »
+MASS_UNITS = ("kg", "g")                # unités ramenées en kg (voir qrop_db.UNIT_TO_BASE)
+
+
+def price_multiplier(unit_raw: str | None, basis: str = "base") -> float:
+    """Facteur prix en base -> €/kg. Avec la base « par unité de la plantation », un prix saisi
+    pour un gramme vaut 1000 fois plus au kg ; dans tous les autres cas le prix est déjà au kg."""
+    return 1000.0 if (unit_raw == "g" and basis == "planting") else 1.0
+
+
 def parse_qty(text) -> float:
     """« 1,5 » / « 1.5 » -> 1.5 ; lève QropError si vide, invalide ou ≤ 0."""
     try:
@@ -940,6 +951,61 @@ class Store:
                     messages.append(f"« {row['name']} : {fr_num(total, 1)} m prévus pour "
                                     f"{fr_num(row['bed_length'], 1)} m de planche autour du {start}. »")
         return list(dict.fromkeys(messages))
+
+    # -- prix de vente d'une variété (page Analyses) -------------------------
+    def _price_plantings(self, con, crop: str, variety: str, basis: str,
+                         year: int | None = None) -> list[dict]:
+        """Séries d'une variété vendues à la masse (kg ou g) : seules celles-ci ont un prix en €/kg.
+        `year` : année de la date de plantation (les séries sans date n'y figurent pas)."""
+        if basis not in PRICE_BASES:
+            raise QropError("Base de prix inconnue.")
+        marks = ",".join("?" * len(MASS_UNITS))
+        out = []
+        for r in con.execute(f"""
+            SELECT p.planting_id, p.average_price, u.abbreviation AS unit,
+                   (SELECT substr(pv.planting_date, 1, 4) FROM planting_view pv
+                     WHERE pv.planting_id = p.planting_id) AS year
+            FROM planting p
+            JOIN variety v ON v.variety_id = p.variety_id
+            JOIN crop cr   ON cr.crop_id   = v.crop_id
+            JOIN unit u    ON u.unit_id    = p.unit_id
+            WHERE cr.crop = ? AND v.variety = ? AND u.abbreviation IN ({marks})
+            ORDER BY year, p.planting_id""", (crop, variety, *MASS_UNITS)):
+            y = int(r["year"]) if r["year"] else None
+            if year is not None and y != year:
+                continue
+            price = r["average_price"]
+            out.append({"planting_id": r["planting_id"], "year": y, "unit": r["unit"],
+                        "price_db": price,
+                        "price_kg": round(price * price_multiplier(r["unit"], basis), 4)
+                        if price else None})
+        return out
+
+    def variety_price_plantings(self, crop: str, variety: str, basis: str = "base") -> list[dict]:
+        """Séries concernées par un changement de prix (lecture), avec leur prix actuel en €/kg."""
+        with self.read() as con:
+            return self._price_plantings(con, crop, variety, basis)
+
+    def set_variety_price(self, crop: str, variety: str, price_kg: float, basis: str = "base",
+                          year: int | None = None) -> int:
+        """Fixe le prix (en €/kg) des séries d'une variété, toutes ou d'une seule année.
+        Retourne le nombre de séries modifiées. Le prix est reconverti dans l'unité de chaque série
+        (avec la base « par unité de la plantation », un prix en g vaut le prix au kg ÷ 1000)."""
+        try:
+            price = float(price_kg)
+        except (TypeError, ValueError):
+            raise QropError("Prix invalide.") from None
+        if not price > 0 or price == float("inf"):
+            raise QropError("Le prix doit être supérieur à 0.")
+        with self.write() as con:
+            rows = self._price_plantings(con, crop, variety, basis, year)
+            if not rows:
+                raise QropError("Aucune série vendue au kg ou au g pour cette variété"
+                                + (f" en {year}." if year is not None else "."))
+            for r in rows:
+                con.execute("UPDATE planting SET average_price = ? WHERE planting_id = ?",
+                            (round(price / price_multiplier(r["unit"], basis), 6), r["planting_id"]))
+        return len(rows)
 
     # -- plan de culture (écriture) -----------------------------------------
     def save_planting(self, values: dict, planting_id: int | None = None) -> int:
