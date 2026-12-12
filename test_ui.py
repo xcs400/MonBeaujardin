@@ -97,8 +97,10 @@ async def test_plan_shows_variety_images_with_bounded_row_height(user: User, db,
              if any(listener.type == "click" for listener in row._event_listeners.values())]
     assert lines
     assert all(int(row.style["height"].removesuffix("px")) <= 44 for row in lines)
-    assert any(any(isinstance(element, ui.image) for element in row.descendants())
-               for row in lines)
+    floating = list(user.find(marker="plan-floating-image").elements)
+    assert floating and all(f.style["position"] == "sticky" for f in floating)
+    assert all(any(isinstance(e, ui.image) for e in f.descendants()) for f in floating)
+    assert all(int(f.style["height"].removesuffix("px")) <= 44 for f in floating)
 
 
 async def test_parcel_page_renders_tree_and_tabs(user: User, db):
@@ -893,3 +895,14 @@ async def test_parcel_season_only_shades_and_never_filters(user: User, db):
         user.find(marker="parcel-season-prev" if last else "parcel-season-next").click()
         assert bars() == n                      # même contenu quelle que soit la saison
         assert shaded() == 1
+
+
+async def test_plan_labels_and_bars_scroll_together(user: User, db):
+    await user.open("/plan")
+    scroller = next(iter(user.find(marker="plan-timeline-scroll").elements))
+    inner = list(scroller.descendants())
+    labels = [e for e in inner if isinstance(e, ui.row)
+              and any(l.type == "click" for l in e._event_listeners.values())]
+    assert labels, "les libellés doivent être dans le conteneur qui défile"
+    assert any(isinstance(e, ui.html) and "<svg" in e.content for e in inner), "barres dans le même conteneur"
+    assert "overflow-x-auto" in scroller.classes

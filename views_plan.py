@@ -492,40 +492,58 @@ def render() -> None:
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT)
-            ui.label("Fais glisser le planning horizontalement pour parcourir l’année.").classes(
-                "sm:hidden text-xs text-grey-7")
-            with ui.row().classes("no-wrap w-full items-start gap-3"):
-                with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
-                    ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
-                    for row in shown:
-                        line = ui.row().classes(
-                            "items-center px-2 cursor-pointer border-b border-grey-3 w-full no-wrap"
-                        ).style(f"height:{ROW_HEIGHT}px")
-                        line.on("click", lambda e, pid=row["planting_id"]: open_dialog(pid))
-                        with line:
-                            color = row.get("crop_color") or plan_logic.DEFAULT_CROP_COLOR
-                            ui.element("span").style(
-                                f"width:10px;height:10px;border-radius:50%;background:{color};flex:none")
-                            image = image_by_variety[(row.get("crop") or "",
-                                                      row.get("variety") or "")]
-                            if image:
-                                ui.image(f"/illustrations_potager/{quote(image)}").classes(
-                                    "w-8 h-8 shrink-0 object-contain")
-                            else:
-                                ui.icon("image_not_supported").classes(
-                                    "w-8 h-8 shrink-0 text-grey-5")
-                            ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
-                                "min-w-0 flex-1 truncate")
-                            ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
-                                "hidden sm:block text-grey-7 text-xs ml-auto")
-                with ui.element("div").classes(
-                        "grow min-w-0 max-w-full overflow-x-auto overscroll-x-contain"
-                ).style(
-                    "-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"
-                ).props(
-                    "role=region aria-label='Planning annuel, défilement horizontal'"
-                ).mark("plan-timeline-scroll"):
+            ui.label("Fais glisser le planning horizontalement : libellés et barres défilent "
+                     "ensemble.").classes("sm:hidden text-xs text-grey-7")
+            # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
+            # couche superposée dont chaque image est « sticky » : elle reste visible, par-dessus
+            # les barres, dès que le défilement latéral a commencé.
+            with ui.element("div").classes(
+                    "w-full max-w-full overflow-x-auto overscroll-x-contain"
+            ).style(
+                "-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"
+            ).props(
+                "role=region aria-label='Planning annuel, défilement horizontal'"
+            ).mark("plan-timeline-scroll"):
+                with ui.row().classes("no-wrap items-start gap-3").style(
+                        "position:relative;width:max-content;min-width:100%"):
+                    with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
+                        ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
+                        for row in shown:
+                            line = ui.row().classes(
+                                "items-center px-2 cursor-pointer border-b border-grey-3 "
+                                "w-full no-wrap gap-2"
+                            ).style(f"height:{ROW_HEIGHT}px")
+                            line.on("click", lambda e, pid=row["planting_id"]: open_dialog(pid))
+                            with line:
+                                color = row.get("crop_color") or plan_logic.DEFAULT_CROP_COLOR
+                                ui.element("span").style(
+                                    f"width:10px;height:10px;border-radius:50%;background:{color};flex:none")
+                                if image_by_variety[(row.get("crop") or "", row.get("variety") or "")]:
+                                    ui.element("div").classes("w-8 h-8 shrink-0")   # place de l'image flottante
+                                else:
+                                    ui.icon("image_not_supported").classes(
+                                        "w-8 h-8 shrink-0 text-grey-5")
+                                ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
+                                    "min-w-0 flex-1 truncate")
+                                ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
+                                    "hidden sm:block text-grey-7 text-xs ml-auto")
                     ui.html(svg, sanitize=False)
+                    with ui.element("div").style(
+                            f"position:absolute;left:0;top:{plan_logic.HEADER_HEIGHT}px;width:100%;"
+                            "pointer-events:none;z-index:3"):
+                        for row in shown:
+                            image = image_by_variety[(row.get("crop") or "", row.get("variety") or "")]
+                            slot = ui.element("div").style(
+                                f"height:{ROW_HEIGHT}px;display:flex;align-items:center")
+                            if image:
+                                with slot:
+                                    # 8 (marge) + 10 (pastille) + 8 (espace) = 26 px : même place que dans le libellé
+                                    with ui.element("div").style(
+                                            "position:sticky;left:4px;margin-left:26px;width:32px;"
+                                            "height:32px;border-radius:6px;background:rgba(255,255,255,.85)"
+                                    ).mark("plan-floating-image"):
+                                        ui.image(f"/illustrations_potager/{quote(image)}").classes(
+                                            "w-8 h-8 object-contain")
 
         def set_year(delta: int) -> None:
             view["year"] += delta
