@@ -40,7 +40,7 @@ async def test_navigation_placeholders(user: User, db):
     await user.open("/taches")
     await user.should_see("Module prévu en phase 4")
     await user.open("/analyses")
-    await user.should_see("streamlit run app.py")
+    await user.should_see("Prix de vente saisis dans Qrop")
 
 
 async def test_plan_page_opens_on_default_year(user: User, db):
@@ -162,13 +162,18 @@ async def test_password_protection(user: User, db, monkeypatch):
 
 # ---------------------------------------------------------------- cumul des récoltes
 async def until(cond, timeout: float = 3.0):
-    """Les rafraîchissements d'interface se terminent après le clic simulé : on attend le résultat."""
+    """Les rafraîchissements d'interface se terminent après le clic simulé : on attend le résultat.
+    Pendant l'attente, un élément pas encore affiché (AssertionError, KeyError…) n'est pas une erreur."""
     import asyncio
+    last: Exception | None = None
     for _ in range(int(timeout / 0.05)):
-        if cond():
-            return
+        try:
+            if cond():
+                return
+        except (AssertionError, KeyError, IndexError, StopIteration) as e:
+            last = e
         await asyncio.sleep(0.05)
-    raise AssertionError("l'interface ne s'est pas mise à jour à temps")
+    raise AssertionError(f"l'interface ne s'est pas mise à jour à temps ({last!r})")
 
 
 def cumul_tables(user: User):
@@ -257,3 +262,138 @@ async def test_cumul_price_basis_option(user: User, db):
     await user.should_see("171,36 €")
     next(r for r in user.find(kind=ui.radio).elements if "planting" in r.options).set_value("planting")
     await user.should_see("15\u202f111,40 €")
+
+
+# ---------------------------------------------------------------- analyses : prix du marché bio
+def market_tables(user: User):
+    try:
+        return [t for t in user.find(kind=ui.table).elements if t.row_key == "_id"]
+    except AssertionError:                                       # aucun tableau affiché (pas encore de relevé)
+        return []
+
+
+def market_table(user: User, which: str):
+    """`comparison` (une ligne par variété Qrop) ou `detail` (variantes du légume choisi)."""
+    key = "variete" if which == "comparison" else "libelle"
+    return next(t for t in market_tables(user) if t.rows and key in t.rows[0])
+
+
+def market_rows(user: User) -> dict:
+    return {r["variete"]: r for r in market_table(user, "comparison").rows}
+
+
+async def click_fetch(user: User):
+    user.find(kind=ui.button, content="Récupérer les prix en direct").click()
+
+
+async def test_analyses_empty_state_and_fetch(user: User, db, monkeypatch):
+    import rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
+    await user.open("/analyses")
+    await user.should_see("Clique sur « Récupérer les prix en direct »")
+    assert market_tables(user) == []
+    await click_fetch(user)
+    await until(lambda: len(market_tables(user)) == 2)          # comparaison + détail
+    rows = market_rows(user)
+    g = rows["Géantes de Tilques"]
+    assert (g["prix_qrop"], g["prix_marche"], g["ecart_pct"]) == ("3,00", "2,60", "+15,4 %")
+    assert g["suggestion"].startswith("⬇️") and g["url"].endswith("?carotte")
+    assert rows["Ail rose"]["suggestion"] == "— pas de prix bio" and rows["Ail rose"]["url"] == ""
+    assert "pommé vert (pc)" in " ".join(e.text for e in user.find(kind=ui.label).elements)
+    await user.should_see("produit(s) non lus")                 # les autres cultures : page inconnue
+
+
+async def test_analyses_stage_tolerance_and_exclusion(user: User, db, monkeypatch):
+    import rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
+    await user.open("/analyses")
+    await click_fetch(user)
+    await until(lambda: len(market_tables(user)) == 2)
+    pick(user, ui.select, label="Stade de référence").set_value("Expédition")
+    await until(lambda: market_rows(user)["Rothild"]["prix_marche"] == "2,70")
+    pick(user, ui.select, label="Légume").set_value("Carotte")
+    excl = pick(user, ui.select, label="Variantes à exclure du prix de référence")
+    excl.set_value(["Carotte bio sablée"])
+    await until(lambda: market_rows(user)["Rothild"]["prix_marche"] == "2,40")
+    detail = market_table(user, "detail")
+    assert [r["dans_ref"] for r in detail.rows] == ["✓", "", ""]
+    next(c for c in user.find(kind=ui.checkbox).elements
+         if c.text == "Afficher aussi le conventionnel").set_value(True)
+    await until(lambda: len(market_table(user, "detail").rows) == 4)
+    assert market_rows(user)["Rothild"]["suggestion"] == "⬆️ à relever vers 2.40 €"      # -20,8 % > 10 %
+    next(s for s in user.find(kind=ui.slider).elements).set_value(30)                     # tolérance 30 %
+    await until(lambda: market_rows(user)["Rothild"]["suggestion"] == "✅ cohérent")
+    assert market_rows(user)["Géantes de Tilques"]["suggestion"] == "✅ cohérent"         # +25 %
+    assert market_rows(user)["Tomate cerise GH"]["suggestion"] == "— pas de prix bio"     # pas d'« Expédition »
+
+
+async def test_analyses_history(user: User, db, monkeypatch):
+    import rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT}))
+    await user.open("/analyses")
+    await click_fetch(user)
+    await until(lambda: len(market_tables(user)) == 2)
+    user.find(kind=ui.button, content="Charger l'historique 12 mois").click()
+    await until(lambda: bool(user.find(kind=ui.echart).elements))
+    series = user.find(kind=ui.echart).elements.copy().pop().options["series"]
+    assert [s["name"] for s in series] == ["Carotte bio"] and series[0]["data"] == [2.1, 2.3, 2.5]
+
+
+async def test_analyses_network_down_stops_early(user: User, db, monkeypatch):
+    import rnm
+    calls = []
+
+    def down(url, force=False):
+        calls.append(url)
+        raise rnm.RnmError("Connexion impossible : réseau coupé", fatal=True)
+    monkeypatch.setattr(rnm, "fetch_html", down)
+    await user.open("/analyses")
+    await click_fetch(user)
+    await user.should_see("Arrêt : Connexion impossible : réseau coupé")
+    assert len(calls) == 1                                       # inutile d'insister sur les autres
+
+
+async def test_analyses_uses_fresh_cache_without_network(user: User, db, monkeypatch):
+    import rnm
+    import rnm_fixtures as fx
+
+    def boom(*a, **k):
+        raise AssertionError("accès réseau interdit")
+    monkeypatch.setattr(rnm, "fetch_html", boom)
+    rnm.CACHE_DIR.mkdir()
+    rnm._cache_path(rnm.product_url("carotte")).write_text(fx.CARROT, "utf-8")
+    await user.open("/analyses")
+    await user.should_see("Prix chargés depuis le cache local")
+    assert market_rows(user)["Géantes de Tilques"]["prix_marche"] == "2,60"
+    await user.should_see("(cache local)")
+
+
+async def test_analyses_mapping_is_saved_without_losing_others(user: User, db):
+    import marche
+    marche.MAP_FILE.write_text('{"Cultures absentes": "x"}', "utf-8")
+    await user.open("/analyses")
+    inp = next(i for i in user.find(kind=ui.input).elements if i.value == "tomate")
+    inp.set_value("M3027")
+    user.find(kind=ui.button, content="Enregistrer la correspondance").click()
+    await until(lambda: marche.load_mapping().get("Tomate") == "M3027")
+    assert marche.load_mapping()["Cultures absentes"] == "x"
+    assert marche.load_mapping()["Carotte"] == "carotte"
+
+
+async def test_analyses_price_basis_option(user: User, db):
+    await user.open("/analyses")
+    radio = next(r for r in user.find(kind=ui.radio).elements if "planting" in r.options)
+    assert radio.value == "base"
+
+
+async def test_analyses_without_any_price(user: User, db):
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute("UPDATE planting SET average_price = NULL")
+    c.commit()
+    c.close()
+    await user.open("/analyses")
+    await user.should_see("Aucun prix de vente saisi dans Qrop")

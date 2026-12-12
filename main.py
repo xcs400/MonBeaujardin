@@ -16,6 +16,7 @@ from nicegui import ui
 
 import appstate
 import config
+import views_analyses
 import views_parametres
 import views_recoltes
 import views_plan
@@ -78,13 +79,7 @@ for _key, _route in (("taches", "/taches"),
 @ui.page("/analyses")
 @secured
 def analyses() -> None:
-    with page_frame("analyses"):
-        ui.label("Analyses").classes("text-2xl font-bold")
-        with ui.card().classes("p-4 max-w-2xl"):
-            ui.label("Récoltes par catégorie, financier, rendement au m² et prix du marché bio.")
-            ui.label("Pour l'instant, ces tableaux de bord se lancent à part :")
-            ui.code("streamlit run app.py", language="bash")
-            ui.label("Intégration dans cette interface prévue en phase 5.").classes("text-grey-7")
+    views_analyses.render()
 
 
 def main() -> None:

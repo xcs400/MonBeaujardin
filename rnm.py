@@ -59,13 +59,19 @@ def _cache_path(url: str) -> Path:
     return CACHE_DIR / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".html")
 
 
+def cached_html(url: str) -> tuple[str, datetime] | None:
+    """Page gardée sur disque si elle a moins de CACHE_TTL_H heures (jamais d'accès réseau)."""
+    p = _cache_path(url)
+    if p.exists() and (time.time() - p.stat().st_mtime) / 3600 < CACHE_TTL_H:
+        return p.read_text("utf-8"), datetime.fromtimestamp(p.stat().st_mtime)
+    return None
+
+
 def fetch_html(url: str, force: bool = False) -> tuple[str, datetime, bool]:
     """HTML de la page. Retourne (html, date de récupération, venait du cache)."""
     p = _cache_path(url)
-    if p.exists() and not force:
-        age_h = (time.time() - p.stat().st_mtime) / 3600
-        if age_h < CACHE_TTL_H:
-            return p.read_text("utf-8"), datetime.fromtimestamp(p.stat().st_mtime), True
+    if not force and (hit := cached_html(url)):
+        return hit[0], hit[1], True
 
     import requests
     try:
