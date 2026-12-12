@@ -76,8 +76,10 @@ def test_bar_segments_clipped_and_outside_year():
 
 def test_svg_uses_crop_color_and_appends_location():
     svg = plan_logic.build_plan_svg(
-        [_row(crop_color="#f57c00", emplacements="P1 & P2")], 2022, "2022-01-01")
-    assert svg.count('fill="#f57c00"') == 3
+        [_row(crop_color="#804020", emplacements="P1 & P2")], 2022, "2022-01-01")
+    assert 'fill="#c6a99b"' in svg
+    assert 'fill="#804020"' in svg
+    assert 'fill="#462312"' in svg
     assert f'width="{900 + plan_logic.LOCATION_LABEL_WIDTH}"' in svg
     assert ">P1 &amp; P2</text>" in svg
 

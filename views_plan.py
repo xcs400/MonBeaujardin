@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from urllib.parse import quote
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import parcel_logic
@@ -36,13 +36,40 @@ def render() -> None:
     with page_frame("plan"):
         if not require_db():
             return
+        family_refs = store.ref_options("family")
+        sort_options = ["espèce", "date de plantation", "date de récolte"]
+        saved_filters = app.storage.user.get("plan_filters", {})
+        if not isinstance(saved_filters, dict):
+            saved_filters = {}
+        try:
+            year = int(saved_filters.get("year", store.default_plan_year()))
+            if not 1 <= year <= 9999:
+                raise ValueError
+        except (TypeError, ValueError):
+            year = store.default_plan_year()
+        try:
+            family = int(saved_filters["family"])
+            if family not in family_refs:
+                family = None
+        except (KeyError, TypeError, ValueError):
+            family = None
+        sort = saved_filters.get("sort")
+        if sort not in sort_options:
+            sort = "espèce"
         view = {
-            "year": store.default_plan_year(),
+            "year": year,
             "search": "",
-            "family": None,
+            "family": family,
             "finished": False,
-            "sort": "espèce",
+            "sort": sort,
         }
+
+        def save_filters() -> None:
+            app.storage.user["plan_filters"] = {
+                "year": view["year"],
+                "family": view["family"],
+                "sort": view["sort"],
+            }
 
         @ui.refreshable
         def content():
@@ -124,6 +151,7 @@ def render() -> None:
 
         def set_year(delta: int) -> None:
             view["year"] += delta
+            save_filters()
             year_label.set_text(str(view["year"]))
             content.refresh()
 
@@ -136,15 +164,18 @@ def render() -> None:
             ui.space()
             ui.button(icon="chevron_left", on_click=lambda: set_year(-1)).props("flat round dense")
             year_label = ui.label(str(view["year"])).classes("text-lg w-14 text-center")
-            ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props("flat round dense")
+            ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props(
+                "flat round dense").mark("plan-year-next")
             ui.input(placeholder="Rechercher…", on_change=on_search).props(
                 "dense outlined clearable").classes("w-56")
-            family_options = {"": "Toutes les familles", **{str(k): v for k, v in store.ref_options("family").items()}}
+            family_options = {"": "Toutes les familles", **{str(k): v for k, v in family_refs.items()}}
             family_select = ui.select(
-                family_options, value="", label="Famille").props("dense outlined").classes("w-44")
+                family_options, value=str(view["family"]) if view["family"] is not None else "",
+                label="Famille").props("dense outlined").classes("w-44")
 
             def on_family(e) -> None:
                 view["family"] = int(e.value) if e.value not in ("", None) else None
+                save_filters()
                 content.refresh()
 
             family_select.on_value_change(on_family)
@@ -156,11 +187,12 @@ def render() -> None:
 
             finished_cb.on_value_change(on_finished)
             sort_select = ui.select(
-                ["espèce", "date de plantation", "date de récolte"],
-                value="espèce", label="Trier par").props("dense outlined").classes("w-44")
+                sort_options, value=view["sort"],
+                label="Trier par").props("dense outlined").classes("w-44")
 
             def on_sort(e) -> None:
                 view["sort"] = e.value
+                save_filters()
                 content.refresh()
 
             sort_select.on_value_change(on_sort)

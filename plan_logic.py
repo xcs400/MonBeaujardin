@@ -12,6 +12,25 @@ DEFAULT_CROP_COLOR = "#66bb6a"
 LOCATION_LABEL_WIDTH = 160
 
 
+def _phase_color(color: str, phase: str) -> str:
+    value = color.removeprefix("#")
+    if len(value) == 3 and all(c in "0123456789abcdefABCDEF" for c in value):
+        value = "".join(c * 2 for c in value)
+    if (len(value) not in (6, 8)
+            or any(c not in "0123456789abcdefABCDEF" for c in value)):
+        return color
+
+    channels = [int(value[i:i + 2], 16) for i in (0, 2, 4)]
+    if phase == "pepiniere":
+        channels = [round(channel + (255 - channel) * 0.55) for channel in channels]
+    elif phase == "recolte":
+        channels = [round(channel * 0.55) for channel in channels]
+    else:
+        return color
+
+    return "#" + "".join(f"{channel:02x}" for channel in channels) + value[6:]
+
+
 def add_days(iso: str, n: int) -> str:
     d = date.fromisoformat(str(iso).strip())
     return (d + timedelta(days=int(n))).isoformat()
@@ -168,7 +187,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         y = header_h + i * row_height
         crop = str(row.get("crop") or "")
         variety = str(row.get("variety") or "")
-        crop_color = html.escape(str(row.get("crop_color") or DEFAULT_CROP_COLOR), quote=True)
+        crop_color = str(row.get("crop_color") or DEFAULT_CROP_COLOR)
         planting = row.get("planting_date")
         beg = row.get("beg_harvest_date")
         end = row.get("end_harvest_date")
@@ -185,9 +204,10 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         for seg in bar_segments(row, year):
             x0 = seg["x0"] * chart_width
             x1 = seg["x1"] * chart_width
+            fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
             parts.append(
                 f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
-                f'height="{row_height-10}" fill="{crop_color}" rx="3">'
+                f'height="{row_height-10}" fill="{fill}" rx="3">'
                 f'<title>{html.escape(title)}</title></rect>')
             if seg["x0"] == 0.0:
                 parts.append(

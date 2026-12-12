@@ -49,6 +49,26 @@ async def test_plan_page_opens_on_default_year(user: User, db):
     await user.should_see("34 série(s)")
 
 
+async def test_plan_year_family_and_sort_persist_after_navigation(user: User, db):
+    await user.open("/plan")
+    family_select = pick(user, ui.select, label="Famille")
+    family_id = next(option for option in family_select.options if option)
+    family_select.set_value(family_id)
+    pick(user, ui.select, label="Trier par").set_value("date de récolte")
+
+    year_label = next(label for label in user.find(kind=ui.label).elements
+                      if label.text.isdigit() and len(label.text) == 4)
+    expected_year = int(year_label.text) + 1
+    user.find(marker="plan-year-next").click()
+
+    await user.open("/recoltes")
+    await user.open("/plan")
+    assert next(label for label in user.find(kind=ui.label).elements
+                if label.text == str(expected_year))
+    assert pick(user, ui.select, label="Famille").value == family_id
+    assert pick(user, ui.select, label="Trier par").value == "date de récolte"
+
+
 async def test_plan_timeline_supports_horizontal_touch_scrolling(user: User, db):
     await user.open("/plan")
     await user.should_see("Fais glisser le planning horizontalement")
