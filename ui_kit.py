@@ -15,8 +15,7 @@ NAV = [  # clé, libellé, icône, route, raccourci
     ("taches", "Calendrier des tâches", "task_alt", "/taches", "2"),
     ("parcellaire", "Parcellaire", "grid_view", "/parcellaire", "3"),
     ("recoltes", "Récoltes", "shopping_basket", "/recoltes", "4"),
-    ("semences", "Semences et plants", "spa", "/semences", "5"),
-    ("analyses", "Analyses", "insights", "/analyses", "6"),
+    ("analyses", "Analyses", "insights", "/analyses", "5"),
 ]
 PASSWORD = os.environ.get("QROP_UI_PASSWORD", "")
 
@@ -161,7 +160,7 @@ def about() -> None:
             "portage et adaptation de [Qrop](https://qrop.frama.io/) (André Hoarau).\n\n"
             "Lit et écrit directement le fichier Qrop, sans modifier son schéma. "
             "Une sauvegarde est faite avant la première écriture de chaque session.\n\n"
-            "Raccourcis : **Ctrl** ou **Alt** + 1 à 6 (vues), + 0 (paramètres).")
+            "Raccourcis : **Ctrl** ou **Alt** + 1 à 5 (vues), + 0 (paramètres).")
         ui.button("Fermer", on_click=dlg.close).props("flat")
     dlg.on("hide", dlg.delete)
     dlg.open()
@@ -177,11 +176,3 @@ def require_db() -> bool:
         ui.button("Ouvrir les paramètres", icon="settings",
                   on_click=lambda: ui.navigate.to("/parametres"))
     return False
-
-
-def placeholder(title: str, phase: str, items: list[str]) -> None:
-    ui.label(title).classes("text-2xl font-bold")
-    with ui.card().classes("p-4 max-w-2xl"):
-        ui.label(f"Module prévu en {phase}").classes("text-lg")
-        for it in items:
-            ui.label("• " + it)

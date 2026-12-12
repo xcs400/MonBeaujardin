@@ -36,9 +36,9 @@ async def test_home_redirects_to_harvests_and_lists_data(user: User, db):
     assert {r["serie"] for r in table.rows} == {"Carotte — Géantes de Tilques", "Tomate — Tomate cerise GH"}
 
 
-async def test_navigation_placeholders(user: User, db):
-    await user.open("/semences")
-    await user.should_see("Module prévu en phase 5")
+async def test_navigation_has_no_seeds_page(user: User, db):
+    await user.open("/recoltes")
+    await user.should_not_see("Semences et plants")
     await user.open("/analyses")
     await user.should_see("Prix de vente saisis dans Qrop")
 
@@ -864,3 +864,15 @@ async def test_tasks_are_grouped_by_nature(user: User, db):
     labels = sorted(user.find(kind=ui.label).elements, key=lambda e: e.id)   # ordre de création = d'affichage
     heads = [l.text for l in labels if "text-green-9" in l.classes]
     assert heads == ["Semis direct", "Semis en pépinière", "Plantation"]
+
+
+# ---------------------------------------------------------------- analyses : onglet Cumul
+async def test_analyses_has_a_cumul_tab_like_harvests(user: User, db):
+    await user.open("/analyses")
+    await user.should_see("Prix du marché")
+    await user.should_see("Cumul")
+    user.find(kind=ui.tab, content="Cumul").click()
+    await user.should_see("Familles")
+    await user.should_see("Options de calcul")
+    user.find(kind=ui.tab, content="Prix du marché").click()
+    await user.should_see("Prix de vente saisis dans Qrop")
