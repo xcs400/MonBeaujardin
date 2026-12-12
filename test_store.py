@@ -475,3 +475,62 @@ def test_set_variety_price_errors(db):
     with pytest.raises(QropError):
         Store(db, read_only=True).set_variety_price("Carotte", "Géantes de Tilques", 3)
     assert _prices(db, "pommé vert") == [(2.0,)]
+
+
+# ---------------------------------------------------------------- valeurs de vente préremplies
+def _sale_series(s, year, price, yld, variety_id=34, crop_id=29, unit_id=1):
+    return s.save_planting(_plan_values(planting_type=3, dtt=0, unit_id=unit_id, average_price=price,
+                                        yield_per_bed_meter=yld, planting_date=f"{year}-06-01",
+                                        variety_id=variety_id, crop_id=crop_id))
+
+
+def test_last_sale_defaults_on_sample_data(db):
+    s = Store(db)
+    d = s.last_sale_defaults(34, 29)                                # Black beauty : une série de 2022
+    assert (d["unit_id"], d["average_price"], d["yield_per_bed_meter"]) == (1, 2.0, 1.0)
+    assert d["price_source"] == d["yield_source"] == {"variety": "Black beauty", "year": 2022,
+                                                      "same_variety": True}
+
+
+def test_last_sale_defaults_prefers_complete_then_recent(db):
+    s = Store(db)
+    _sale_series(s, 2023, 4, 5)
+    _sale_series(s, 2024, 0, 0)                                     # ni prix ni rendement : ignorée
+    _sale_series(s, 2025, 6, 0)                                     # incomplète : passe après les complètes
+    d = s.last_sale_defaults(34, 29)
+    assert (d["average_price"], d["yield_per_bed_meter"]) == (4.0, 5.0) and d["price_source"]["year"] == 2023
+    _sale_series(s, 2026, 7, 6)                                     # complète et plus récente
+    d = s.last_sale_defaults(34, 29)
+    assert (d["average_price"], d["yield_per_bed_meter"]) == (7.0, 6.0) and d["price_source"]["year"] == 2026
+
+
+def test_last_sale_defaults_never_mixes_units(db):
+    d = Store(db).last_sale_defaults(86, 4)         # Géantes de Tilques : prix 3 €/g, pas de rendement
+    assert d["unit_id"] == 4 and d["average_price"] == 3.0 and d["yield_per_bed_meter"] == 0.0
+    assert d["yield_source"] is None                # les autres carottes sont en kg : pas de recopie
+    assert d["price_source"]["variety"] == "Géantes de Tilques"
+
+
+def test_last_sale_defaults_fall_back_to_the_crop(db):
+    d = Store(db).last_sale_defaults(999999, 29)    # variété sans série : on prend l'espèce
+    assert d["average_price"] == 2.0 and d["price_source"]["same_variety"] is False
+    assert d["price_source"]["variety"] == "Black beauty"
+    d = Store(db).last_sale_defaults(None, 29)
+    assert d["average_price"] == 2.0
+
+
+def test_last_sale_defaults_completes_a_missing_value_from_the_same_unit(db):
+    s = Store(db)
+    _sale_series(s, 2025, 8, 0, variety_id=34)       # kg, prix connu, rendement absent
+    d = s.last_sale_defaults(34, 29)                 # la série de 2022 (complète, kg) reste la base
+    assert (d["average_price"], d["yield_per_bed_meter"]) == (2.0, 1.0)
+    run(db, "UPDATE planting SET yield_per_bed_meter = 0 WHERE variety_id = 34 AND planting_id = 1")
+    d = s.last_sale_defaults(34, 29)                 # plus aucune série complète : base = 2025
+    assert d["average_price"] == 8.0 and d["yield_per_bed_meter"] == 0.0 and d["yield_source"] is None
+
+
+def test_last_sale_defaults_nothing_known(db):
+    s = Store(db)
+    assert s.last_sale_defaults(999999, 5) is None   # Céleri : aucune série
+    assert s.last_sale_defaults(None, None) is None
+    assert Store(db, read_only=True).last_sale_defaults(34, 29) is not None   # lecture seule : sans effet

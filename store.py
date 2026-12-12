@@ -952,6 +952,52 @@ class Store:
                                     f"{fr_num(row['bed_length'], 1)} m de planche autour du {start}. »")
         return list(dict.fromkeys(messages))
 
+    # -- valeurs de vente proposées pour une nouvelle série ----------------------
+    def last_sale_defaults(self, variety_id: int | None, crop_id: int | None) -> dict | None:
+        """Unité, prix et rendement de la dernière série connue, pour préremplir une nouvelle série.
+
+        - on part de la série de la même variété qui a prix ET rendement (sinon prix OU rendement),
+          la plus récente d'abord (date de plantation) ; à défaut, de la même espèce (autre variété) ;
+        - l'unité est celle de cette série (prix et rendement s'expriment dans l'unité de la série) ;
+        - une valeur manquante est complétée par une autre série **de la même unité** seulement :
+          un rendement en kg/m ne se recopie jamais sur une série en g.
+        Retourne None si aucune série n'a de prix ni de rendement."""
+        def positive(x) -> bool:
+            return isinstance(x, (int, float)) and 0 < x < float("inf")
+
+        select = """
+            SELECT p.unit_id, p.average_price, p.yield_per_bed_meter, v.variety, v.variety_id,
+                   (SELECT pv.planting_date FROM planting_view pv
+                     WHERE pv.planting_id = p.planting_id) AS pdate
+            FROM planting p JOIN variety v ON v.variety_id = p.variety_id
+            WHERE {where}
+              AND (COALESCE(p.average_price, 0) > 0 OR COALESCE(p.yield_per_bed_meter, 0) > 0)
+            ORDER BY (COALESCE(p.average_price, 0) > 0 AND COALESCE(p.yield_per_bed_meter, 0) > 0) DESC,
+                     pdate IS NULL, pdate DESC, p.planting_id DESC"""
+        with self.read() as con:
+            mine = ([dict(r) for r in con.execute(select.format(where="v.variety_id = ?"),
+                                                   (variety_id,))] if variety_id is not None else [])
+            crop = ([dict(r) for r in con.execute(select.format(where="v.crop_id = ? AND v.variety_id != ?"),
+                                                   (crop_id, variety_id if variety_id is not None else -1))]
+                    if crop_id is not None else [])
+        pool = mine + crop
+        if not pool:
+            return None
+        base = pool[0]
+
+        def source(row: dict) -> dict:
+            year = int(row["pdate"][:4]) if row["pdate"] else None
+            return {"variety": row["variety"], "year": year, "same_variety": row["variety_id"] == variety_id}
+
+        out = {"unit_id": base["unit_id"], "average_price": 0.0, "yield_per_bed_meter": 0.0,
+               "price_source": None, "yield_source": None}
+        for column, key, src in (("average_price", "average_price", "price_source"),
+                                 ("yield_per_bed_meter", "yield_per_bed_meter", "yield_source")):
+            donor = next((r for r in pool if r["unit_id"] == base["unit_id"] and positive(r[column])), None)
+            if donor:
+                out[key], out[src] = float(donor[column]), source(donor)
+        return out
+
     # -- prix de vente d'une variété (page Analyses) -------------------------
     def _price_plantings(self, con, crop: str, variety: str, basis: str,
                          year: int | None = None) -> list[dict]:

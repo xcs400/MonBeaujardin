@@ -486,3 +486,83 @@ async def test_series_dialog_has_icons_and_a_visible_sales_group(user: User, db)
     for name in ("Prix moyen", "Rendement par m", "Longueur de planche (m)", "Jours en pépinière"):
         field = num(user, name)
         assert any(getattr(c, "props", {}).get("name") for slot in field.slots.values() for c in slot.children), name
+
+
+# ---------------------------------------------------------------- nouvelle série : prix et rendement préremplis
+async def open_new_series(user: User):
+    await user.open("/plan")
+    user.find(kind=ui.button, content="Nouvelle série").click()
+    await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
+
+
+def note_text(user: User) -> str:
+    return " ".join(e.text for e in user.find(kind=ui.label).elements
+                    if e.text.startswith("Prérempli"))
+
+
+def unit_value(user: User):
+    return pick(user, ui.select, label="Unité").value
+
+
+async def test_new_series_is_prefilled_from_the_last_known_series(user: User, db):
+    await open_new_series(user)
+    pick(user, ui.select, label="Espèce").set_value(4)                      # Carotte
+    await until(lambda: 58 in pick(user, ui.select, label="Variété").options)
+    pick(user, ui.select, label="Variété").set_value(58)                    # Rothild : 1,9 € et 1,5 par m, en kg
+    await until(lambda: num(user, "Prix moyen").value == 1.9)
+    assert num(user, "Rendement par m").value == 1.5 and unit_value(user) == 1
+    assert note_text(user) == "Prérempli d'après Rothild (2022)."
+    pick(user, ui.select, label="Variété").set_value(86)                    # Géantes : 3 €/g, pas de rendement
+    await until(lambda: num(user, "Prix moyen").value == 3.0)
+    assert num(user, "Rendement par m").value == 0 and unit_value(user) == 4
+    assert note_text(user) == "Prérempli : prix d'après Géantes de Tilques (2026)."
+
+
+async def test_prefill_never_overwrites_what_the_user_typed(user: User, db):
+    await open_new_series(user)
+    pick(user, ui.select, label="Espèce").set_value(4)
+    await until(lambda: 58 in pick(user, ui.select, label="Variété").options)
+    pick(user, ui.select, label="Variété").set_value(58)
+    await until(lambda: num(user, "Prix moyen").value == 1.9)
+    num(user, "Prix moyen").set_value(5)                                    # saisi à la main
+    pick(user, ui.select, label="Variété").set_value(85)                    # Grelot : 1,9 € / 1,5
+    await until(lambda: "Grelot" in note_text(user))
+    assert num(user, "Prix moyen").value == 5                               # conservé
+    assert num(user, "Rendement par m").value == 1.5
+    assert note_text(user) == "Prérempli : rendement d'après Grelot \"Marché de Paris\" (2022)."
+
+
+async def test_prefill_resets_untouched_fields_when_nothing_is_known(user: User, db):
+    await open_new_series(user)
+    pick(user, ui.select, label="Espèce").set_value(4)
+    await until(lambda: 58 in pick(user, ui.select, label="Variété").options)
+    pick(user, ui.select, label="Variété").set_value(58)
+    await until(lambda: num(user, "Prix moyen").value == 1.9)
+    pick(user, ui.select, label="Espèce").set_value(5)                      # Céleri : aucune série
+    await until(lambda: num(user, "Prix moyen").value == 0)
+    assert num(user, "Rendement par m").value == 0 and unit_value(user) is None and note_text(user) == ""
+
+
+def click_plan_line(user: User, text: str):
+    """Clic sur la ligne d'une série du plan (la ligne, pas son libellé)."""
+    from nicegui import events
+    for row in user.find(kind=ui.row).elements:
+        label = " ".join(getattr(c, "text", "") or "" for c in row.default_slot.children)
+        if text in label:
+            for listener in row._event_listeners.values():
+                if listener.type == "click":
+                    events.handle_event(listener.handler, events.GenericEventArguments(
+                        sender=row, client=row.client, args={}))
+                    return
+    raise AssertionError(f"ligne « {text} » introuvable")
+
+
+async def test_editing_a_series_keeps_its_own_values(user: User, db):
+    await user.open("/plan")                                                # année 2022 : Rio Grande (3 € / 5)
+    click_plan_line(user, "Tomate — Rio Grande")
+    await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
+    assert num(user, "Prix moyen").value == 3 and num(user, "Rendement par m").value == 5
+    pick(user, ui.select, label="Variété").set_value(32)                    # Tomate cerise GH : 10 € ailleurs
+    await until(lambda: pick(user, ui.select, label="Variété").value == 32)
+    assert num(user, "Prix moyen").value == 3                               # en modification : aucun préremplissage
+    assert note_text(user) == ""

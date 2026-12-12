@@ -105,6 +105,14 @@ La page **Plan de culture** présente les séries sur un calendrier annuel, avec
 périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
 dupliquer ou supprimer une série et d'ajouter des notes, sans modifier le schéma Qrop.
 
+**Préremplissage d'une nouvelle série** : l'unité, le prix et le rendement reprennent la dernière
+série connue de la même variété (la plus récente ayant prix **et** rendement, sinon prix ou
+rendement), à défaut de la même espèce. Une valeur manquante n'est complétée que par une série de
+**la même unité** (un rendement en kg/m ne se recopie jamais sur une série en g). Une phrase sous
+le prix indique l'origine. Un champ modifié à la main n'est plus écrasé quand on change de
+variété ; à la modification d'une série existante, rien n'est prérempli.
+
+
 ## Parcellaire et assolement
 
 La page **Parcellaire** affiche l'arbre des emplacements, les séries de chaque saison,
