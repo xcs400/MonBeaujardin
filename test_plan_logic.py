@@ -88,3 +88,17 @@ def test_svg_escapes_text_once():
     assert "<script>" not in svg
     assert "&lt;script&gt;" in svg and "&amp;amp;" not in svg     # pas de double échappement
     assert f'height="{plan_logic.HEADER_HEIGHT + 22}"' in svg
+
+
+# ---------------------------------------------------------------- note de préremplissage
+def test_sale_defaults_note():
+    src = {"variety": "Rothild", "year": 2022, "same_variety": True}
+    assert plan_logic.sale_defaults_note(None) == ""
+    assert plan_logic.sale_defaults_note(
+        {"price_source": src, "yield_source": src}) == "Prérempli d'après Rothild (2022)."
+    other = {"variety": "Grelot", "year": None, "same_variety": False}
+    assert plan_logic.sale_defaults_note({"price_source": src, "yield_source": other}) == (
+        "Prérempli : prix d'après Rothild (2022) · rendement d'après Grelot, même espèce.")
+    assert plan_logic.sale_defaults_note({"price_source": None, "yield_source": other}) == (
+        "Prérempli : rendement d'après Grelot, même espèce.")
+    assert plan_logic.sale_defaults_note({"price_source": None, "yield_source": None}) == ""

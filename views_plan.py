@@ -236,6 +236,7 @@ def render() -> None:
                                              min=0).props("outlined dense"), "euro")
                         ui.label("Prix par unité choisie ci-dessus (€/kg si l'unité est le kg).").classes(
                             "text-caption text-grey-7")
+                        defaults_note = ui.label().classes("text-caption text-primary")
 
                         section("place", "Emplacement")
                         location_select = with_icon(ui.select(
@@ -437,11 +438,46 @@ def render() -> None:
                 refresh_notes()
                 ui.notify("Note ajoutée.", type="positive")
 
+            # Nouvelle série : unité, prix et rendement repris de la dernière série connue de la variété
+            # (sinon de l'espèce). Un champ modifié à la main n'est plus jamais écrasé.
+            touched: set[str] = set()
+            applying = {"on": False}
+
+            def apply_defaults() -> None:
+                if editing:
+                    return
+                found = store.last_sale_defaults(variety_select.value, crop_select.value)
+                applying["on"] = True
+                try:
+                    if "unit" not in touched:
+                        unit_id = found["unit_id"] if found else None
+                        unit_select.set_value(unit_id if unit_id in unit_options else None)
+                    if "yield" not in touched:
+                        yield_in.set_value(found["yield_per_bed_meter"] if found else 0)
+                    if "price" not in touched:
+                        price_in.set_value(found["average_price"] if found else 0)
+                finally:
+                    applying["on"] = False
+                shown = dict(found) if found else None          # la note ne cite que ce qui est encore prérempli
+                if shown and "price" in touched:
+                    shown["price_source"] = None
+                if shown and "yield" in touched:
+                    shown["yield_source"] = None
+                defaults_note.set_text(plan_logic.sale_defaults_note(shown))
+
+            def mark(name: str):
+                return lambda: None if applying["on"] else touched.add(name)
+
+            unit_select.on_value_change(mark("unit"))
+            yield_in.on_value_change(mark("yield"))
+            price_in.on_value_change(mark("price"))
+            variety_select.on_value_change(lambda: apply_defaults())
             crop_select.on_value_change(lambda: refresh_varieties())
             for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
                             length_in, rows_in, spacing_in, loss_in, seeds_in,
                             location_select, crop_select):
                 element.on_value_change(lambda: refresh_preview())
             refresh_preview()
+            apply_defaults()
             refresh_notes()
             dlg.open()

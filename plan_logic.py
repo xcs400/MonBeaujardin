@@ -200,3 +200,20 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         pass
     parts.append("</svg>")
     return "".join(parts)
+
+
+def sale_defaults_note(defaults: dict | None) -> str:
+    """Phrase indiquant d'où viennent le prix et le rendement préremplis (vide si rien n'a été rempli)."""
+    if not defaults:
+        return ""
+
+    def src(s: dict) -> str:
+        year = f" ({s['year']})" if s.get("year") else ""
+        return f"{s['variety']}{year}" + ("" if s.get("same_variety") else ", même espèce")
+
+    price, yld = defaults.get("price_source"), defaults.get("yield_source")
+    if price and yld and price == yld:
+        return f"Prérempli d'après {src(price)}."
+    parts = ([f"prix d'après {src(price)}"] if price else []) + (
+        [f"rendement d'après {src(yld)}"] if yld else [])
+    return ("Prérempli : " + " · ".join(parts) + ".") if parts else ""
