@@ -98,7 +98,7 @@ def render() -> None:
                         ).style(f"height:{ROW_HEIGHT}px")
                         line.on("click", lambda e, pid=row["planting_id"]: open_dialog(pid))
                         with line:
-                            color = row.get("crop_color") or "#66bb6a"
+                            color = row.get("crop_color") or plan_logic.DEFAULT_CROP_COLOR
                             ui.element("span").style(
                                 f"width:10px;height:10px;border-radius:50%;background:{color};flex:none")
                             image = image_by_variety[(row.get("crop") or "",
@@ -111,10 +111,8 @@ def render() -> None:
                                     "w-8 h-8 shrink-0 text-grey-5")
                             ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
                                 "min-w-0 flex-1 truncate")
-                            ui.label(row.get("emplacements") or "—").classes(
-                                "hidden sm:block text-grey-7 ml-auto text-xs max-w-[70px] truncate")
                             ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
-                                "hidden sm:block text-grey-7 text-xs ml-2")
+                                "hidden sm:block text-grey-7 text-xs ml-auto")
                 with ui.element("div").classes(
                         "grow min-w-0 max-w-full overflow-x-auto overscroll-x-contain"
                 ).style(

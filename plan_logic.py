@@ -8,6 +8,8 @@ from datetime import date, timedelta
 
 
 HEADER_HEIGHT = 28   # hauteur de l'en-tête des mois (les libellés de gauche doivent la reprendre)
+DEFAULT_CROP_COLOR = "#66bb6a"
+LOCATION_LABEL_WIDTH = 160
 
 
 def add_days(iso: str, n: int) -> str:
@@ -151,19 +153,22 @@ def bar_segments(row: dict, year: int) -> list[dict]:
 def build_plan_svg(rows: list[dict], year: int, today: str,
                    width: int = 900, row_height: int = 22) -> str:
     header_h = HEADER_HEIGHT
-    left = 0
     chart_width = width
+    total_width = chart_width + LOCATION_LABEL_WIDTH
     height = header_h + len(rows) * row_height
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" role="img">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_width}" height="{height}" '
+        f'viewBox="0 0 {total_width} {height}" role="img">',
     ]
     parts.extend(month_grid_svg(year, chart_width, height))
-    colors = {"pepiniere": "#c5e1a5", "croissance": "#66bb6a", "recolte": "#2e7d32"}
+    parts.append(f'<line x1="{chart_width}" y1="24" x2="{chart_width}" y2="{height}" '
+                 'stroke="#ddd"/>')
+    parts.append(f'<text x="{chart_width + 8}" y="18" font-size="11" fill="#555">Parcelle</text>')
     for i, row in enumerate(rows):
         y = header_h + i * row_height
         crop = str(row.get("crop") or "")
         variety = str(row.get("variety") or "")
+        crop_color = html.escape(str(row.get("crop_color") or DEFAULT_CROP_COLOR), quote=True)
         planting = row.get("planting_date")
         beg = row.get("beg_harvest_date")
         end = row.get("end_harvest_date")
@@ -182,7 +187,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
             x1 = seg["x1"] * chart_width
             parts.append(
                 f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
-                f'height="{row_height-10}" fill="{colors[seg["kind"]]}" rx="3">'
+                f'height="{row_height-10}" fill="{crop_color}" rx="3">'
                 f'<title>{html.escape(title)}</title></rect>')
             if seg["x0"] == 0.0:
                 parts.append(
@@ -190,6 +195,10 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
             if seg["x1"] == 1.0:
                 parts.append(
                     f'<text x="{x1 - 12:.2f}" y="{y + 16}" font-size="10" fill="#555">▶</text>')
+        location = html.escape(str(row.get("emplacements") or "—"))
+        parts.append(
+            f'<text x="{chart_width + 8}" y="{y + row_height // 2 + 4}" '
+            f'font-size="11" fill="#555">{location}</text>')
     try:
         today_date = date.fromisoformat(str(today).strip())
         if today_date.year == int(year):
