@@ -855,3 +855,12 @@ async def test_tasks_read_only_blocks_the_dialog(user: User, db):
     await user.open("/taches")
     user.find(content="Ajouter une tâche").click()
     await user.should_not_see("Enregistrer")
+
+
+async def test_tasks_are_grouped_by_nature(user: User, db):
+    await user.open("/taches")
+    open_week(user, 2022, 19)          # semaine avec semis direct, semis en pépinière et plantation
+    await user.should_see("Plantation")
+    labels = sorted(user.find(kind=ui.label).elements, key=lambda e: e.id)   # ordre de création = d'affichage
+    heads = [l.text for l in labels if "text-green-9" in l.classes]
+    assert heads == ["Semis direct", "Semis en pépinière", "Plantation"]

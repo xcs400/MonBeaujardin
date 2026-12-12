@@ -79,6 +79,16 @@ def filter_tasks(tasks: list[dict], monday: str, sunday: str, *, show_done: bool
     return out
 
 
+def group_by_type(tasks: list[dict]) -> list[tuple[dict, list[dict]]]:
+    """Regroupe par nature de tâche (Semis direct, Plantation…), dans l'ordre des types de la base ;
+    l'ordre interne de chaque groupe est celui de `tasks` (déjà trié par filter_tasks)."""
+    groups: dict[int, tuple[dict, list[dict]]] = {}
+    for t in tasks:
+        head = {"task_type_id": t["task_type_id"], "type": t.get("type"), "color": t.get("color")}
+        groups.setdefault(t["task_type_id"], (head, []))[1].append(t)
+    return [groups[k] for k in sorted(groups)]
+
+
 def can_delete(task: dict) -> str:
     """Retourne « » si la suppression est permise, sinon le motif du refus."""
     if task.get("kind") == "planting" and task["task_type_id"] in PLANTING_TASK_TYPES:

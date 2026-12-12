@@ -7,6 +7,7 @@ Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (ra
 - Vue **hebdomadaire** (semaine ISO, lundi → dimanche) ; saisie directe de la semaine et de l'année, bouton « Aujourd'hui ».
 - Statuts : **faite** (rangée à sa date de réalisation), **à faire** (date prévue), **en retard** (prévue avant aujourd'hui, non faite).
   Les tâches en retard plus anciennes sont rappelées dans la semaine courante.
+- **Regroupement par nature** : les tâches sont rangées sous un en-tête par type (Semis direct, Semis en pépinière, Plantation, puis les autres), dans l'ordre des types de la base ; à l'intérieur : en retard, à faire, faites.
 - Filtres : recherche texte (type, méthode, outil, description, série/emplacement) et cases Faites / À faire / En retard.
 - Par tâche : icône de statut (clic = faite aujourd'hui / annuler), calendrier (faite à une autre date), `−7` / `+7` (reporter), suppression, détails des séries (si plusieurs).
 - Ajout / édition : type, méthode, outil, date prévue, date de réalisation, durée (jours), temps de travail (HH:MM), description, affectation à des **séries** *ou* des **emplacements** (pas de passage de l'un à l'autre en édition, comme Qrop).
