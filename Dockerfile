@@ -23,9 +23,9 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=app:app appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py \
-    cumul.py marche.py parcel_logic.py plan_logic.py \
+    cumul.py marche.py parcel_logic.py plan_logic.py task_logic.py \
     views_analyses.py views_cumul.py views_parametres.py views_recoltes.py \
-    views_plan.py views_parcellaire.py variety_images.py variety_images.json \
+    views_plan.py views_parcellaire.py views_tasks.py variety_images.py variety_images.json \
     rnm_mapping.json qrop.db /opt/qrop/
 COPY --chown=app:app illustrations_potager/ /opt/qrop/illustrations_potager/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
