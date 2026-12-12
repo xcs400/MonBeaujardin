@@ -37,8 +37,8 @@ async def test_home_redirects_to_harvests_and_lists_data(user: User, db):
 
 
 async def test_navigation_placeholders(user: User, db):
-    await user.open("/taches")
-    await user.should_see("Module prévu en phase 4")
+    await user.open("/semences")
+    await user.should_see("Module prévu en phase 5")
     await user.open("/analyses")
     await user.should_see("Prix de vente saisis dans Qrop")
 
@@ -788,3 +788,70 @@ async def test_editing_keeps_calendar_and_layout(user: User, db):
     pick(user, ui.select, label="Variété").set_value(32)                    # Tomate cerise GH : 63 j
     await until(lambda: pick(user, ui.select, label="Variété").value == 32)
     assert culture_values(user) == before
+
+
+# ---------------------------------------------------------------- calendrier des tâches
+def open_week(user: User, year: int, week: int):
+    nums = list(user.find(kind=ui.number).elements)          # ensemble non ordonné : on trie par `max`
+    week_in = next(n for n in nums if n.props.get("max") == 53)
+    year_in = next(n for n in nums if n.props.get("max") == 2200)
+    year_in.set_value(year)
+    week_in.set_value(week)
+
+
+async def test_tasks_page_lists_week_and_marks_done(user: User, db):
+    await user.open("/taches")
+    await user.should_see("Calendrier des tâches")
+    open_week(user, 2022, 19)
+    await user.should_see("Plantation")
+    assert q(db, "SELECT COUNT(*) FROM task WHERE completed_date IS NOT NULL")[0][0] == 0
+    user.find(kind=ui.button, content="error").click()      # tâche passée = en retard
+    assert q(db, "SELECT COUNT(*) FROM task WHERE completed_date IS NOT NULL")[0][0] == 1
+
+
+async def test_tasks_shift_and_filter(user: User, db):
+    from datetime import date as _d, timedelta as _td
+    await user.open("/taches")
+    open_week(user, 2022, 19)
+    before = dict(q(db, "SELECT task_id, assigned_date FROM task"))
+    user.find(kind=ui.button, content="+7").click()
+    after = dict(q(db, "SELECT task_id, assigned_date FROM task"))
+    moved = [t for t in before if before[t] != after[t]]
+    assert len(moved) >= 1
+    assert after[moved[0]] == (_d.fromisoformat(before[moved[0]]) + _td(days=7)).isoformat()
+    search = next(i for i in user.find(kind=ui.input).elements
+                  if str(i.props.get("placeholder", "")).startswith("Rechercher"))
+    search.set_value("zzzzz")
+    await user.should_see("Aucune tâche pour cette sélection.")
+
+
+async def test_tasks_add_dialog_creates_a_task(user: User, db):
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_see("Enregistrer")
+    pid = q(db, "SELECT planting_id FROM planting_view ORDER BY planting_id LIMIT 1")[0][0]
+    select_series(user, pid)
+    before = q(db, "SELECT COUNT(*) FROM task")[0][0]
+    user.find(content="Enregistrer").click()
+    assert q(db, "SELECT COUNT(*) FROM task")[0][0] == before + 1
+    assert q(db, "SELECT COUNT(*) FROM planting_task WHERE planting_id=? "
+                 "AND task_id=(SELECT MAX(task_id) FROM task)", pid)[0][0] == 1
+
+
+async def test_tasks_add_dialog_requires_a_target(user: User, db):
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_see("Enregistrer")
+    before = q(db, "SELECT COUNT(*) FROM task")[0][0]
+    user.find(content="Enregistrer").click()
+    await user.should_see("au moins une série")
+    assert q(db, "SELECT COUNT(*) FROM task")[0][0] == before
+
+
+async def test_tasks_read_only_blocks_the_dialog(user: User, db):
+    import appstate
+    appstate.init()
+    appstate.STORE.read_only = True
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_not_see("Enregistrer")
