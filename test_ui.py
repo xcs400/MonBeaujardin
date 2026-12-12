@@ -566,3 +566,60 @@ async def test_editing_a_series_keeps_its_own_values(user: User, db):
     await until(lambda: pick(user, ui.select, label="Variété").value == 32)
     assert num(user, "Prix moyen").value == 3                               # en modification : aucun préremplissage
     assert note_text(user) == ""
+
+
+# ---------------------------------------------------------------- nouvelle série : calendrier et implantation
+def type_select_el(user: User):
+    return next(r for r in user.find(kind=ui.radio).elements if set(r.options) == {1, 2, 3})
+
+
+def culture_values(user: User) -> dict:
+    return {"type": type_select_el(user).value,
+            "dtt": num(user, "Jours en pépinière").value, "dtm": num(user, "Jours jusqu'à récolte").value,
+            "window": num(user, "Fenêtre de récolte (jours)").value, "rows": num(user, "Rangs").value,
+            "spacing": num(user, "Espacement sur le rang (cm)").value, "seeds": num(user, "Graines par trou").value}
+
+
+async def pick_variety(user: User, crop_id: int, variety_id: int):
+    pick(user, ui.select, label="Espèce").set_value(crop_id)
+    await until(lambda: variety_id in pick(user, ui.select, label="Variété").options)
+    pick(user, ui.select, label="Variété").set_value(variety_id)
+
+
+async def test_new_series_calendar_and_layout_are_prefilled(user: User, db):
+    await open_new_series(user)
+    await pick_variety(user, 4, 58)                                         # Rothild : semis direct
+    await until(lambda: num(user, "Jours jusqu'à récolte").value == 89)
+    assert culture_values(user) == {"type": 1, "dtt": 0, "dtm": 89, "window": 31, "rows": 2,
+                                    "spacing": 5, "seeds": 1}
+    assert any(e.text == "Calendrier et implantation préremplis d'après Rothild (2022)."
+               for e in user.find(kind=ui.label).elements)
+    await pick_variety(user, 29, 34)                                        # Black beauty : plant élevé
+    await until(lambda: type_select_el(user).value == 2)
+    assert culture_values(user) == {"type": 2, "dtt": 75, "dtm": 78, "window": 60, "rows": 1,
+                                    "spacing": 80, "seeds": 3}
+
+
+async def test_choosing_the_type_restricts_the_prefill_and_keeps_typed_values(user: User, db):
+    await open_new_series(user)
+    await pick_variety(user, 29, 34)
+    await until(lambda: num(user, "Jours jusqu'à récolte").value == 78)
+    type_select_el(user).set_value(1)                                       # semis direct : aucune série connue
+    await until(lambda: num(user, "Jours jusqu'à récolte").value == 0)
+    assert culture_values(user)["type"] == 1 and culture_values(user)["spacing"] == 0
+    num(user, "Jours jusqu'à récolte").set_value(70)                        # saisi à la main
+    type_select_el(user).set_value(2)                                       # retour au plant : le reste revient
+    await until(lambda: num(user, "Espacement sur le rang (cm)").value == 80)
+    assert num(user, "Jours jusqu'à récolte").value == 70                   # la saisie est conservée
+    assert num(user, "Jours en pépinière").value == 75
+
+
+async def test_editing_keeps_calendar_and_layout(user: User, db):
+    await user.open("/plan")
+    click_plan_line(user, "Tomate — Rio Grande")                            # plant élevé : 76 j, fenêtre 107
+    await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
+    before = culture_values(user)
+    assert before["dtm"] == 76 and before["window"] == 107 and before["rows"] == 2
+    pick(user, ui.select, label="Variété").set_value(32)                    # Tomate cerise GH : 63 j
+    await until(lambda: pick(user, ui.select, label="Variété").value == 32)
+    assert culture_values(user) == before

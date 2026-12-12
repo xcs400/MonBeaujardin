@@ -102,3 +102,15 @@ def test_sale_defaults_note():
     assert plan_logic.sale_defaults_note({"price_source": None, "yield_source": other}) == (
         "Prérempli : rendement d'après Grelot, même espèce.")
     assert plan_logic.sale_defaults_note({"price_source": None, "yield_source": None}) == ""
+
+
+def test_culture_defaults_note():
+    src = {"variety": "Rothild", "year": 2022, "same_variety": True}
+    other = {"variety": "Grelot", "year": None, "same_variety": False}
+    assert plan_logic.culture_defaults_note(None) == ""
+    assert plan_logic.culture_defaults_note({"source": src, "completed": {}}) == (
+        "Calendrier et implantation préremplis d'après Rothild (2022).")
+    assert plan_logic.culture_defaults_note({"source": other, "completed": {
+        "harvest_window": src, "dtm": other}}) == (
+        "Calendrier et implantation préremplis d'après Grelot, même espèce. Complété : "
+        "fenêtre de récolte d'après Rothild (2022) · jours jusqu'à récolte d'après Grelot, même espèce.")

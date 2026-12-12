@@ -534,3 +534,69 @@ def test_last_sale_defaults_nothing_known(db):
     assert s.last_sale_defaults(999999, 5) is None   # Céleri : aucune série
     assert s.last_sale_defaults(None, None) is None
     assert Store(db, read_only=True).last_sale_defaults(34, 29) is not None   # lecture seule : sans effet
+
+
+# ---------------------------------------------------------------- calendrier et implantation préremplis
+def _culture_series(s, year, *, ptype=2, dtt=40, dtm=70, window=50, spacing=60, rows_=1, gh=False,
+                    variety_id=34, crop_id=29, length=4, seeds=1, loss=0, spacing_rows=0):
+    return s.save_planting(_plan_values(
+        planting_type=ptype, dtt=dtt if ptype == 2 else 0, dtm=dtm, harvest_window=window,
+        spacing_plants=spacing, rows=rows_, in_greenhouse=gh, variety_id=variety_id, crop_id=crop_id,
+        planting_date=f"{year}-06-01", length=length, seeds_per_hole=seeds, estimated_gh_loss=loss,
+        spacing_rows=spacing_rows, unit_id=1, average_price=1))
+
+
+def test_last_culture_defaults_on_sample_data(db):
+    s = Store(db)
+    d = s.last_culture_defaults(34, 29)                  # Black beauty : plant élevé de 2022
+    assert (d["planting_type"], d["in_greenhouse"], d["dtt"], d["dtm"], d["harvest_window"]) == (2, False, 75, 78, 60)
+    assert (d["rows"], d["spacing_plants"], d["spacing_rows"], d["seeds_per_hole"]) == (1, 80, 0, 3)
+    assert d["source"] == {"variety": "Black beauty", "year": 2022, "same_variety": True} and d["completed"] == {}
+    r = s.last_culture_defaults(58, 4)                   # Rothild : semis direct, 0 graine par trou en base
+    assert (r["planting_type"], r["dtt"], r["dtm"], r["harvest_window"], r["rows"], r["spacing_plants"]) == (1, 0, 89, 31, 2, 5)
+    assert r["seeds_per_hole"] == 1                      # le champ exige au moins 1 : 0 devient 1
+
+
+def test_last_culture_defaults_prefers_complete_then_recent(db):
+    s = Store(db)
+    _culture_series(s, 2023, dtm=70, window=50, spacing=60)
+    _culture_series(s, 2024, dtm=90, window=0, spacing=1, length=0)         # incomplète (pas de fenêtre)
+    d = s.last_culture_defaults(34, 29)
+    assert (d["dtm"], d["source"]["year"]) == (70, 2023)                    # la complète la plus récente
+    _culture_series(s, 2025, dtm=65, window=45, spacing=55)
+    assert s.last_culture_defaults(34, 29)["dtm"] == 65
+
+
+def test_last_culture_defaults_filters_on_type_and_greenhouse(db):
+    s = Store(db)
+    _culture_series(s, 2023, ptype=1, dtm=100, window=20, spacing=30)
+    assert s.last_culture_defaults(34, 29, planting_type=1)["dtm"] == 100
+    assert s.last_culture_defaults(34, 29, planting_type=2)["dtm"] == 78      # la série de 2022
+    assert s.last_culture_defaults(34, 29, planting_type=3) is None
+    assert s.last_culture_defaults(34, 29, in_greenhouse=True) is None
+    _culture_series(s, 2024, ptype=2, dtm=60, window=40, spacing=50, gh=True)
+    d = s.last_culture_defaults(34, 29, planting_type=2, in_greenhouse=True)
+    assert d["dtm"] == 60 and d["in_greenhouse"] is True
+    assert s.last_culture_defaults(34, 29, planting_type=2, in_greenhouse=False)["dtm"] == 78
+
+
+def test_last_culture_defaults_completes_only_from_the_same_type(db):
+    s = Store(db)
+    run(db, "UPDATE planting SET dtm = 0, harvest_window = 60, spacing_plants = 0 WHERE planting_id = 1")
+    _culture_series(s, 2025, dtm=85, window=0, spacing=1, length=0)        # base (la plus récente, incomplète)
+    run(db, "UPDATE planting SET spacing_plants = 0 WHERE variety_id = 34 AND planting_id != 1")
+    _culture_series(s, 2026, ptype=1, dtm=0, window=99, spacing=1, length=0)   # autre type : jamais prêtée
+    d = s.last_culture_defaults(34, 29, planting_type=2)
+    assert d["dtm"] == 85 and d["source"]["year"] == 2025
+    assert d["harvest_window"] == 60 and d["completed"] == {
+        "harvest_window": {"variety": "Black beauty", "year": 2022, "same_variety": True}}
+    assert d["spacing_plants"] == 0                                           # aucun donneur : reste vide
+    assert s.last_culture_defaults(34, 29, planting_type=1)["harvest_window"] == 99
+
+
+def test_last_culture_defaults_fall_back_to_the_crop_or_nothing(db):
+    s = Store(db)
+    d = s.last_culture_defaults(999999, 29)
+    assert d["dtm"] == 78 and d["source"]["same_variety"] is False
+    assert s.last_culture_defaults(999999, 5) is None and s.last_culture_defaults(None, None) is None
+    assert Store(db, read_only=True).last_culture_defaults(34, 29) is not None
