@@ -49,6 +49,22 @@ def season_range(year: int, season: int) -> tuple[str, str]:
             f"{int(year):04d}-{end_month:02d}-{last_day:02d}")
 
 
+def season_shade(year: int, season: int) -> tuple[float, float]:
+    """Début et fin de la saison, en fraction de l'année (0 → 1), pour la bande grisée du calendrier."""
+    first, last = (date.fromisoformat(d) for d in season_range(year, season))
+    year_start = date(int(year), 1, 1)
+    days = (date(int(year), 12, 31) - year_start).days + 1
+    return (first - year_start).days / days, ((last - year_start).days + 1) / days
+
+
+def _shade_rect(shade: tuple[float, float] | None, width: int, height: int) -> list[str]:
+    if not shade:
+        return []
+    x0, x1 = shade[0] * width, shade[1] * width
+    return [f'<rect class="season-shade" x="{x0:.2f}" y="0" width="{x1 - x0:.2f}" height="{height}" '
+            f'fill="#9e9e9e" fill-opacity="0.22"/>']
+
+
 def leaf_area(row: dict, with_paths: bool = False) -> float | None:
     length, width = row.get("bed_length"), row.get("bed_width")
     if length is None or width is None:
@@ -329,20 +345,24 @@ def _parcel_calendar_header_parts(months: list[tuple[float, str]],
     return parts
 
 
-def build_parcel_calendar_header_svg(year: int, width: int = 900) -> str:
+def build_parcel_calendar_header_svg(year: int, width: int = 900,
+                                     shade: tuple[float, float] | None = None) -> str:
     months, weeks = _parcel_calendar_marks(year, width)
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
              f'height="{PARCEL_CALENDAR_HEADER_HEIGHT}" '
              f'viewBox="0 0 {width} {PARCEL_CALENDAR_HEADER_HEIGHT}" role="img">']
+    parts.extend(_shade_rect(shade, width, PARCEL_CALENDAR_HEADER_HEIGHT))
     parts.extend(_parcel_calendar_header_parts(months, weeks))
     parts.append("</svg>")
     return "".join(parts)
 
 
-def build_parcel_calendar_row_grid_svg(year: int, width: int, height: int) -> str:
+def build_parcel_calendar_row_grid_svg(year: int, width: int, height: int,
+                                       shade: tuple[float, float] | None = None) -> str:
     months, weeks = _parcel_calendar_marks(year, width)
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
              f'viewBox="0 0 {width} {height}" aria-hidden="true">']
+    parts.extend(_shade_rect(shade, width, height))
     for x, _ in weeks:
         parts.append(f'<line x1="{x:.2f}" y1="0" '
                      f'x2="{x:.2f}" y2="{height}" stroke="#eee"/>')
