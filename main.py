@@ -96,7 +96,7 @@ def main() -> None:
     cfg = config.load()
     if not cfg["secret"]:
         cfg = config.update(secret=secrets.token_hex(24))
-    ui.run(title="Qrop", language="fr", host="0.0.0.0" if args.lan else "127.0.0.1",
+    ui.run(title="MonBeauJardin", language="fr", host="0.0.0.0" if args.lan else "127.0.0.1",
            port=args.port, reload=False, show=not args.no_browser, native=args.native,
            storage_secret=cfg["secret"], favicon="🥕")
 

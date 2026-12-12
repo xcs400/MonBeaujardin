@@ -92,7 +92,7 @@ def login_page() -> None:
             ui.notify("Mot de passe incorrect.", type="negative")
 
     with ui.card().classes("absolute-center w-80"):
-        ui.label("🥕 Qrop").classes("text-2xl font-bold")
+        ui.label("🥕 MonBeauJardin").classes("text-2xl font-bold")
         pwd = ui.input("Mot de passe", password=True, password_toggle_button=True).props(
             "outlined autofocus").on("keydown.enter", attempt)
         ui.button("Entrer", on_click=attempt)
@@ -134,7 +134,7 @@ def page_frame(active: str):
 
     with ui.header().classes("items-center bg-green-9 no-print"):
         ui.button(icon="menu", on_click=drawer.toggle).props("flat round color=white")
-        ui.label("🥕 Qrop").classes("text-lg font-bold")
+        ui.label("🥕 MonBeauJardin").classes("text-lg font-bold")
         ui.label("saisie et suivi").classes("text-sm opacity-70")
 
     def on_key(e: events.KeyEventArguments) -> None:

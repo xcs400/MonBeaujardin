@@ -5,23 +5,29 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     QROP_CONFIG=/data/config.json \
     QROP_BACKUP_DIR=/data/backups
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gosu \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --system --gid 999 app \
+    && useradd --system --uid 999 --gid app --home-dir /source app \
+    && mkdir -p /opt/qrop /data /source
+
 WORKDIR /source
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py ./
-COPY views_parametres.py views_recoltes.py rnm_mapping.json qrop.db ./
+COPY --chown=app:app appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py \
+    cumul.py marche.py parcel_logic.py plan_logic.py \
+    views_analyses.py views_cumul.py views_parametres.py views_recoltes.py \
+    views_plan.py views_parcellaire.py rnm_mapping.json qrop.db /opt/qrop/
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-RUN groupadd --system app \
-    && useradd --system --gid app --home-dir /source app \
-    && mkdir -p /data \
-    && cp /source/qrop.db /data/qrop.db \
-    && printf '{"db_path":"/data/qrop.db"}\n' > /data/config.json \
-    && chown -R app:app /source /data
-
-USER app
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && chown app:app /data /source
 
 EXPOSE 8080
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["python", "/source/main.py", "--lan", "--no-browser"]
