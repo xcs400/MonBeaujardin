@@ -21,7 +21,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=app:app appstate.py config.py main.py qrop_db.py rnm.py store.py ui_kit.py \
     cumul.py marche.py parcel_logic.py plan_logic.py \
     views_analyses.py views_cumul.py views_parametres.py views_recoltes.py \
-    views_plan.py views_parcellaire.py rnm_mapping.json qrop.db /opt/qrop/
+    views_plan.py views_parcellaire.py variety_images.py variety_images.json \
+    rnm_mapping.json qrop.db /opt/qrop/
+RUN mkdir -p /opt/qrop/illustrations_potager
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \

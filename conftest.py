@@ -18,10 +18,15 @@ def db(tmp_path, monkeypatch):
     import marche
     import rnm
     import store
+    import variety_images
     monkeypatch.setenv("QROP_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
     monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
     monkeypatch.setattr(marche, "MAP_FILE", tmp_path / "rnm_mapping.json")   # jamais les vrais fichiers
     monkeypatch.setattr(rnm, "CACHE_DIR", tmp_path / "rnm_cache")
+    monkeypatch.setattr(variety_images, "MAPPING_FILE", tmp_path / "variety_images.json")
+    image_dir = tmp_path / "illustrations_potager"
+    image_dir.mkdir()
+    monkeypatch.setattr(variety_images, "IMAGE_DIR", image_dir)
     config.save({**config.DEFAULTS, "db_path": str(dst)})
     return dst

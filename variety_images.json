@@ -1,0 +1,268 @@
+{
+  "mappings": [
+    {
+      "espece": "Ail",
+      "variete": "Ail blanc",
+      "image": "ail.png",
+      "source": "User"
+    },
+    {
+      "espece": "Ail",
+      "variete": "Ail rose",
+      "image": "ail.png",
+      "source": "User"
+    },
+    {
+      "espece": "Aubergine",
+      "variete": "Black beauty",
+      "image": "aubergine.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Basilic",
+      "variete": "romain",
+      "image": "basilic.png",
+      "source": "User"
+    },
+    {
+      "espece": "Betterave",
+      "variete": "Betterave",
+      "image": "betterave.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Betterave",
+      "variete": "Plate d'Egypte",
+      "image": "betterave.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Blette",
+      "variete": "bright light",
+      "image": "blette.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Carotte",
+      "variete": "Colmar",
+      "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Carotte",
+      "variete": "Géantes de Tilques",
+      "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Carotte",
+      "variete": "Grelot \"Marché de Paris\"",
+      "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Carotte",
+      "variete": "Rothild",
+      "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou Kale",
+      "variete": "Kale",
+      "image": "chou_kale.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou pommé",
+      "variete": "pommé vert",
+      "image": "chou_pomme_vert.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Concombre",
+      "variete": "Concombre",
+      "image": "concombre.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courge",
+      "variete": "Cucurbita pepo",
+      "image": "courge.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courgette",
+      "variete": "Adrielle",
+      "image": "courgette_adrielle.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courgette",
+      "variete": "d'Italie",
+      "image": "courgette_italie.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Épinard",
+      "variete": "de printemps",
+      "image": "epinard.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Fenouil",
+      "variete": "Fenouil",
+      "image": "fenouil.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Fève",
+      "variete": "Aquadulce",
+      "image": "feve_aquadulce.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Haricot",
+      "variete": "à rame",
+      "image": "haricot_a_rame.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Haricot",
+      "variete": "nain 1",
+      "image": "haricot_nain.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Haricot",
+      "variete": "nain 2",
+      "image": "haricot_nain.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Laitue",
+      "variete": "de printemps",
+      "image": "laitue.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Mâche",
+      "variete": "Grosse graine",
+      "image": "mache.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Navet",
+      "variete": "Violet de printemps",
+      "image": "navet_violet.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Oignon",
+      "variete": "Jaunes bulbilles",
+      "image": "oignon_jaunes.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Panais",
+      "variete": "Panais",
+      "image": "panais.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Piment",
+      "variete": "doux des landes",
+      "image": "piment_doux_des_landes.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Piment",
+      "variete": "Padron",
+      "image": "piment_padron.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Poireau",
+      "variete": "Bleu de Solaize",
+      "image": "poireau.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Poireau",
+      "variete": "Monstrueux de Carentan",
+      "image": "poireau.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Pois",
+      "variete": "mangetout",
+      "image": "pois_mangetout.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Pomme de terre",
+      "variete": "Bintje",
+      "image": "pomme_de_terre.png",
+      "source": "User"
+    },
+    {
+      "espece": "Pomme de terre",
+      "variete": "Bintje Samba Chérie",
+      "image": "pomme_de_terre.png",
+      "source": "User"
+    },
+    {
+      "espece": "Pomme de terre",
+      "variete": "Chérie",
+      "image": "pomme_de_terre.png",
+      "source": "User"
+    },
+    {
+      "espece": "Pomme de terre",
+      "variete": "Inconnue",
+      "image": "pomme_de_terre.png",
+      "source": "User"
+    },
+    {
+      "espece": "Pomme de terre",
+      "variete": "Samba",
+      "image": "pomme_de_terre.png",
+      "source": "User"
+    },
+    {
+      "espece": "Radis noir",
+      "variete": "d'hivers",
+      "image": "radis_noir.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Radis rose",
+      "variete": "flamboyant",
+      "image": "radis_rose_flamboyant.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Beefsteak",
+      "image": "tomate.png",
+      "source": "User"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Rio Grande",
+      "image": "tomate.png",
+      "source": "User"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Siberian",
+      "image": "tomate.png",
+      "source": "User"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Tomate cerise GH",
+      "image": "tomate_cerise.png",
+      "source": "User"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import html
 import math
 import re
 from datetime import date
+from urllib.parse import quote
 
 from nicegui import ui
 
@@ -13,6 +14,7 @@ import parcel_logic
 import plan_logic
 from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
+from variety_images import ImageCatalog, ImageMappingError
 
 ROW_HEIGHT = 22
 SEASONS = ("Hiver", "Printemps", "Été", "Automne")
@@ -53,6 +55,23 @@ def render() -> None:
                     plantings = store.plantings_to_place(
                         view["year"], view["season"], view["search"])
                     alerts = store.location_alerts(view["year"], view["season"])
+                    catalog = ImageCatalog()
+                    image_by_variety: dict[tuple[str, str], str | None] = {}
+                    image_error_notified = False
+
+                    def variety_image(item: dict) -> str | None:
+                        nonlocal image_error_notified
+                        key = (item.get("crop") or "", item.get("variety") or "")
+                        if key not in image_by_variety:
+                            try:
+                                image_by_variety[key] = catalog.display_image(*key)
+                            except ImageMappingError as error:
+                                image_by_variety[key] = None
+                                if not image_error_notified:
+                                    notify_error(error)
+                                    image_error_notified = True
+                        return image_by_variety[key]
+
                     alerts_by_location: dict[int, list[str]] = {}
                     for item in alerts["capacity"]:
                         alerts_by_location.setdefault(int(item["location_id"]), []).append(
@@ -94,6 +113,10 @@ def render() -> None:
                                         label = (f"{item.get('crop') or '—'} — "
                                                  f"{item.get('variety') or '—'} · "
                                                  f"{fr_num(item.get('length') or 0, 1)} m")
+                                        image = variety_image(item)
+                                        if image:
+                                            ui.image(f"/illustrations_potager/{quote(image)}").classes(
+                                                "w-6 h-6 shrink-0 object-contain pointer-events-none")
                                         chip = ui.chip(label, color=item.get("crop_color") or "green",
                                                        text_color="white")
                                         chip.on("click.stop", lambda e, pid=item["planting_id"],
@@ -145,9 +168,18 @@ def render() -> None:
                                     card.on("click", lambda e, pid=int(planting["planting_id"]):
                                             pick_planting(pid))
                                     with card:
-                                        ui.label(f"{planting.get('crop') or '—'} — "
-                                                 f"{planting.get('variety') or '—'}").classes(
-                                                     "font-medium")
+                                        with ui.row().classes("items-center gap-2 no-wrap"):
+                                            image = variety_image(planting)
+                                            if image:
+                                                ui.image(
+                                                    f"/illustrations_potager/{quote(image)}"
+                                                ).classes("w-8 h-8 shrink-0 object-contain")
+                                            else:
+                                                ui.icon("image_not_supported").classes(
+                                                    "w-8 h-8 shrink-0 text-grey-5")
+                                            ui.label(f"{planting.get('crop') or '—'} — "
+                                                     f"{planting.get('variety') or '—'}").classes(
+                                                         "font-medium")
                                         ui.label(
                                             f"{fmt_date(planting.get('start'))} → "
                                             f"{fmt_date(planting.get('end'))} · "

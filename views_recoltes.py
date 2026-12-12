@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from urllib.parse import quote
 
 from nicegui import ui
 
@@ -11,6 +12,14 @@ from qrop_db import UNIT_TO_BASE
 from store import (QropError, norm_time, parse_date, parse_qty, min_to_time, split_equally,
                    time_to_min)
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
+from variety_images import ImageCatalog, ImageMappingError
+
+SERIE_CELL = (
+    '<q-td :props="props"><div class="row items-center no-wrap q-gutter-sm">'
+    '<img v-if="props.row.image" :src="props.row.image" alt="" '
+    'style="width:24px;height:24px;object-fit:contain" />'
+    '<span>{{ props.value }}</span></div></q-td>'
+)
 
 SERIES_COLUMNS = [
     {"name": "serie", "label": "Série", "field": "serie", "align": "left"},
@@ -25,6 +34,25 @@ HARVEST_COLUMNS = [
     {"name": "qte", "label": "Quantité", "field": "qty_txt", "align": "right"},
     {"name": "temps", "label": "Temps", "field": "time", "align": "right"},
 ]
+
+
+def _image_urls(rows: list[dict]) -> dict[tuple[str, str], str]:
+    catalog = ImageCatalog()
+    images: dict[tuple[str, str], str | None] = {}
+    error_notified = False
+    for row in rows:
+        key = (row.get("crop") or "", row.get("variety") or "")
+        if key in images:
+            continue
+        try:
+            image = catalog.display_image(*key)
+            images[key] = f"/illustrations_potager/{quote(image)}" if image else None
+        except ImageMappingError as error:
+            images[key] = None
+            if not error_notified:
+                notify_error(error)
+                error_notified = True
+    return images
 
 
 def _series_row(r: dict) -> dict:
@@ -71,8 +99,12 @@ def render() -> None:
             if not shown:
                 ui.label("Aucune récolte pour cette sélection.").classes("text-grey-7 p-4")
                 return
+            images = _image_urls(shown)
+            for row in shown:
+                row["image"] = images.get((row.get("crop") or "", row.get("variety") or ""))
             t = ui.table(columns=HARVEST_COLUMNS, rows=shown, row_key="harvest_id",
                          pagination=25).props("flat bordered dense").classes("w-full")
+            t.add_slot("body-cell-serie", SERIE_CELL)
             t.on("row-click", lambda e: open_dialog(e.args[1]["harvest_id"]))
 
         def set_year(delta: int) -> None:
@@ -168,6 +200,7 @@ def render() -> None:
                         table = ui.table(columns=SERIES_COLUMNS, rows=[], row_key="planting_id",
                                          selection="single" if editing else "multiple"
                                          ).props("flat bordered dense").classes("w-full")
+                        table.add_slot("body-cell-serie", SERIE_CELL)
                         table.style("max-height: 340px; overflow:auto")
                 with ui.row().classes("w-full justify-between"):
                     del_btn = ui.button("Supprimer", icon="delete",
@@ -203,6 +236,9 @@ def render() -> None:
                 rows = [_series_row(r) for r in data]
                 rows = [r for r in rows if not needle or needle in
                         f"{r['serie']} {r['emplacements']}".lower() or r["planting_id"] in st["selected"]]
+                images = _image_urls(rows)
+                for row in rows:
+                    row["image"] = images.get((row.get("crop") or "", row.get("variety") or ""))
                 table.rows = rows
                 table.selected = [r for r in rows if r["planting_id"] in st["selected"]]
                 table.update()

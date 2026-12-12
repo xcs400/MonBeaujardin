@@ -26,6 +26,8 @@ Sous Windows, lancez `lancer_saisie.bat`.
 
 L'interface locale est disponible sur <http://localhost:8080>. `config.json` et les bases SQLite personnelles restent locales et ne sont pas versionnés ; `qrop.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
 
+Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, ce dossier local est monté dans le conteneur pour conserver les illustrations et les images téléchargées.
+
 ## Docker Compose
 
 Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances sont installées pendant la construction. Au premier démarrage, le point d'entrée initialise le volume Docker `qrop_source` avec toutes les sources nécessaires, puis l'application est exécutée depuis ce volume. La base et sa configuration sont également initialisées si le volume `qrop_data` est vide.

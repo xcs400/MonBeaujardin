@@ -49,11 +49,49 @@ async def test_plan_page_opens_on_default_year(user: User, db):
     await user.should_see("34 série(s)")
 
 
+async def test_plan_shows_variety_images_with_bounded_row_height(user: User, db, tmp_path, monkeypatch):
+    import io
+    import views_plan
+    from PIL import Image
+    from variety_images import ImageCatalog
+
+    image_dir = tmp_path / "illustrations"
+    image_dir.mkdir()
+    image_file = io.BytesIO()
+    Image.new("RGB", (2, 2), "green").save(image_file, format="PNG")
+    (image_dir / "tomate.png").write_bytes(image_file.getvalue())
+    catalog = ImageCatalog(tmp_path / "variety_images.json", image_dir)
+    monkeypatch.setattr(views_plan, "ImageCatalog", lambda: catalog)
+
+    await user.open("/plan")
+
+    lines = [row for row in user.find(kind=ui.row).elements
+             if any(listener.type == "click" for listener in row._event_listeners.values())]
+    assert lines
+    assert all(int(row.style["height"].removesuffix("px")) <= 44 for row in lines)
+    assert any(any(isinstance(element, ui.image) for element in row.descendants())
+               for row in lines)
+
+
 async def test_parcel_page_renders_tree_and_tabs(user: User, db):
     await user.open("/parcellaire")
     await user.should_see("Parcelle Centre")
     await user.should_see("Zone Bois")
     await user.should_see("Séries à placer")
+
+
+async def test_parcel_page_shows_variety_images(user: User, db, monkeypatch):
+    import views_parcellaire
+
+    class ImageCatalogStub:
+        def display_image(self, crop: str, variety: str) -> str:
+            return "test.png"
+
+    monkeypatch.setattr(views_parcellaire, "ImageCatalog", ImageCatalogStub)
+
+    await user.open("/parcellaire")
+
+    assert user.find(kind=ui.image).elements
 
 
 async def test_search_filters_the_list(user: User, db):
@@ -63,6 +101,29 @@ async def test_search_filters_the_list(user: User, db):
     await user.should_see("21 récolte(s)")
     search.set_value("zzz")
     await user.should_see("Aucune récolte pour cette sélection.")
+
+
+async def test_harvest_tables_show_variety_images(user: User, db, monkeypatch):
+    import views_recoltes
+
+    class ImageCatalogStub:
+        def display_image(self, crop: str, variety: str) -> str:
+            return "test.png"
+
+    monkeypatch.setattr(views_recoltes, "ImageCatalog", ImageCatalogStub)
+
+    await user.open("/recoltes")
+    harvests = next(t for t in user.find(kind=ui.table).elements
+                    if t.row_key == "harvest_id")
+    assert harvests.rows and all(row["image"] == "/illustrations_potager/test.png"
+                                 for row in harvests.rows)
+    assert "<img" in harvests.slots["body-cell-serie"].template
+
+    user.find("Ajouter des récoltes").click()
+    series = series_table(user)
+    assert series.rows and all(row["image"] == "/illustrations_potager/test.png"
+                               for row in series.rows)
+    assert "<img" in series.slots["body-cell-serie"].template
 
 
 async def test_add_harvest_for_two_series_splits_quantity(user: User, db):
@@ -134,6 +195,49 @@ async def test_settings_pages_render_and_edit_referentials(user: User, db):
     await user.should_see("Caillard")
     user.find("Familles, espèces, variétés").click()
     await user.should_see("Solanacées")
+    await user.should_see("Images des variétés")
+    await user.should_see("Espèce pour les images")
+
+
+async def test_species_selection_syncs_image_list_and_preview_in_variety_editor(
+        user: User, db, tmp_path, monkeypatch):
+    import io
+    import appstate
+    import views_parametres
+    from PIL import Image
+    from nicegui.testing.user_interaction import UserInteraction
+    from variety_images import ImageCatalog
+
+    image_dir = tmp_path / "illustrations"
+    image_dir.mkdir()
+    image = io.BytesIO()
+    Image.new("RGB", (2, 2), "green").save(image, format="PNG")
+    (image_dir / "tomate.png").write_bytes(image.getvalue())
+    catalog = ImageCatalog(tmp_path / "variety_images.json", image_dir)
+    monkeypatch.setattr(views_parametres, "ImageCatalog", lambda: catalog)
+
+    await user.open("/parametres")
+    user.find("Familles, espèces, variétés").click()
+
+    def click_list_item(label: str) -> None:
+        item_label = next(iter(user.find(label).elements))
+        item = next(parent for parent in item_label.ancestors() if isinstance(parent, ui.item))
+        UserInteraction(user, {item}, label).click()
+
+    click_list_item("Solanacées")
+    crop_id = next(i for i, name in appstate.STORE.ref_options("crop").items()
+                   if name == "Tomate")
+    click_list_item("Tomate")
+
+    image_crop = next(s for s in user.find(kind=ui.select).elements
+                      if s.props.get("label") == "Espèce pour les images")
+    assert image_crop.value == crop_id
+    assert len(user.find(kind=ui.image).elements) >= 8
+
+    variety_id = appstate.STORE.ref_list("variety", crop_id)[0]["variety_id"]
+    user.find(marker=f"ref-edit-variety-{variety_id}").trigger("click.stop")
+    await user.should_see("Modifier — variétés")
+    assert len(user.find(kind=ui.image).elements) >= 9
 
 
 async def test_backup_button_creates_a_copy(user: User, db):

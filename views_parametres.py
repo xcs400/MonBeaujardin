@@ -1,18 +1,24 @@
 """Module Paramètres : base de données, réglages d'affichage, listes de référence, sauvegardes."""
 from __future__ import annotations
 
+from collections.abc import Callable
+from urllib.parse import quote
+
 from nicegui import ui
 
 import appstate
 from store import REFS, QropError, Store
 from ui_kit import confirm, notify_error, page_frame
+from variety_images import ImageCatalog, ImageMappingError
 
 
 class RefPanel:
     """Liste éditable d'un référentiel ; peut piloter un panneau enfant (famille → espèce…)."""
 
-    def __init__(self, name: str, child: "RefPanel | None" = None, parent_hint: str = ""):
+    def __init__(self, name: str, child: "RefPanel | None" = None, parent_hint: str = "",
+                 on_select: Callable[[int], None] | None = None):
         self.name, self.child, self.parent_hint = name, child, parent_hint
+        self.on_select = on_select
         self.ref = REFS[name]
         self.parent_id: int | None = None
         self.selected: int | None = None
@@ -51,6 +57,9 @@ class RefPanel:
                 return
             items = store.ref_list(self.name, self.parent_id)
             options = store.ref_options("seed_company") if self.name == "variety" else {}
+            crop_name = (store.ref_options("crop").get(self.parent_id)
+                         if self.name == "variety" and self.parent_id is not None else None)
+            image_catalog = ImageCatalog() if crop_name else None
             if not items:
                 ui.label("Aucun élément.").classes("text-grey-7 text-sm")
             with ui.list().props("dense separator").classes("w-full"):
@@ -59,6 +68,16 @@ class RefPanel:
                     row = ui.item(on_click=lambda i=iid: self.select(i)).classes(
                         "rounded" + (" bg-green-1" if iid == self.selected else ""))
                     with row:
+                        if self.name == "variety" and crop_name and image_catalog:
+                            try:
+                                image = image_catalog.display_image(crop_name, it["variety"])
+                            except ImageMappingError as exc:
+                                notify_error(exc)
+                                image = None
+                            if image:
+                                with ui.item_section().props("avatar"):
+                                    ui.image(f"/illustrations_potager/{quote(image)}").classes(
+                                        "w-10 h-10 object-contain")
                         if "color" in it and it["color"] not in (None, "#000000"):
                             with ui.item_section().props("avatar"):
                                 ui.element("span").style(
@@ -69,8 +88,9 @@ class RefPanel:
                                 ui.item_label(sub).props("caption")
                         with ui.item_section().props("side"):
                             with ui.row().classes("gap-0 no-wrap"):
-                                ui.button(icon="edit").props("flat round dense").on(
-                                    "click.stop", lambda i=it: self.open_form(i))
+                                edit = ui.button(icon="edit").props("flat round dense").mark(
+                                    f"ref-edit-{self.name}-{iid}")
+                                edit.on("click.stop", lambda i=it: self.open_form(i))
                                 ui.button(icon="delete").props("flat round dense color=negative").on(
                                     "click.stop", lambda i=it: self.ask_delete(i))
 
@@ -79,6 +99,8 @@ class RefPanel:
         self.render()
         if self.child:
             self.child.set_parent(item_id)
+        if self.on_select:
+            self.on_select(item_id)
 
     def set_parent(self, parent_id: int | None) -> None:
         self.parent_id, self.selected = parent_id, None
@@ -93,6 +115,17 @@ class RefPanel:
         with ui.dialog() as dlg, ui.card().classes("w-96"):
             ui.label(f"{'Modifier' if item else 'Ajouter'} — {self.ref.title.lower()}").classes(
                 "text-lg font-bold")
+            if self.name == "variety" and item and self.parent_id is not None:
+                crop_name = store.ref_options("crop").get(self.parent_id)
+                try:
+                    image = (ImageCatalog().display_image(crop_name, item["variety"])
+                             if crop_name else None)
+                except ImageMappingError as exc:
+                    notify_error(exc)
+                    image = None
+                if image:
+                    ui.image(f"/illustrations_potager/{quote(image)}").classes(
+                        "w-24 h-24 object-contain self-center")
             for f in self.ref.fields:
                 v = item.get(f.key) if item else None
                 if f.kind == "text":
@@ -168,7 +201,7 @@ class RefPanel:
         ui.notify("Supprimé.", type="positive")
 
 
-def _hierarchy(names: list[str], hints: list[str]) -> None:
+def _hierarchy(names: list[str], hints: list[str]) -> list[RefPanel]:
     """Trois colonnes liées : le choix d'un élément alimente la colonne suivante."""
     panels: list[RefPanel] = []
     with ui.row().classes("w-full gap-4 items-start no-wrap"):
@@ -177,6 +210,7 @@ def _hierarchy(names: list[str], hints: list[str]) -> None:
                 panels.append(RefPanel(name, parent_hint=hint))
     for parent, child in zip(panels, panels[1:]):
         parent.child = child
+    return panels
 
 
 def render() -> None:
@@ -196,8 +230,12 @@ def render() -> None:
                 general_tab()
             with ui.tab_panel(t_plant):
                 if store.available:
-                    _hierarchy(["family", "crop", "variety"],
-                               ["", "Sélectionne une famille.", "Sélectionne une espèce."])
+                    panels = _hierarchy(["family", "crop", "variety"],
+                                        ["", "Sélectionne une famille.", "Sélectionne une espèce."])
+                    if len(panels) > 1:
+                        panels[1].on_select = variety_images_tab()
+                    else:
+                        variety_images_tab()
                 else:
                     ui.label("Choisis d'abord une base (onglet Général).")
             with ui.tab_panel(t_task):
@@ -214,6 +252,134 @@ def render() -> None:
                                     "text-xs text-grey-7")
             with ui.tab_panel(t_bak):
                 backups_tab()
+
+
+def variety_images_tab() -> Callable[[int], None] | None:
+    store = appstate.STORE
+    catalog = ImageCatalog()
+    crops = store.ref_options("crop")
+    if not crops:
+        return None
+
+    with ui.card().classes("w-full mt-4 p-4 gap-3"):
+        ui.label("Images des variétés").classes("text-lg font-medium")
+        ui.label("Les associations manuelles sont enregistrées dans variety_images.json, "
+                 "sans modifier la base Qrop.").classes("text-sm text-grey-7")
+        crop_select = ui.select(crops, label="Espèce pour les images",
+                                value=next(iter(crops))).props("outlined dense").classes("w-80")
+        box = ui.column().classes("w-full gap-2")
+
+    def draw() -> None:
+        box.clear()
+        try:
+            with box:
+                varieties = store.ref_list("variety", crop_select.value)
+                if not varieties:
+                    ui.label("Aucune variété pour cette espèce.").classes("text-grey-7")
+                    return
+                for item in varieties:
+                    crop = crops[crop_select.value]
+                    variety = item["variety"]
+                    selected_image = catalog.display_image(crop, variety)
+                    with ui.row().classes("w-full items-center gap-3 border rounded p-2 no-wrap"):
+                        if selected_image:
+                            ui.image(
+                                f"/illustrations_potager/{quote(selected_image)}"
+                            ).classes("w-20 h-20 object-contain")
+                        else:
+                            ui.icon("image_not_supported").classes(
+                                "w-20 h-20 text-grey-5 text-3xl")
+                        with ui.column().classes("grow gap-0"):
+                            ui.label(variety).classes("font-medium")
+                            if selected_image:
+                                ui.label(selected_image).classes("text-xs text-grey-7")
+                                if catalog.source_for(crop, variety) == "automatique":
+                                    ui.label("Proposition automatique").classes(
+                                        "text-xs text-green-8")
+                            else:
+                                ui.label("Aucune image trouvée").classes("text-xs text-grey-7")
+                        ui.button("Choisir l’image", icon="edit",
+                                  on_click=lambda c=crop, v=variety: edit_image(c, v)).props(
+                            "outline dense")
+        except ImageMappingError as exc:
+            with box:
+                ui.label(str(exc)).classes("text-negative")
+
+    def edit_image(crop: str, variety: str) -> None:
+        try:
+            local_images = catalog.images()
+            forced = catalog.image_for(crop, variety)
+        except ImageMappingError as exc:
+            notify_error(exc)
+            return
+        initial = forced if forced in local_images else (catalog.best_match(crop, variety) or "")
+        with ui.dialog() as dialog, ui.card().classes("w-[32rem] max-w-full gap-3"):
+            ui.label(f"Image — {crop} · {variety}").classes("text-lg font-bold")
+            image_select = ui.select(
+                {"": "Automatique", **{name: name for name in local_images}},
+                label="Image locale", value=initial, clearable=False,
+            ).props("outlined dense").classes("w-full")
+            ui.label("Ou télécharge une image depuis une URL HTTPS publique :").classes(
+                "text-sm")
+            url_input = ui.input("URL de l’image").props("outlined dense").classes("w-full")
+            ui.button("Télécharger et utiliser", icon="download",
+                      on_click=lambda: download(crop, variety, url_input.value, dialog)
+                      ).props("outline")
+            ui.separator()
+            ui.label("Ou importe une image depuis ton appareil (10 Mo maximum).").classes(
+                "text-sm")
+            ui.upload(
+                label="Importer une image",
+                max_file_size=10 * 1024 * 1024,
+                on_upload=lambda event: upload(crop, variety, event, dialog),
+            ).props("accept=.png,.jpg,.jpeg,.webp,.gif").classes("w-full")
+            with ui.row().classes("w-full justify-between"):
+                ui.button("Enregistrer ce choix", icon="save",
+                          on_click=lambda: assign(crop, variety, image_select.value, dialog)
+                          ).props("color=primary")
+                ui.button("Annuler", on_click=dialog.close).props("flat")
+        dialog.on("hide", dialog.delete)
+        dialog.open()
+
+    def assign(crop: str, variety: str, image: str | None, dialog) -> None:
+        try:
+            catalog.set_image(crop, variety, image or None)
+        except ImageMappingError as exc:
+            notify_error(exc)
+            return
+        dialog.close()
+        draw()
+        ui.notify("Association enregistrée dans variety_images.json.", type="positive")
+
+    def download(crop: str, variety: str, url: str, dialog) -> None:
+        try:
+            catalog.download_image(crop, variety, url)
+        except ImageMappingError as exc:
+            notify_error(exc)
+            return
+        dialog.close()
+        draw()
+        ui.notify("Image téléchargée et associée.", type="positive")
+
+    async def upload(crop: str, variety: str, event, dialog) -> None:
+        try:
+            catalog.save_image(crop, variety, await event.file.read())
+        except ImageMappingError as exc:
+            notify_error(exc)
+            return
+        dialog.close()
+        draw()
+        ui.notify("Image importée et associée.", type="positive")
+
+    crop_select.on_value_change(lambda _: draw())
+    draw()
+
+    def select_species(crop_id: int) -> None:
+        if crop_id in crops:
+            crop_select.value = crop_id
+            draw()
+
+    return select_species
 
 
 def general_tab() -> None:

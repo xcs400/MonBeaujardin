@@ -12,7 +12,7 @@ import os
 import secrets
 import sys
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import config
@@ -23,7 +23,10 @@ import views_plan
 import views_parcellaire
 from ui_kit import PASSWORD, page_frame, placeholder, require_db, secured
 
+from variety_images import IMAGE_DIR
+
 appstate.init()
+app.add_static_files("/illustrations_potager", str(IMAGE_DIR))
 
 
 @ui.page("/")

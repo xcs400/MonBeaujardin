@@ -9,6 +9,7 @@ services:
     volumes:
       - qrop_data:/data
       - qrop_source:/source
+      - ./illustrations_potager:/source/illustrations_potager
     restart: unless-stopped
 
   sftp:

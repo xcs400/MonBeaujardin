@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import quote
 
 from nicegui import ui
 
@@ -10,9 +11,10 @@ import parcel_logic
 import plan_logic
 from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
+from variety_images import ImageCatalog, ImageMappingError
 
 
-ROW_HEIGHT = 22
+ROW_HEIGHT = 44
 
 
 def with_icon(field, name: str):
@@ -71,6 +73,17 @@ def render() -> None:
                 ui.label("Aucune série pour cette sélection.").classes("text-grey-7 p-4")
                 return
 
+            catalog = ImageCatalog()
+            image_by_variety = {}
+            for row in shown:
+                key = (row.get("crop") or "", row.get("variety") or "")
+                if key not in image_by_variety:
+                    try:
+                        image_by_variety[key] = catalog.display_image(*key)
+                    except ImageMappingError as exc:
+                        image_by_variety[key] = None
+                        notify_error(exc)
+
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT)
@@ -86,10 +99,18 @@ def render() -> None:
                             color = row.get("crop_color") or "#66bb6a"
                             ui.element("span").style(
                                 f"width:10px;height:10px;border-radius:50%;background:{color};flex:none")
+                            image = image_by_variety[(row.get("crop") or "",
+                                                      row.get("variety") or "")]
+                            if image:
+                                ui.image(f"/illustrations_potager/{quote(image)}").classes(
+                                    "w-8 h-8 shrink-0 object-contain")
+                            else:
+                                ui.icon("image_not_supported").classes(
+                                    "w-8 h-8 shrink-0 text-grey-5")
                             ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
-                                "truncate")
+                                "min-w-0 flex-1 truncate")
                             ui.label(row.get("emplacements") or "—").classes(
-                                "text-grey-7 ml-auto text-xs truncate")
+                                "text-grey-7 ml-auto text-xs max-w-[70px] truncate")
                             ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
                                 "text-grey-7 text-xs ml-2")
                 with ui.element("div").classes("grow min-w-0 overflow-x-auto"):
