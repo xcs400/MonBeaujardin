@@ -202,18 +202,32 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
     return "".join(parts)
 
 
+def _source_label(s: dict) -> str:
+    year = f" ({s['year']})" if s.get("year") else ""
+    return f"{s['variety']}{year}" + ("" if s.get("same_variety") else ", même espèce")
+
+
 def sale_defaults_note(defaults: dict | None) -> str:
     """Phrase indiquant d'où viennent le prix et le rendement préremplis (vide si rien n'a été rempli)."""
     if not defaults:
         return ""
-
-    def src(s: dict) -> str:
-        year = f" ({s['year']})" if s.get("year") else ""
-        return f"{s['variety']}{year}" + ("" if s.get("same_variety") else ", même espèce")
-
     price, yld = defaults.get("price_source"), defaults.get("yield_source")
     if price and yld and price == yld:
-        return f"Prérempli d'après {src(price)}."
-    parts = ([f"prix d'après {src(price)}"] if price else []) + (
-        [f"rendement d'après {src(yld)}"] if yld else [])
+        return f"Prérempli d'après {_source_label(price)}."
+    parts = ([f"prix d'après {_source_label(price)}"] if price else []) + (
+        [f"rendement d'après {_source_label(yld)}"] if yld else [])
     return ("Prérempli : " + " · ".join(parts) + ".") if parts else ""
+
+
+CULTURE_LABELS = {"dtm": "jours jusqu'à récolte", "harvest_window": "fenêtre de récolte",
+                  "spacing_plants": "espacement"}
+
+
+def culture_defaults_note(defaults: dict | None) -> str:
+    """Phrase indiquant d'où viennent le calendrier et l'implantation préremplis."""
+    if not defaults:
+        return ""
+    text = f"Calendrier et implantation préremplis d'après {_source_label(defaults['source'])}."
+    done = [f"{CULTURE_LABELS[f]} d'après {_source_label(s)}"
+            for f, s in defaults.get("completed", {}).items()]
+    return text + (" Complété : " + " · ".join(done) + "." if done else "")

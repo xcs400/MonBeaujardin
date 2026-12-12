@@ -188,6 +188,7 @@ def render() -> None:
                             value=planting["planting_type"] if planting else 1)
                         greenhouse_cb = ui.checkbox("Sous serre",
                                                     value=bool(planting["in_greenhouse"]) if planting else False)
+                        culture_note = ui.label().classes("text-caption text-primary")
 
                         section("event", "Calendrier")
                         planting_date_in = with_icon(ui.input(
@@ -468,10 +469,48 @@ def render() -> None:
             def mark(name: str):
                 return lambda: None if applying["on"] else touched.add(name)
 
+            # Calendrier et implantation : repris de la dernière série connue (même variété, sinon espèce).
+            # Le type et le mode (serre) choisis à la main restreignent la recherche aux séries de même type.
+            culture_fields = {
+                "type": (type_select, "planting_type", 1), "gh": (greenhouse_cb, "in_greenhouse", False),
+                "dtt": (dtt_in, "dtt", 0), "dtm": (dtm_in, "dtm", 0), "window": (window_in, "harvest_window", 0),
+                "rows": (rows_in, "rows", 1), "spacing": (spacing_in, "spacing_plants", 0),
+                "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "loss": (loss_in, "estimated_gh_loss", 0),
+                "seeds": (seeds_in, "seeds_per_hole", 1)}
+
+            def apply_culture() -> None:
+                if editing:
+                    return
+                found = store.last_culture_defaults(
+                    variety_select.value, crop_select.value,
+                    int(type_select.value) if "type" in touched else None,
+                    bool(greenhouse_cb.value) if "gh" in touched else None)
+                applying["on"] = True
+                try:
+                    for key, (element, field, default) in culture_fields.items():
+                        if key not in touched:
+                            element.set_value(found[field] if found else default)
+                finally:
+                    applying["on"] = False
+                culture_note.set_text(plan_logic.culture_defaults_note(found))
+
+            def on_mode_change(name: str):
+                def handler() -> None:
+                    if applying["on"]:
+                        return
+                    touched.add(name)
+                    apply_culture()
+                return handler
+
+            for key, (element, _, _) in culture_fields.items():
+                if key in ("type", "gh"):
+                    element.on_value_change(on_mode_change(key))
+                else:
+                    element.on_value_change(mark(key))
             unit_select.on_value_change(mark("unit"))
             yield_in.on_value_change(mark("yield"))
             price_in.on_value_change(mark("price"))
-            variety_select.on_value_change(lambda: apply_defaults())
+            variety_select.on_value_change(lambda: (apply_defaults(), apply_culture()))
             crop_select.on_value_change(lambda: refresh_varieties())
             for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
                             length_in, rows_in, spacing_in, loss_in, seeds_in,
@@ -479,5 +518,6 @@ def render() -> None:
                 element.on_value_change(lambda: refresh_preview())
             refresh_preview()
             apply_defaults()
+            apply_culture()
             refresh_notes()
             dlg.open()

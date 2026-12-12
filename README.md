@@ -112,6 +112,13 @@ rendement), à défaut de la même espèce. Une valeur manquante n'est complét�
 le prix indique l'origine. Un champ modifié à la main n'est plus écrasé quand on change de
 variété ; à la modification d'une série existante, rien n'est prérempli.
 
+Le **calendrier et l'implantation** sont préremplis de la même façon : type (semis direct, plant
+élevé, plant acheté), serre, jours en pépinière, jours jusqu'à récolte, fenêtre de récolte, rangs,
+espacements, perte et graines par trou. On part de la série la plus récente ayant jours, fenêtre
+et espacement renseignés. Si tu choisis toi-même le type ou la serre, seules les séries du même
+type (ou mode) sont consultées : un semis direct ne prête jamais ses durées à un plant. Les durées
+manquantes ne sont complétées que par une série de même type et de même mode.
+
 
 ## Parcellaire et assolement
 

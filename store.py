@@ -998,6 +998,74 @@ class Store:
                 out[key], out[src] = float(donor[column]), source(donor)
         return out
 
+    def last_culture_defaults(self, variety_id: int | None, crop_id: int | None,
+                              planting_type: int | None = None,
+                              in_greenhouse: bool | None = None) -> dict | None:
+        """Calendrier et implantation de la dernière série connue, pour préremplir une nouvelle série.
+
+        Même règle que `last_sale_defaults` (variété avant espèce ; série complète d'abord, puis la
+        plus récente) : « complète » = jours jusqu'à récolte, fenêtre de récolte et espacement renseignés.
+        `planting_type` / `in_greenhouse` : ne regarder que les séries de ce type ou de ce mode (quand
+        l'utilisateur les a choisis). Les durées et espacements manquants ne sont complétés que par une
+        série de **même type et de même mode** : un semis direct ne prête pas ses jours à un plant."""
+        def positive(x) -> bool:
+            return isinstance(x, (int, float)) and 0 < x < float("inf")
+
+        flt, args = "", []
+        if planting_type is not None:
+            flt += " AND p.planting_type = ?"
+            args.append(int(planting_type))
+        if in_greenhouse is not None:
+            flt += " AND COALESCE(p.in_greenhouse, 0) = ?"
+            args.append(1 if in_greenhouse else 0)
+        select = """
+            SELECT p.planting_type, COALESCE(p.in_greenhouse, 0) AS in_greenhouse, p.dtt, p.dtm,
+                   p.harvest_window, p.rows, p.spacing_plants, p.spacing_rows,
+                   p.estimated_gh_loss, p.seeds_per_hole, v.variety, v.variety_id,
+                   (SELECT pv.planting_date FROM planting_view pv
+                     WHERE pv.planting_id = p.planting_id) AS pdate
+            FROM planting p JOIN variety v ON v.variety_id = p.variety_id
+            WHERE {where}""" + flt + """
+              AND (COALESCE(p.dtm, 0) > 0 OR COALESCE(p.harvest_window, 0) > 0
+                   OR COALESCE(p.spacing_plants, 0) > 0)
+            ORDER BY (COALESCE(p.dtm, 0) > 0 AND COALESCE(p.harvest_window, 0) > 0
+                      AND COALESCE(p.spacing_plants, 0) > 0) DESC,
+                     pdate IS NULL, pdate DESC, p.planting_id DESC"""
+        with self.read() as con:
+            mine = ([dict(r) for r in con.execute(select.format(where="v.variety_id = ?"),
+                                                   (variety_id, *args))] if variety_id is not None else [])
+            crop = ([dict(r) for r in con.execute(select.format(where="v.crop_id = ? AND v.variety_id != ?"),
+                                                   (crop_id, variety_id if variety_id is not None else -1, *args))]
+                    if crop_id is not None else [])
+        pool = mine + crop
+        if not pool:
+            return None
+        base = pool[0]
+
+        def source(row: dict) -> dict:
+            year = int(row["pdate"][:4]) if row["pdate"] else None
+            return {"variety": row["variety"], "year": year, "same_variety": row["variety_id"] == variety_id}
+
+        def whole(x) -> int:
+            return int(x) if positive(x) else 0
+
+        out = {"planting_type": int(base["planting_type"]), "in_greenhouse": bool(base["in_greenhouse"]),
+               "dtt": whole(base["dtt"]), "dtm": whole(base["dtm"]),
+               "harvest_window": whole(base["harvest_window"]),
+               "rows": max(1, whole(base["rows"])), "spacing_plants": whole(base["spacing_plants"]),
+               "spacing_rows": whole(base["spacing_rows"]), "estimated_gh_loss": whole(base["estimated_gh_loss"]),
+               "seeds_per_hole": max(1, whole(base["seeds_per_hole"])),
+               "source": source(base), "completed": {}}
+        for field in ("dtm", "harvest_window", "spacing_plants"):
+            if out[field]:
+                continue
+            donor = next((r for r in pool if r["planting_type"] == base["planting_type"]
+                          and r["in_greenhouse"] == base["in_greenhouse"] and positive(r[field])), None)
+            if donor:
+                out[field] = whole(donor[field])
+                out["completed"][field] = source(donor)
+        return out
+
     # -- prix de vente d'une variété (page Analyses) -------------------------
     def _price_plantings(self, con, crop: str, variety: str, basis: str,
                          year: int | None = None) -> list[dict]:
