@@ -1,6 +1,7 @@
 """Module Plan de culture : calendrier des séries et formulaire d'édition."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 from urllib.parse import quote
 
@@ -31,6 +32,383 @@ def section(icon: str, title: str) -> None:
         ui.label(title).classes("text-subtitle1 font-medium text-primary")
 
 
+def open_series_dialog(store, planting_id: int | None,
+                       refresh_page: Callable[[], object]) -> None:
+    if planting_id is not None:
+        planting = store.get_planting(planting_id)
+        if planting is None:
+            ui.notify("Cette série n'existe plus.", type="warning")
+            refresh_page()
+            return
+    else:
+        planting = None
+    if not store.writable:
+        ui.notify(store.status or "Écriture impossible.", type="warning")
+        return
+
+    editing = planting is not None
+    crop_options = store.ref_options("crop")
+    unit_options = store.ref_options("unit")
+    keyword_options = store.ref_options("keyword")
+    selected_location_ids = {r["location_id"] for r in planting["emplacements"]} if planting else set()
+    location_options = {
+        r["location_id"]: r["path"] for r in store.list_locations()
+        if r["is_leaf"] or r["location_id"] in selected_location_ids
+    }
+
+    crop_id = planting["crop_id"] if planting else next(iter(crop_options), None)
+    variety_options = {r["variety_id"]: r["variety"]
+                       for r in store.ref_list("variety", crop_id)}
+    variety_id = planting["variety_id"] if planting else next(iter(variety_options), None)
+
+    with ui.dialog() as dlg, ui.card().classes("w-[min(1100px,96vw)] max-w-none"):
+        ui.label("Modifier la série" if editing else "Nouvelle série").classes(
+            "text-xl font-bold")
+        with ui.row().classes("w-full gap-6 items-start"):
+            with ui.column().classes("w-[420px] gap-2"):
+                section("eco", "Culture")
+                crop_select = with_icon(ui.select(crop_options, value=crop_id,
+                                        label="Espèce").props("outlined dense"), "eco")
+                variety_select = with_icon(ui.select(variety_options, value=variety_id,
+                                           label="Variété").props("outlined dense"), "spa")
+                type_select = ui.radio(
+                    {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
+                    value=planting["planting_type"] if planting else 1)
+                greenhouse_cb = ui.checkbox("Sous serre",
+                                            value=bool(planting["in_greenhouse"]) if planting else False)
+                culture_note = ui.label().classes("text-caption text-primary")
+
+                section("event", "Calendrier")
+                planting_date_in = with_icon(ui.input(
+                    "Date de plantation",
+                    value=planting["planting_date"] if planting else date.today().isoformat()
+                ).props("outlined dense"), "event")
+                dtt_in = with_icon(ui.number("Jours en pépinière",
+                                    value=planting["dtt"] if planting else 0,
+                                    min=0).props("outlined dense"), "grass")
+                dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
+                                   value=planting["dtm"] if planting else 0,
+                                   min=0).props("outlined dense"), "schedule")
+                window_in = with_icon(ui.number("Fenêtre de récolte (jours)",
+                                      value=planting["harvest_window"] if planting else 0,
+                                      min=0).props("outlined dense"), "date_range")
+            with ui.column().classes("w-[300px] gap-2"):
+                section("straighten", "Implantation")
+                length_in = with_icon(ui.number("Longueur de planche (m)",
+                                      value=planting["length"] if planting else 0,
+                                      min=0).props("outlined dense"), "straighten")
+                rows_in = with_icon(ui.number("Rangs",
+                                    value=planting["rows"] if planting else 1,
+                                    min=1).props("outlined dense"), "view_week")
+                spacing_in = with_icon(ui.number("Espacement sur le rang (cm)",
+                                       value=planting["spacing_plants"] if planting else 0,
+                                       min=0).props("outlined dense"), "swap_horiz")
+                spacing_rows_in = with_icon(ui.number("Espacement entre rangs (cm)",
+                                            value=planting["spacing_rows"] if planting else 0,
+                                            min=0).props("outlined dense"), "swap_vert")
+                loss_in = with_icon(ui.number("Perte en pépinière (%)",
+                                    value=planting["estimated_gh_loss"] if planting else 0,
+                                    min=0).props("outlined dense"), "trending_down")
+                seeds_in = with_icon(ui.number("Graines par trou",
+                                     value=planting["seeds_per_hole"] if planting else 1,
+                                     min=1).props("outlined dense"), "grain")
+            with ui.column().classes("grow gap-2"):
+                section("sell", "Vente")
+                unit_select = with_icon(ui.select(unit_options,
+                                        value=planting["unit_id"] if planting else None,
+                                        label="Unité").props("outlined dense"), "scale")
+                yield_in = with_icon(ui.number("Rendement par m",
+                                     value=planting["yield_per_bed_meter"] if planting else 0,
+                                     min=0).props("outlined dense"), "agriculture")
+                price_in = with_icon(ui.number("Prix moyen",
+                                     value=planting["average_price"] if planting else 0,
+                                     min=0).props("outlined dense"), "euro")
+                ui.label("Prix par unité choisie ci-dessus (€/kg si l'unité est le kg).").classes(
+                    "text-caption text-grey-7")
+                defaults_note = ui.label().classes("text-caption text-primary")
+
+                section("place", "Emplacement")
+                location_select = with_icon(ui.select(
+                    location_options,
+                    value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
+                    label="Emplacements",
+                    multiple=True).props("outlined dense use-chips"), "place")
+                keyword_select = with_icon(ui.select(
+                    keyword_options,
+                    value=planting["keyword_ids"] if planting else [],
+                    label="Mots-clés",
+                    multiple=True).props("outlined dense use-chips"), "label")
+                preview = ui.label().classes(
+                    "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
+                alert_preview = ui.label().classes(
+                    "whitespace-pre-line text-orange-9 text-sm")
+                free_preview = ui.label().classes("text-sm text-grey-7")
+
+        if editing:
+            ui.separator()
+            ui.label("Notes").classes("text-lg font-medium")
+            notes_box = ui.column().classes("gap-1")
+            note_input = ui.input("Ajouter une note").props("outlined dense").classes("w-full")
+            add_note_btn = ui.button("Ajouter", icon="add", on_click=lambda: add_note())
+
+        with ui.row().classes("w-full justify-between"):
+            left_buttons = ui.row()
+            with left_buttons:
+                if editing:
+                    duplicate_btn = ui.button("Dupliquer", icon="content_copy",
+                                              on_click=lambda: duplicate_it())
+                    ui.button("Supprimer", icon="delete",
+                              on_click=lambda: delete_it()).props("flat color=negative")
+            with ui.row():
+                ui.button("Annuler", on_click=dlg.close).props("flat")
+                ui.button("Enregistrer", icon="check",
+                          on_click=lambda: save()).props("color=primary")
+    dlg.on("hide", dlg.delete)
+
+    def refresh_varieties() -> None:
+        cid = crop_select.value
+        options = {r["variety_id"]: r["variety"]
+                   for r in store.ref_list("variety", int(cid)) if cid not in (None, "")}
+        variety_select.options = options
+        if variety_select.value not in options:
+            variety_select.value = next(iter(options), None)
+        variety_select.update()
+
+    def refresh_preview() -> None:
+        try:
+            ptype = int(type_select.value)
+            dates = plan_logic.compute_dates(
+                ptype, planting_date_in.value or "1970-01-01",
+                int(dtt_in.value or 0), int(dtm_in.value or 0),
+                int(window_in.value or 0))
+            quantities = plan_logic.compute_quantities(
+                float(length_in.value or 0), int(rows_in.value or 0),
+                int(spacing_in.value or 0), int(loss_in.value or 0),
+                int(seeds_in.value or 1), ptype)
+            text = (
+                f"Semis : {fmt_date(dates['sowing']) if dates['sowing'] else '—'}\n"
+                f"Plantation : {fmt_date(dates['planting'])}\n"
+                f"Récolte : {fmt_date(dates['beg_harvest'])} → {fmt_date(dates['end_harvest'])}\n"
+                f"Plants nécessaires : {quantities['plants_needed']}  ·  "
+                f"À démarrer : {quantities['plants_to_start']}  ·  "
+                f"Graines : {quantities['seeds_number']}")
+            preview.set_text(text)
+            with store.read() as con:
+                family_row = con.execute(
+                    "SELECT family_id FROM crop WHERE crop_id=?",
+                    (crop_select.value,)).fetchone()
+            family_id = family_row["family_id"] if family_row else None
+            alerts = store.alerts_for_planting({
+                "location_ids": list(location_select.value or []),
+                "planting_date": dates["planting"],
+                "end_harvest_date": dates["end_harvest"],
+                "length": length_in.value,
+                "family_id": family_id,
+            }, planting_id)
+            alert_preview.set_text("\n".join(alerts))
+            chosen = list(location_select.value or [])
+            if len(chosen) == 1:
+                location_id = int(chosen[0])
+                rows = store.location_tree()
+                selected_row = next((r for r in rows
+                                     if int(r["location_id"]) == location_id), None)
+                if selected_row and selected_row["is_leaf"]:
+                    occupations = store.location_occupations()
+                    free = parcel_logic.free_length(
+                        rows, occupations, location_id, dates["planting"],
+                        dates["end_harvest"], planting_id)
+                    free_preview.set_text(
+                        "Libre sur la planche : sans limite" if free == float("inf") else
+                        f"Libre sur la planche : {fr_num(free, 1)} m")
+                else:
+                    free_preview.set_text("")
+            else:
+                free_preview.set_text("")
+        except (QropError, ValueError, TypeError):
+            preview.set_text("Renseigne une date et des valeurs valides.")
+            alert_preview.set_text("")
+            free_preview.set_text("")
+
+    known_lengths = ({r["location_id"]: r["length"] for r in planting["emplacements"]}
+                     if planting else {})
+
+    def locations_from_form() -> list[dict]:
+        """Conserve la longueur déjà saisie par emplacement ; un seul emplacement
+        reprend la longueur de la série, un nouvel emplacement aussi."""
+        chosen = [int(v) for v in (location_select.value or [])]
+        total = float(length_in.value or 0)
+        return [{"location_id": v,
+                 "length": known_lengths[v] if known_lengths.get(v) is not None
+                 else total} for v in chosen]
+
+    def values_from_form() -> dict:
+        return {
+            "variety_id": variety_select.value,
+            "crop_id": crop_select.value,
+            "planting_type": type_select.value,
+            "in_greenhouse": greenhouse_cb.value,
+            "planting_date": planting_date_in.value,
+            "dtt": dtt_in.value,
+            "dtm": dtm_in.value,
+            "harvest_window": window_in.value,
+            "length": length_in.value,
+            "rows": rows_in.value,
+            "spacing_plants": spacing_in.value,
+            "spacing_rows": spacing_rows_in.value,
+            "estimated_gh_loss": loss_in.value,
+            "seeds_per_hole": seeds_in.value,
+            "unit_id": unit_select.value,
+            "yield_per_bed_meter": yield_in.value,
+            "average_price": price_in.value,
+            "locations": locations_from_form(),
+            "keyword_ids": list(keyword_select.value or []),
+            "finished": planting["finished"] if planting else None,
+        }
+
+    def save() -> None:
+        try:
+            pid = store.save_planting(values_from_form(),
+                                      planting_id=planting_id)
+        except QropError as e:
+            notify_error(e)
+            return
+        dlg.close()
+        ui.notify("Série enregistrée.", type="positive")
+        refresh_page()
+
+    def delete_it() -> None:
+        with store.read() as con:
+            harvest_count = con.execute(
+                "SELECT COUNT(*) FROM harvest WHERE planting_id=?", (planting_id,)
+            ).fetchone()[0]
+
+        def do_delete() -> None:
+            try:
+                store.delete_planting(planting_id)
+            except QropError as e:
+                notify_error(e)
+                return
+            dlg.close()
+            ui.notify("Série supprimée.", type="positive")
+            refresh_page()
+
+        confirm(
+            f"Supprimer cette série ?\n{harvest_count} récolte(s) liée(s) sera/seront supprimée(s).",
+            do_delete)
+
+    def duplicate_it() -> None:
+        try:
+            store.duplicate_planting(planting_id, 365)
+        except QropError as e:
+            notify_error(e)
+            return
+        dlg.close()
+        ui.notify("Série dupliquée.", type="positive")
+        refresh_page()
+
+    def refresh_notes() -> None:
+        if not editing:
+            return
+        current = store.get_planting(planting_id)
+        notes_box.clear()
+        with notes_box:
+            if not current["notes"]:
+                ui.label("Aucune note").classes("text-grey-7 text-sm")
+            for note in current["notes"]:
+                ui.label(f"{fmt_date(note['date'])} — {note['content']}").classes("text-sm")
+
+    def add_note() -> None:
+        try:
+            store.add_planting_note(planting_id, note_input.value)
+        except QropError as e:
+            notify_error(e)
+            return
+        note_input.value = ""
+        refresh_notes()
+        ui.notify("Note ajoutée.", type="positive")
+
+    # Nouvelle série : unité, prix et rendement repris de la dernière série connue de la variété
+    # (sinon de l'espèce). Un champ modifié à la main n'est plus jamais écrasé.
+    touched: set[str] = set()
+    applying = {"on": False}
+
+    def apply_defaults() -> None:
+        if editing:
+            return
+        found = store.last_sale_defaults(variety_select.value, crop_select.value)
+        applying["on"] = True
+        try:
+            if "unit" not in touched:
+                unit_id = found["unit_id"] if found else None
+                unit_select.set_value(unit_id if unit_id in unit_options else None)
+            if "yield" not in touched:
+                yield_in.set_value(found["yield_per_bed_meter"] if found else 0)
+            if "price" not in touched:
+                price_in.set_value(found["average_price"] if found else 0)
+        finally:
+            applying["on"] = False
+        shown = dict(found) if found else None          # la note ne cite que ce qui est encore prérempli
+        if shown and "price" in touched:
+            shown["price_source"] = None
+        if shown and "yield" in touched:
+            shown["yield_source"] = None
+        defaults_note.set_text(plan_logic.sale_defaults_note(shown))
+
+    def mark(name: str):
+        return lambda: None if applying["on"] else touched.add(name)
+
+    # Calendrier et implantation : repris de la dernière série connue (même variété, sinon espèce).
+    # Le type et le mode (serre) choisis à la main restreignent la recherche aux séries de même type.
+    culture_fields = {
+        "type": (type_select, "planting_type", 1), "gh": (greenhouse_cb, "in_greenhouse", False),
+        "dtt": (dtt_in, "dtt", 0), "dtm": (dtm_in, "dtm", 0), "window": (window_in, "harvest_window", 0),
+        "rows": (rows_in, "rows", 1), "spacing": (spacing_in, "spacing_plants", 0),
+        "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "loss": (loss_in, "estimated_gh_loss", 0),
+        "seeds": (seeds_in, "seeds_per_hole", 1)}
+
+    def apply_culture() -> None:
+        if editing:
+            return
+        found = store.last_culture_defaults(
+            variety_select.value, crop_select.value,
+            int(type_select.value) if "type" in touched else None,
+            bool(greenhouse_cb.value) if "gh" in touched else None)
+        applying["on"] = True
+        try:
+            for key, (element, field, default) in culture_fields.items():
+                if key not in touched:
+                    element.set_value(found[field] if found else default)
+        finally:
+            applying["on"] = False
+        culture_note.set_text(plan_logic.culture_defaults_note(found))
+
+    def on_mode_change(name: str):
+        def handler() -> None:
+            if applying["on"]:
+                return
+            touched.add(name)
+            apply_culture()
+        return handler
+
+    for key, (element, _, _) in culture_fields.items():
+        if key in ("type", "gh"):
+            element.on_value_change(on_mode_change(key))
+        else:
+            element.on_value_change(mark(key))
+    unit_select.on_value_change(mark("unit"))
+    yield_in.on_value_change(mark("yield"))
+    price_in.on_value_change(mark("price"))
+    variety_select.on_value_change(lambda: (apply_defaults(), apply_culture()))
+    crop_select.on_value_change(lambda: refresh_varieties())
+    for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
+                    length_in, rows_in, spacing_in, loss_in, seeds_in,
+                    location_select, crop_select):
+        element.on_value_change(lambda: refresh_preview())
+    refresh_preview()
+    apply_defaults()
+    apply_culture()
+    refresh_notes()
+    dlg.open()
 def render() -> None:
     store = appstate.STORE
     with page_frame("plan"):
@@ -205,378 +583,4 @@ def render() -> None:
         content()
 
         def open_dialog(planting_id: int | None) -> None:
-            if planting_id is not None:
-                planting = store.get_planting(planting_id)
-                if planting is None:
-                    ui.notify("Cette série n'existe plus.", type="warning")
-                    content.refresh()
-                    return
-            else:
-                planting = None
-            if not store.writable:
-                ui.notify(store.status or "Écriture impossible.", type="warning")
-                return
-
-            editing = planting is not None
-            crop_options = store.ref_options("crop")
-            unit_options = store.ref_options("unit")
-            keyword_options = store.ref_options("keyword")
-            selected_location_ids = {r["location_id"] for r in planting["emplacements"]} if planting else set()
-            location_options = {
-                r["location_id"]: r["path"] for r in store.list_locations()
-                if r["is_leaf"] or r["location_id"] in selected_location_ids
-            }
-
-            crop_id = planting["crop_id"] if planting else next(iter(crop_options), None)
-            variety_options = {r["variety_id"]: r["variety"]
-                               for r in store.ref_list("variety", crop_id)}
-            variety_id = planting["variety_id"] if planting else next(iter(variety_options), None)
-
-            with ui.dialog() as dlg, ui.card().classes("w-[min(1100px,96vw)] max-w-none"):
-                ui.label("Modifier la série" if editing else "Nouvelle série").classes(
-                    "text-xl font-bold")
-                with ui.row().classes("w-full gap-6 items-start"):
-                    with ui.column().classes("w-[420px] gap-2"):
-                        section("eco", "Culture")
-                        crop_select = with_icon(ui.select(crop_options, value=crop_id,
-                                                label="Espèce").props("outlined dense"), "eco")
-                        variety_select = with_icon(ui.select(variety_options, value=variety_id,
-                                                   label="Variété").props("outlined dense"), "spa")
-                        type_select = ui.radio(
-                            {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
-                            value=planting["planting_type"] if planting else 1)
-                        greenhouse_cb = ui.checkbox("Sous serre",
-                                                    value=bool(planting["in_greenhouse"]) if planting else False)
-                        culture_note = ui.label().classes("text-caption text-primary")
-
-                        section("event", "Calendrier")
-                        planting_date_in = with_icon(ui.input(
-                            "Date de plantation",
-                            value=planting["planting_date"] if planting else date.today().isoformat()
-                        ).props("outlined dense"), "event")
-                        dtt_in = with_icon(ui.number("Jours en pépinière",
-                                            value=planting["dtt"] if planting else 0,
-                                            min=0).props("outlined dense"), "grass")
-                        dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
-                                           value=planting["dtm"] if planting else 0,
-                                           min=0).props("outlined dense"), "schedule")
-                        window_in = with_icon(ui.number("Fenêtre de récolte (jours)",
-                                              value=planting["harvest_window"] if planting else 0,
-                                              min=0).props("outlined dense"), "date_range")
-                    with ui.column().classes("w-[300px] gap-2"):
-                        section("straighten", "Implantation")
-                        length_in = with_icon(ui.number("Longueur de planche (m)",
-                                              value=planting["length"] if planting else 0,
-                                              min=0).props("outlined dense"), "straighten")
-                        rows_in = with_icon(ui.number("Rangs",
-                                            value=planting["rows"] if planting else 1,
-                                            min=1).props("outlined dense"), "view_week")
-                        spacing_in = with_icon(ui.number("Espacement sur le rang (cm)",
-                                               value=planting["spacing_plants"] if planting else 0,
-                                               min=0).props("outlined dense"), "swap_horiz")
-                        spacing_rows_in = with_icon(ui.number("Espacement entre rangs (cm)",
-                                                    value=planting["spacing_rows"] if planting else 0,
-                                                    min=0).props("outlined dense"), "swap_vert")
-                        loss_in = with_icon(ui.number("Perte en pépinière (%)",
-                                            value=planting["estimated_gh_loss"] if planting else 0,
-                                            min=0).props("outlined dense"), "trending_down")
-                        seeds_in = with_icon(ui.number("Graines par trou",
-                                             value=planting["seeds_per_hole"] if planting else 1,
-                                             min=1).props("outlined dense"), "grain")
-                    with ui.column().classes("grow gap-2"):
-                        section("sell", "Vente")
-                        unit_select = with_icon(ui.select(unit_options,
-                                                value=planting["unit_id"] if planting else None,
-                                                label="Unité").props("outlined dense"), "scale")
-                        yield_in = with_icon(ui.number("Rendement par m",
-                                             value=planting["yield_per_bed_meter"] if planting else 0,
-                                             min=0).props("outlined dense"), "agriculture")
-                        price_in = with_icon(ui.number("Prix moyen",
-                                             value=planting["average_price"] if planting else 0,
-                                             min=0).props("outlined dense"), "euro")
-                        ui.label("Prix par unité choisie ci-dessus (€/kg si l'unité est le kg).").classes(
-                            "text-caption text-grey-7")
-                        defaults_note = ui.label().classes("text-caption text-primary")
-
-                        section("place", "Emplacement")
-                        location_select = with_icon(ui.select(
-                            location_options,
-                            value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
-                            label="Emplacements",
-                            multiple=True).props("outlined dense use-chips"), "place")
-                        keyword_select = with_icon(ui.select(
-                            keyword_options,
-                            value=planting["keyword_ids"] if planting else [],
-                            label="Mots-clés",
-                            multiple=True).props("outlined dense use-chips"), "label")
-                        preview = ui.label().classes(
-                            "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
-                        alert_preview = ui.label().classes(
-                            "whitespace-pre-line text-orange-9 text-sm")
-                        free_preview = ui.label().classes("text-sm text-grey-7")
-
-                if editing:
-                    ui.separator()
-                    ui.label("Notes").classes("text-lg font-medium")
-                    notes_box = ui.column().classes("gap-1")
-                    note_input = ui.input("Ajouter une note").props("outlined dense").classes("w-full")
-                    add_note_btn = ui.button("Ajouter", icon="add", on_click=lambda: add_note())
-
-                with ui.row().classes("w-full justify-between"):
-                    left_buttons = ui.row()
-                    with left_buttons:
-                        if editing:
-                            duplicate_btn = ui.button("Dupliquer", icon="content_copy",
-                                                      on_click=lambda: duplicate_it())
-                            ui.button("Supprimer", icon="delete",
-                                      on_click=lambda: delete_it()).props("flat color=negative")
-                    with ui.row():
-                        ui.button("Annuler", on_click=dlg.close).props("flat")
-                        ui.button("Enregistrer", icon="check",
-                                  on_click=lambda: save()).props("color=primary")
-            dlg.on("hide", dlg.delete)
-
-            def refresh_varieties() -> None:
-                cid = crop_select.value
-                options = {r["variety_id"]: r["variety"]
-                           for r in store.ref_list("variety", int(cid)) if cid not in (None, "")}
-                variety_select.options = options
-                if variety_select.value not in options:
-                    variety_select.value = next(iter(options), None)
-                variety_select.update()
-
-            def refresh_preview() -> None:
-                try:
-                    ptype = int(type_select.value)
-                    dates = plan_logic.compute_dates(
-                        ptype, planting_date_in.value or "1970-01-01",
-                        int(dtt_in.value or 0), int(dtm_in.value or 0),
-                        int(window_in.value or 0))
-                    quantities = plan_logic.compute_quantities(
-                        float(length_in.value or 0), int(rows_in.value or 0),
-                        int(spacing_in.value or 0), int(loss_in.value or 0),
-                        int(seeds_in.value or 1), ptype)
-                    text = (
-                        f"Semis : {fmt_date(dates['sowing']) if dates['sowing'] else '—'}\n"
-                        f"Plantation : {fmt_date(dates['planting'])}\n"
-                        f"Récolte : {fmt_date(dates['beg_harvest'])} → {fmt_date(dates['end_harvest'])}\n"
-                        f"Plants nécessaires : {quantities['plants_needed']}  ·  "
-                        f"À démarrer : {quantities['plants_to_start']}  ·  "
-                        f"Graines : {quantities['seeds_number']}")
-                    preview.set_text(text)
-                    with store.read() as con:
-                        family_row = con.execute(
-                            "SELECT family_id FROM crop WHERE crop_id=?",
-                            (crop_select.value,)).fetchone()
-                    family_id = family_row["family_id"] if family_row else None
-                    alerts = store.alerts_for_planting({
-                        "location_ids": list(location_select.value or []),
-                        "planting_date": dates["planting"],
-                        "end_harvest_date": dates["end_harvest"],
-                        "length": length_in.value,
-                        "family_id": family_id,
-                    }, planting_id)
-                    alert_preview.set_text("\n".join(alerts))
-                    chosen = list(location_select.value or [])
-                    if len(chosen) == 1:
-                        location_id = int(chosen[0])
-                        rows = store.location_tree()
-                        selected_row = next((r for r in rows
-                                             if int(r["location_id"]) == location_id), None)
-                        if selected_row and selected_row["is_leaf"]:
-                            occupations = store.location_occupations()
-                            free = parcel_logic.free_length(
-                                rows, occupations, location_id, dates["planting"],
-                                dates["end_harvest"], planting_id)
-                            free_preview.set_text(
-                                "Libre sur la planche : sans limite" if free == float("inf") else
-                                f"Libre sur la planche : {fr_num(free, 1)} m")
-                        else:
-                            free_preview.set_text("")
-                    else:
-                        free_preview.set_text("")
-                except (QropError, ValueError, TypeError):
-                    preview.set_text("Renseigne une date et des valeurs valides.")
-                    alert_preview.set_text("")
-                    free_preview.set_text("")
-
-            known_lengths = ({r["location_id"]: r["length"] for r in planting["emplacements"]}
-                             if planting else {})
-
-            def locations_from_form() -> list[dict]:
-                """Conserve la longueur déjà saisie par emplacement ; un seul emplacement
-                reprend la longueur de la série, un nouvel emplacement aussi."""
-                chosen = [int(v) for v in (location_select.value or [])]
-                total = float(length_in.value or 0)
-                return [{"location_id": v,
-                         "length": known_lengths[v] if known_lengths.get(v) is not None
-                         else total} for v in chosen]
-
-            def values_from_form() -> dict:
-                return {
-                    "variety_id": variety_select.value,
-                    "crop_id": crop_select.value,
-                    "planting_type": type_select.value,
-                    "in_greenhouse": greenhouse_cb.value,
-                    "planting_date": planting_date_in.value,
-                    "dtt": dtt_in.value,
-                    "dtm": dtm_in.value,
-                    "harvest_window": window_in.value,
-                    "length": length_in.value,
-                    "rows": rows_in.value,
-                    "spacing_plants": spacing_in.value,
-                    "spacing_rows": spacing_rows_in.value,
-                    "estimated_gh_loss": loss_in.value,
-                    "seeds_per_hole": seeds_in.value,
-                    "unit_id": unit_select.value,
-                    "yield_per_bed_meter": yield_in.value,
-                    "average_price": price_in.value,
-                    "locations": locations_from_form(),
-                    "keyword_ids": list(keyword_select.value or []),
-                    "finished": planting["finished"] if planting else None,
-                }
-
-            def save() -> None:
-                try:
-                    pid = store.save_planting(values_from_form(),
-                                              planting_id=planting_id)
-                except QropError as e:
-                    notify_error(e)
-                    return
-                dlg.close()
-                ui.notify("Série enregistrée.", type="positive")
-                content.refresh()
-
-            def delete_it() -> None:
-                with store.read() as con:
-                    harvest_count = con.execute(
-                        "SELECT COUNT(*) FROM harvest WHERE planting_id=?", (planting_id,)
-                    ).fetchone()[0]
-
-                def do_delete() -> None:
-                    try:
-                        store.delete_planting(planting_id)
-                    except QropError as e:
-                        notify_error(e)
-                        return
-                    dlg.close()
-                    ui.notify("Série supprimée.", type="positive")
-                    content.refresh()
-
-                confirm(
-                    f"Supprimer cette série ?\n{harvest_count} récolte(s) liée(s) sera/seront supprimée(s).",
-                    do_delete)
-
-            def duplicate_it() -> None:
-                try:
-                    store.duplicate_planting(planting_id, 365)
-                except QropError as e:
-                    notify_error(e)
-                    return
-                dlg.close()
-                ui.notify("Série dupliquée.", type="positive")
-                content.refresh()
-
-            def refresh_notes() -> None:
-                if not editing:
-                    return
-                current = store.get_planting(planting_id)
-                notes_box.clear()
-                with notes_box:
-                    if not current["notes"]:
-                        ui.label("Aucune note").classes("text-grey-7 text-sm")
-                    for note in current["notes"]:
-                        ui.label(f"{fmt_date(note['date'])} — {note['content']}").classes("text-sm")
-
-            def add_note() -> None:
-                try:
-                    store.add_planting_note(planting_id, note_input.value)
-                except QropError as e:
-                    notify_error(e)
-                    return
-                note_input.value = ""
-                refresh_notes()
-                ui.notify("Note ajoutée.", type="positive")
-
-            # Nouvelle série : unité, prix et rendement repris de la dernière série connue de la variété
-            # (sinon de l'espèce). Un champ modifié à la main n'est plus jamais écrasé.
-            touched: set[str] = set()
-            applying = {"on": False}
-
-            def apply_defaults() -> None:
-                if editing:
-                    return
-                found = store.last_sale_defaults(variety_select.value, crop_select.value)
-                applying["on"] = True
-                try:
-                    if "unit" not in touched:
-                        unit_id = found["unit_id"] if found else None
-                        unit_select.set_value(unit_id if unit_id in unit_options else None)
-                    if "yield" not in touched:
-                        yield_in.set_value(found["yield_per_bed_meter"] if found else 0)
-                    if "price" not in touched:
-                        price_in.set_value(found["average_price"] if found else 0)
-                finally:
-                    applying["on"] = False
-                shown = dict(found) if found else None          # la note ne cite que ce qui est encore prérempli
-                if shown and "price" in touched:
-                    shown["price_source"] = None
-                if shown and "yield" in touched:
-                    shown["yield_source"] = None
-                defaults_note.set_text(plan_logic.sale_defaults_note(shown))
-
-            def mark(name: str):
-                return lambda: None if applying["on"] else touched.add(name)
-
-            # Calendrier et implantation : repris de la dernière série connue (même variété, sinon espèce).
-            # Le type et le mode (serre) choisis à la main restreignent la recherche aux séries de même type.
-            culture_fields = {
-                "type": (type_select, "planting_type", 1), "gh": (greenhouse_cb, "in_greenhouse", False),
-                "dtt": (dtt_in, "dtt", 0), "dtm": (dtm_in, "dtm", 0), "window": (window_in, "harvest_window", 0),
-                "rows": (rows_in, "rows", 1), "spacing": (spacing_in, "spacing_plants", 0),
-                "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "loss": (loss_in, "estimated_gh_loss", 0),
-                "seeds": (seeds_in, "seeds_per_hole", 1)}
-
-            def apply_culture() -> None:
-                if editing:
-                    return
-                found = store.last_culture_defaults(
-                    variety_select.value, crop_select.value,
-                    int(type_select.value) if "type" in touched else None,
-                    bool(greenhouse_cb.value) if "gh" in touched else None)
-                applying["on"] = True
-                try:
-                    for key, (element, field, default) in culture_fields.items():
-                        if key not in touched:
-                            element.set_value(found[field] if found else default)
-                finally:
-                    applying["on"] = False
-                culture_note.set_text(plan_logic.culture_defaults_note(found))
-
-            def on_mode_change(name: str):
-                def handler() -> None:
-                    if applying["on"]:
-                        return
-                    touched.add(name)
-                    apply_culture()
-                return handler
-
-            for key, (element, _, _) in culture_fields.items():
-                if key in ("type", "gh"):
-                    element.on_value_change(on_mode_change(key))
-                else:
-                    element.on_value_change(mark(key))
-            unit_select.on_value_change(mark("unit"))
-            yield_in.on_value_change(mark("yield"))
-            price_in.on_value_change(mark("price"))
-            variety_select.on_value_change(lambda: (apply_defaults(), apply_culture()))
-            crop_select.on_value_change(lambda: refresh_varieties())
-            for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
-                            length_in, rows_in, spacing_in, loss_in, seeds_in,
-                            location_select, crop_select):
-                element.on_value_change(lambda: refresh_preview())
-            refresh_preview()
-            apply_defaults()
-            apply_culture()
-            refresh_notes()
-            dlg.open()
+            open_series_dialog(store, planting_id, content.refresh)

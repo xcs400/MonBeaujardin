@@ -2,10 +2,22 @@
 
 Application locale de suivi des récoltes et des paramètres du jardin, construite avec Python et NiceGUI.
 
-## Prérequis
+Ce logiciel est inspiré de 'Grop' https://qrop.frama.io/  , et d'un moindre mesure Brinjel (son evolution), mais s'adresse plutôt à des jardiniers qu'a des maraichés, donc certain modules sont supprimés.
+
+
+l'interface UI est votre browser (PC ou mobile).   
+la base de donnée est sqllite
+
+
+
+## Prérequis 
 
 - Python 3.12 ou plus récent
 - `venv` disponible dans l'installation Python
+
+ou
+
+- Docker 
 
 ## Installation et lancement
 
@@ -24,9 +36,10 @@ Sous Linux :
 
 Sous Windows, lancez `lancer_saisie.bat`.
 
-L'interface locale est disponible sur <http://localhost:8080>. `config.json` et les bases SQLite personnelles restent locales et ne sont pas versionnés ; `qrop.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
+L'interface locale est disponible sur <http://localhost:8080> sur PC python, ou  http://serveur:9090>  si deployer sur serveur docker. 
 
-Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, le fichier de correspondance et les illustrations sont conservés dans le volume persistant `/data`.
+`qrop.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
+
 
 ## Docker Compose
 
@@ -38,11 +51,14 @@ Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiqu
 docker compose up --build -d
 ```
 
-Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:9090>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
+Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:9090>. 
+
+Un serveur SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
 Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et un dossier `/data/imports` pour les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
 
-Les sources ne sont plus modifiables par SFTP : Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `qrop_source` sont récupérés au premier démarrage dans `qrop_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `qrop_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
+
+ Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `qrop_source` sont récupérés au premier démarrage dans `qrop_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `qrop_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
 
 Commandes utiles :
 
@@ -52,6 +68,14 @@ docker compose down         # arrêter le service sans supprimer les données
 ```
 
 `docker compose down -v` supprime aussi les volumes déclarés : base, configuration, sauvegardes, images et fichiers déposés en SFTP seront perdus. Ne supprimez pas les volumes lors de la mise à jour initiale de la Stack.
+
+
+
+Dans Docker, le code est livré par l'image et mis à jour avec la Stack GitOps.
+Après une mise à jour, vérifiez que Portainer a reconstruit l'image depuis le dépôt Git.
+Ne lancez pas `docker compose down -v`, qui supprimerait aussi la base et les volumes.
+
+
 
 ## Tests
 
@@ -105,7 +129,7 @@ la première écriture.
 
 La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs
 périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
-dupliquer ou supprimer une série et d'ajouter des notes, sans modifier le schéma Qrop.
+dupliquer ou supprimer une série et d'ajouter des notes.
 
 **Préremplissage d'une nouvelle série** : l'unité, le prix et le rendement reprennent la dernière
 série connue de la même variété (la plus récente ayant prix **et** rendement, sinon prix ou
@@ -131,6 +155,7 @@ Le mode édition permet d'ajouter, modifier, déplacer, dupliquer et supprimer d
 Les onglets **Occupation** et **Assolement** montrent respectivement le calendrier annuel et
 les cultures par planche et par année. Le schéma SQLite Qrop n'est pas modifié.
 
-Dans Docker, le code est livré par l'image et mis à jour avec la Stack GitOps.
-Après une mise à jour, vérifiez que Portainer a reconstruit l'image depuis le dépôt Git.
-Ne lancez pas `docker compose down -v`, qui supprimerait aussi la base et les volumes.
+
+## Paramètres et chargement des images
+
+Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, le fichier de correspondance et les illustrations sont conservés dans le volume persistant `/data`.

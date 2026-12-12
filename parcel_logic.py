@@ -4,7 +4,11 @@ from __future__ import annotations
 import calendar
 import html
 import math
-from datetime import date
+from datetime import date, timedelta
+
+
+OCCUPATION_HEADER_HEIGHT = 28
+PARCEL_CALENDAR_HEADER_HEIGHT = 48
 
 
 def _error(message: str) -> Exception:
@@ -289,6 +293,86 @@ def rotation_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
     return result
 
 
+def _parcel_calendar_marks(year: int, width: int) -> tuple[list[tuple[float, str]],
+                                                           list[tuple[float, int]]]:
+    start = date(int(year), 1, 1)
+    last_day = date(int(year), 12, 31)
+    days_in_year = (last_day - start).days + 1
+    labels = ("janv.", "févr.", "mars", "avr.", "mai", "juin",
+              "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+    months = [
+        (width * (date(int(year), month, 1) - start).days / days_in_year, labels[month - 1])
+        for month in range(1, 13)
+    ]
+    weeks = []
+    week_start = start
+    while week_start <= last_day:
+        x = width * (week_start - start).days / days_in_year
+        weeks.append((x, week_start.isocalendar().week))
+        days_to_monday = (7 - week_start.weekday()) % 7 or 7
+        week_start += timedelta(days=days_to_monday)
+    return months, weeks
+
+
+def _parcel_calendar_header_parts(months: list[tuple[float, str]],
+                                  weeks: list[tuple[float, int]]) -> list[str]:
+    parts = []
+    for x, week_number in weeks:
+        parts.append(f'<line x1="{x:.2f}" y1="31" x2="{x:.2f}" '
+                     f'y2="{PARCEL_CALENDAR_HEADER_HEIGHT}" stroke="#eee"/>')
+        parts.append(f'<text x="{x + 2:.2f}" y="42" font-size="8" fill="#666">'
+                     f'S{week_number:02d}</text>')
+    for x, label in months:
+        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" fill="#555">'
+                     f'{html.escape(label)}</text>')
+        parts.append(f'<line x1="{x:.2f}" y1="24" x2="{x:.2f}" y2="30" stroke="#bbb"/>')
+    return parts
+
+
+def build_parcel_calendar_header_svg(year: int, width: int = 900) -> str:
+    months, weeks = _parcel_calendar_marks(year, width)
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
+             f'height="{PARCEL_CALENDAR_HEADER_HEIGHT}" '
+             f'viewBox="0 0 {width} {PARCEL_CALENDAR_HEADER_HEIGHT}" role="img">']
+    parts.extend(_parcel_calendar_header_parts(months, weeks))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def build_parcel_calendar_row_grid_svg(year: int, width: int, height: int) -> str:
+    months, weeks = _parcel_calendar_marks(year, width)
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+             f'viewBox="0 0 {width} {height}" aria-hidden="true">']
+    for x, _ in weeks:
+        parts.append(f'<line x1="{x:.2f}" y1="0" '
+                     f'x2="{x:.2f}" y2="{height}" stroke="#eee"/>')
+    for x, _ in months:
+        parts.append(f'<line x1="{x:.2f}" y1="0" x2="{x:.2f}" '
+                     f'y2="{height}" stroke="#bbb"/>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def occupation_span(start: str | None, end: str | None,
+                    year: int) -> tuple[float, float] | None:
+    if not start or not end:
+        return None
+    try:
+        item_start = date.fromisoformat(str(start)[:10])
+        item_end = date.fromisoformat(str(end)[:10])
+        year_start = date(int(year), 1, 1)
+        year_end = date(int(year), 12, 31)
+    except (TypeError, ValueError):
+        return None
+    if item_end < year_start or item_start > year_end:
+        return None
+    clipped_start = max(item_start, year_start)
+    clipped_end = min(item_end, year_end)
+    days_in_year = (year_end - year_start).days + 1
+    return ((clipped_start - year_start).days / days_in_year,
+            (clipped_end - year_start).days / days_in_year)
+
+
 def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int,
                          today: str, width: int = 900, row_height: int = 22) -> str:
     from plan_logic import HEADER_HEIGHT, day_of_year_fraction, month_grid_svg
@@ -326,7 +410,8 @@ def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int,
         today_date = date.fromisoformat(today)
         if today_date.year == int(year):
             x = day_of_year_fraction(today, year) * width
-            parts.append(f'<line x1="{x:.2f}" y1="{HEADER_HEIGHT}" x2="{x:.2f}" y2="{height}" '
+            parts.append(f'<line x1="{x:.2f}" y1="{HEADER_HEIGHT}" '
+                         f'x2="{x:.2f}" y2="{height}" '
                          'stroke="#d32f2f" stroke-width="2"/>')
     except (TypeError, ValueError):
         pass

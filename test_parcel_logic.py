@@ -102,7 +102,20 @@ def test_occupation_svg_has_fixed_rows_and_escapes_text(tree):
         ],
         2024, "2024-01-10", row_height=22,
     )
-    assert 'height="50"' in svg
+    assert f'height="{parcel_logic.OCCUPATION_HEADER_HEIGHT + 22}"' in svg
     assert svg.count("<title>") == 2
     assert "&lt;script&gt;" in svg and "<script>" not in svg
     assert 'stroke="#d32f2f"' in svg
+    assert "janv." in svg and "déc." in svg
+
+
+def test_parcel_calendar_header_shows_months_and_iso_weeks():
+    svg = parcel_logic.build_parcel_calendar_header_svg(2024)
+    assert "janv." in svg and "déc." in svg
+    assert "S01" in svg and "S52" in svg
+
+
+def test_occupation_span_clips_to_calendar_year():
+    assert parcel_logic.occupation_span("2023-12-20", "2024-01-11", 2024) == (
+        0.0, 10 / 366)
+    assert parcel_logic.occupation_span("2023-01-01", "2023-02-01", 2024) is None

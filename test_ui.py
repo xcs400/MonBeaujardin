@@ -106,6 +106,39 @@ async def test_parcel_page_renders_tree_and_tabs(user: User, db):
     await user.should_see("Parcelle Centre")
     await user.should_see("Zone Bois")
     await user.should_see("Séries à placer")
+    assert user.find(marker="parcel-table-calendar-header").elements
+    assert user.find(marker="parcel-table-calendar-bar").elements
+
+
+async def test_clicking_parcel_series_opens_series_editor(user: User, db):
+    from nicegui.testing.user_interaction import UserInteraction
+
+    await user.open("/parcellaire")
+    bar = next(iter(user.find(marker="parcel-table-calendar-bar").elements))
+    UserInteraction(user, {bar}, "series bar")._dispatch_event(bar, "click.stop")
+
+    await user.should_see("Modifier la série")
+    await user.should_not_see("Retirer cette série de cet emplacement ?")
+
+
+async def test_parcel_calendar_position_persists_after_navigation(user: User, db):
+    await user.open("/parcellaire")
+    user.find(marker="parcel-year-next").click()
+    user.find(marker="parcel-season-next").click()
+    selected_position = next(
+        label.text for label in user.find(kind=ui.label).elements
+        if " · " in label.text and label.text.split(" · ", 1)[0].isdigit())
+
+    user.find(kind=ui.tab, content="Occupation").click()
+    occupation_year = pick(user, ui.number, label="Année")
+    occupation_year.set_value(int(selected_position.split(" · ", 1)[0]) + 2)
+    selected_occupation_year = occupation_year.value
+
+    await user.open("/recoltes")
+    await user.open("/parcellaire")
+    assert selected_position in [label.text for label in user.find(kind=ui.label).elements]
+    user.find(kind=ui.tab, content="Occupation").click()
+    assert pick(user, ui.number, label="Année").value == selected_occupation_year
 
 
 async def test_parcel_page_shows_variety_images(user: User, db, monkeypatch):
