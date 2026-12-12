@@ -73,6 +73,23 @@ les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes 
 ne sont jamais additionnées. Le calcul est dans `cumul.py` (testable sans interface) et s'appuie
 sur `qrop_db.py` ; la base est lue en lecture seule.
 
+## Analyses : prix du marché bio
+
+La page **Analyses** compare les prix de vente saisis dans Qrop (champ « prix moyen » des
+plantations) aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>).
+On associe chaque culture à son produit RNM (code `M3027` ou nom), puis « Récupérer les prix en
+direct » lit les pages, une par culture, avec une barre de progression. Résultat : prix de
+référence (médiane des variantes bio vendues au kg, au stade choisi : expédition, grossistes…),
+écart en € et en %, et une suggestion selon l'écart toléré. Le détail par légume permet d'exclure
+des variantes, d'afficher le conventionnel et de charger l'historique sur 12 mois.
+
+- Les pages lues sont gardées 6 h dans `.rnm_cache` (ignoré par Git) ; à l'ouverture de la page,
+  les prix encore frais s'affichent sans accès au site.
+- La correspondance est enregistrée dans `rnm_mapping.json` (variable `QROP_RNM_MAP` pour le
+  déplacer). Elle ne perd plus les cultures qui n'ont plus de prix.
+- Le site n'a pas d'API : si son HTML change, `rnm.parse_prices` est le seul endroit à adapter.
+- Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
+
 ## Plan de culture
 
 La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs

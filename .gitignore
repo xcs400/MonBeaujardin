@@ -14,3 +14,6 @@ __pycache__/
 # Fichiers générés par les outils
 .coverage
 htmlcov/
+
+# Cache des pages du RNM (peut être recréé)
+/.rnm_cache/

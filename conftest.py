@@ -15,9 +15,13 @@ def db(tmp_path, monkeypatch):
     dst = tmp_path / "qrop.db"
     shutil.copy(ROOT / "qrop.db", dst)
     import config
+    import marche
+    import rnm
     import store
     monkeypatch.setenv("QROP_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
     monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
+    monkeypatch.setattr(marche, "MAP_FILE", tmp_path / "rnm_mapping.json")   # jamais les vrais fichiers
+    monkeypatch.setattr(rnm, "CACHE_DIR", tmp_path / "rnm_cache")
     config.save({**config.DEFAULTS, "db_path": str(dst)})
     return dst
