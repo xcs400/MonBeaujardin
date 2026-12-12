@@ -53,6 +53,8 @@ def render() -> None:
             shown = task_logic.filter_tasks(
                 tasks, monday, sunday, show_done=view["done"], show_todo=view["todo"],
                 show_late=view["late"], needle=view["search"], today=today)
+            groups = task_logic.group_by_type(shown)
+            shown = [t for _, items in groups for t in items]       # ordre d'affichage = ordre clavier
             view["shown"] = shown
             if view["sel"] not in {t["task_id"] for t in shown}:
                 view["sel"] = None
@@ -61,8 +63,15 @@ def render() -> None:
             if not shown:
                 ui.label("Aucune tâche pour cette sélection.").classes("text-grey-7 p-4")
                 return
-            for t in shown:
-                row_for(t)
+            for head, items in groups:
+                with ui.row().classes("items-center gap-2 w-full px-2 pt-3 border-b-2 border-green-8"):
+                    ui.element("span").style(
+                        f"width:12px;height:12px;border-radius:50%;flex:none;"
+                        f"background:{head.get('color') or '#66bb6a'}")
+                    ui.label(head["type"]).classes("text-lg font-bold text-green-9")
+                    ui.badge(str(len(items)), color="green-8")
+                for t in items:
+                    row_for(t)
 
         def row_for(t: dict) -> None:
             st = task_logic.status(t)

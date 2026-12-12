@@ -65,6 +65,17 @@ def test_filter_and_sort():
     assert [t["task_id"] for t in found] == [4]
 
 
+def test_group_by_type_follows_type_order_and_keeps_inner_order():
+    tasks = [T(task_id=1, task_type_id=6, type="Irrigation"),
+             T(task_id=2, task_type_id=3, type="Plantation"),
+             T(task_id=3, task_type_id=1, type="Semis direct"),
+             T(task_id=4, task_type_id=6, type="Irrigation")]
+    groups = task_logic.group_by_type(tasks)
+    assert [h["type"] for h, _ in groups] == ["Semis direct", "Plantation", "Irrigation"]
+    assert [t["task_id"] for t in groups[2][1]] == [1, 4]
+    assert task_logic.group_by_type([]) == []
+
+
 def test_can_delete_refuses_planting_tasks():
     assert task_logic.can_delete(T(task_type_id=3))
     assert not task_logic.can_delete(T(task_type_id=6))
