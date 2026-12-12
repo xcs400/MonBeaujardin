@@ -22,7 +22,7 @@ import views_tasks
 import views_recoltes
 import views_plan
 import views_parcellaire
-from ui_kit import PASSWORD, page_frame, placeholder, require_db, secured
+from ui_kit import PASSWORD, secured
 
 from variety_images import IMAGE_DIR
 
@@ -59,27 +59,10 @@ def parcellaire() -> None:
     views_parcellaire.render()
 
 
-PLACEHOLDERS = {
-    "semences": ("Semences et plants", "phase 5", [
-        "Listes à commander générées depuis le plan de culture, impression"]),
-}
-
-
-def _placeholder_page(key: str) -> None:
-    title, phase, items = PLACEHOLDERS[key]
-    with page_frame(key):
-        if require_db():
-            placeholder(title, phase, items)
-
-
 @ui.page("/taches")
 @secured
 def taches() -> None:
     views_tasks.render()
-
-
-for _key, _route in (("semences", "/semences"),):
-    ui.page(_route)(secured(lambda k=_key: _placeholder_page(k)))
 
 
 @ui.page("/analyses")
