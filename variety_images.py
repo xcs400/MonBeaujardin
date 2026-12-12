@@ -5,6 +5,7 @@ import hashlib
 import ipaddress
 import io
 import json
+import os
 import re
 import socket
 import unicodedata
@@ -15,7 +16,8 @@ from urllib.parse import urlparse
 import requests
 from PIL import Image, UnidentifiedImageError
 
-IMAGE_DIR = Path(__file__).with_name("illustrations_potager")
+IMAGE_DIR = Path(os.environ.get("QROP_IMAGE_DIR") or
+                 Path(__file__).with_name("illustrations_potager"))
 MAPPING_FILE = Path(__file__).with_name("variety_images.json")
 MAX_IMAGE_SIZE = 10 * 1024 * 1024
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}

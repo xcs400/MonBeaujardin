@@ -16,7 +16,8 @@ if [ ! -f /data/config.json ]; then
     chown app:app /data/config.json
 fi
 
-mkdir -p /data/backups
-chown app:app /data /data/backups
+mkdir -p /data/backups /data/illustrations_potager
+cp -an /opt/qrop/illustrations_potager/. /data/illustrations_potager/
+chown app:app /data /data/backups /data/illustrations_potager
 
 exec gosu app "$@"
