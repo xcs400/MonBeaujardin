@@ -62,6 +62,17 @@ Installez les dépendances de développement puis lancez les tests :
 
 Les tests utilisent une copie de `qrop.db` comme base de données de test.
 
+## Cumul des récoltes
+
+La page **Récoltes** a deux onglets : **Saisie** (liste, ajout, modification) et **Cumul**.
+Le cumul reprend l'analyse de l'ancienne appli Streamlit (`app.py`) : totaux par famille
+botanique ou par culture avec sous-totaux, **chiffre d'affaires**, **rendement au m²** et
+**évolution** par mois ou par semaine. Les filtres (période, familles, cultures) et les options de
+calcul (prix par kg ou par unité de la plantation, allées dans la surface) sont dans l'onglet ;
+les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes (kg, botte, pièce…)
+ne sont jamais additionnées. Le calcul est dans `cumul.py` (testable sans interface) et s'appuie
+sur `qrop_db.py` ; la base est lue en lecture seule.
+
 ## Plan de culture
 
 La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs

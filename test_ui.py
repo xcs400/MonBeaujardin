@@ -158,3 +158,102 @@ async def test_password_protection(user: User, db, monkeypatch):
     user.find("Entrer").click()
     await user.open("/recoltes")
     await user.should_see("36 récolte(s)")
+
+
+# ---------------------------------------------------------------- cumul des récoltes
+async def until(cond, timeout: float = 3.0):
+    """Les rafraîchissements d'interface se terminent après le clic simulé : on attend le résultat."""
+    import asyncio
+    for _ in range(int(timeout / 0.05)):
+        if cond():
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("l'interface ne s'est pas mise à jour à temps")
+
+
+def cumul_tables(user: User):
+    return [t for t in user.find(kind=ui.table).elements if t.row_key == "_id"]
+
+
+def cumul_last(user: User) -> dict:
+    (t,) = cumul_tables(user)
+    return t.rows[-1]
+
+
+def pick(user: User, kind, **props):
+    return next(e for e in user.find(kind=kind).elements
+                if all(e.props.get(k) == v for k, v in props.items()))
+
+
+async def open_cumul(user: User):
+    user.find(kind=ui.tab, content="Cumul").click()
+    await until(lambda: len(cumul_tables(user)) == 1)
+
+
+async def test_cumul_tab_shows_totals_and_keeps_saisie_intact(user: User, db):
+    await user.open("/recoltes")
+    assert cumul_tables(user) == []                         # construit seulement à la demande
+    await open_cumul(user)
+    (t,) = cumul_tables(user)
+    assert [r["c0"] for r in t.rows if r["_kind"] != "detail"] == [
+        "Sous-total Apiacées", "Sous-total Solanacées", "TOTAL GÉNÉRAL"]
+    assert t.rows[-1]["c4"] == "20,625"
+    for text in ("Chiffre d'affaires", "171,36 €", "Total (kg)", "20,625"):
+        await user.should_see(text)
+
+
+async def test_cumul_category_and_filters(user: User, db):
+    await user.open("/recoltes")
+    await open_cumul(user)
+    next(e for e in user.find(kind=ui.toggle).elements if "culture" in e.options).set_value("culture")
+    await until(lambda: cumul_tables(user)[0].rows[1]["c0"] == "Sous-total Carotte")
+    (t,) = cumul_tables(user)
+    assert [r["c0"] for r in t.rows if r["_kind"] == "soustotal"] == ["Sous-total Carotte",
+                                                                      "Sous-total Tomate"]
+    pick(user, ui.select, label="Familles").set_value(["Apiacées"])
+    await until(lambda: cumul_last(user)["c3"] == "15")
+    assert cumul_last(user)["c4"] == "4,985"
+    await user.should_see("14,96 €")
+
+
+async def test_cumul_other_subtabs_and_period(user: User, db):
+    await user.open("/recoltes")
+    await open_cumul(user)
+    user.find(kind=ui.tab, content="Financier").click()
+    await until(lambda: cumul_last(user)["c0"] == "TOTAL CONSOLIDÉ")
+    assert cumul_last(user)["c6"] == "171,36"
+    user.find(kind=ui.tab, content="Rendement au m²").click()
+    await until(lambda: "Surface (m²)" in [c["label"] for c in cumul_tables(user)[0].columns])
+    assert cumul_last(user)["c0"] == "TOTAL GÉNÉRAL"
+    user.find(kind=ui.tab, content="Évolution").click()
+    await until(lambda: bool(user.find(kind=ui.echart).elements))
+    assert set(pick(user, ui.select, label="Période").options) == {"all", 2026}
+
+
+async def test_cumul_period_without_data(user: User, db):
+    await user.open("/recoltes")
+    await open_cumul(user)
+    pick(user, ui.select, label="Période").set_value("all")
+    await until(lambda: cumul_last(user)["c4"] == "20,625")
+
+
+async def test_cumul_reflects_new_harvest_after_saisie(user: User, db):
+    await user.open("/recoltes")
+    await open_cumul(user)
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO harvest (date, time, quantity, planting_id) VALUES ('2026-12-10','00:05',2,49)")
+    c.commit()
+    c.close()
+    user.find(kind=ui.tab, content="Saisie").click()
+    user.find(kind=ui.tab, content="Cumul").click()
+    await until(lambda: cumul_last(user)["c3"] == "37")
+    assert cumul_last(user)["c4"] == "22,625"
+
+
+async def test_cumul_price_basis_option(user: User, db):
+    await user.open("/recoltes")
+    await open_cumul(user)
+    await user.should_see("171,36 €")
+    next(r for r in user.find(kind=ui.radio).elements if "planting" in r.options).set_value("planting")
+    await user.should_see("15\u202f111,40 €")
