@@ -6,6 +6,7 @@ from datetime import date, datetime
 from nicegui import ui
 
 import appstate
+import views_cumul
 from qrop_db import UNIT_TO_BASE
 from store import (QropError, norm_time, parse_date, parse_qty, min_to_time, split_equally,
                    time_to_min)
@@ -40,7 +41,8 @@ def render() -> None:
             return
         years = store.harvest_years()
         this_year = date.today().year
-        view = {"year": int(years[-1]) if years else this_year, "search": ""}
+        view = {"year": int(years[-1]) if years else this_year, "search": "", "tab": "saisie",
+                "cumul": None, "cumul_refresh": None}
 
         @ui.refreshable
         def content():
@@ -82,21 +84,46 @@ def render() -> None:
             view["search"] = e.value or ""
             content.refresh()
 
+        saisie_tools: list = []                       # contrôles propres à la saisie (masqués dans « Cumul »)
+
+        def switch_tab(tab: str) -> None:
+            view["tab"] = tab
+            saisie_box.set_visibility(tab == "saisie")
+            cumul_box.set_visibility(tab == "cumul")
+            for w in saisie_tools:
+                w.set_visibility(tab == "saisie")
+            if tab == "cumul":
+                if view["cumul"] is None:             # construit à la première ouverture
+                    view["cumul"] = views_cumul.new_state(view["year"] if years else None)
+                    with cumul_box:
+                        view["cumul_refresh"] = views_cumul.render(view["cumul"])
+                else:
+                    view["cumul_refresh"]()           # relit la base : la saisie a pu la modifier
+
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.label("Récoltes").classes("text-2xl font-bold")
+            with ui.tabs(value="saisie", on_change=lambda e: switch_tab(e.value)
+                         ).props("dense no-caps").classes("ml-4"):
+                ui.tab("saisie", "Saisie", icon="edit_note")
+                ui.tab("cumul", "Cumul", icon="functions")
             ui.space()
-            ui.input(placeholder="Rechercher…", on_change=on_search).props(
+            search = ui.input(placeholder="Rechercher…", on_change=on_search).props(
                 "dense outlined clearable").classes("w-56")
-            ui.button(icon="chevron_left", on_click=lambda: set_year(-1)).props("flat round dense")
+            prev_btn = ui.button(icon="chevron_left", on_click=lambda: set_year(-1)).props("flat round dense")
             year_label = ui.label(str(view["year"])).classes("text-lg w-12 text-center")
-            ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props("flat round dense")
+            next_btn = ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props("flat round dense")
             add_btn = ui.button("Ajouter des récoltes", icon="add",
                                 on_click=lambda: open_dialog(None)).props("color=primary")
+            saisie_tools.extend([search, prev_btn, year_label, next_btn, add_btn])
             ui.button(icon="print", on_click=lambda: ui.run_javascript("window.print()")).props(
                 "flat round").tooltip("Imprimer")
         if not store.writable:
             add_btn.disable()
-        content()
+        saisie_box = ui.column().classes("w-full gap-2")
+        cumul_box = ui.column().classes("w-full gap-2")
+        cumul_box.set_visibility(False)
+        with saisie_box:
+            content()
 
         # ------------------------------------------------------------ dialogue
         def open_dialog(harvest_id: int | None) -> None:

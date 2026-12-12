@@ -22,6 +22,9 @@ PASSWORD = os.environ.get("QROP_UI_PASSWORD", "")
 
 CSS = """
 .q-table tbody tr { cursor: pointer; }
+.cumul tbody tr { cursor: default; }
+.cumul-total td { font-weight: 700; background: #c9ddb8 !important; color: #1b2a12; }
+.cumul-sub td { font-weight: 700; background: #e8f0e3 !important; color: #1b2a12; }
 @media print {
   .no-print, .q-header, .q-drawer, .q-drawer-container { display: none !important; }
   .q-page-container { padding: 0 !important; }
