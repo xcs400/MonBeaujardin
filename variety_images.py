@@ -18,7 +18,8 @@ from PIL import Image, UnidentifiedImageError
 
 IMAGE_DIR = Path(os.environ.get("QROP_IMAGE_DIR") or
                  Path(__file__).with_name("illustrations_potager"))
-MAPPING_FILE = Path(__file__).with_name("variety_images.json")
+MAPPING_FILE = Path(os.environ.get("QROP_VARIETY_MAPPING") or
+                    Path(__file__).with_name("variety_images.json"))
 MAX_IMAGE_SIZE = 10 * 1024 * 1024
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 IMAGE_EXTENSIONS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp", "GIF": ".gif"}

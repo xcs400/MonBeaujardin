@@ -26,11 +26,11 @@ Sous Windows, lancez `lancer_saisie.bat`.
 
 L'interface locale est disponible sur <http://localhost:8080>. `config.json` et les bases SQLite personnelles restent locales et ne sont pas versionnés ; `qrop.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
 
-Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, les illustrations initiales et les images ajoutées sont conservées dans le volume persistant `/data/illustrations_potager`.
+Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, le fichier de correspondance et les illustrations sont conservés dans le volume persistant `/data`.
 
 ## Docker Compose
 
-Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances sont installées pendant la construction. Au premier démarrage, le point d'entrée initialise le volume Docker `qrop_source` avec toutes les sources nécessaires, puis l'application est exécutée depuis ce volume. La base et sa configuration sont également initialisées si le volume `qrop_data` est vide.
+Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances et le code sont intégrés dans l'image. L'application s'exécute depuis `/opt/qrop`, pas depuis un volume : les mises à jour GitOps remplacent donc bien le code. Les données persistantes restent dans `qrop_data`.
 
 Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiquez `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez `QROP_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour choisir d'autres mots de passe.
 
@@ -38,11 +38,11 @@ Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiqu
 docker compose up --build -d
 ```
 
-Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:9090>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Les dossiers `source` et `data` en SFTP donnent accès respectivement aux sources et aux données. Utilisez par exemple `sftp -P 3333 admin@localhost`.
+Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:9090>. SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
-Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db` ; il conserve ensuite la base active, `config.json` et les sauvegardes automatiques sous `/data/backups`. En SFTP, `qrop_source` est visible sous `source`, `qrop_data` sous `data` et `sftp_config` conserve la configuration SSH.
+Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et un dossier `/data/imports` pour les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
 
-Les modifications de code faites par SFTP sont persistantes ; redémarrez le service `app` pour les appliquer. Si `requirements.txt` change, reconstruisez l'image pour installer les nouvelles dépendances. Les sources du volume sont initialisées une seule fois : les redéploiements Git ne remplacent pas les modifications faites dans `qrop_source`.
+Les sources ne sont plus modifiables par SFTP : Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `qrop_source` sont récupérés au premier démarrage dans `qrop_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `qrop_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
 
 Commandes utiles :
 
@@ -51,7 +51,7 @@ docker compose logs -f app  # suivre les journaux
 docker compose down         # arrêter le service sans supprimer les données
 ```
 
-`docker compose down -v` supprime aussi les volumes : base, configuration, sauvegardes, sources et modifications faites en SFTP seront perdus.
+`docker compose down -v` supprime aussi les volumes déclarés : base, configuration, sauvegardes, images et fichiers déposés en SFTP seront perdus. Ne supprimez pas les volumes lors de la mise à jour initiale de la Stack.
 
 ## Tests
 
@@ -131,6 +131,6 @@ Le mode édition permet d'ajouter, modifier, déplacer, dupliquer et supprimer d
 Les onglets **Occupation** et **Assolement** montrent respectivement le calendrier annuel et
 les cultures par planche et par année. Le schéma SQLite Qrop n'est pas modifié.
 
-Dans Docker, le code est conservé dans `qrop_source`, initialisé une seule fois.
-Après une mise à jour, remplacez les fichiers via SFTP puis redémarrez le service `app` ;
-ne lancez pas `docker compose down -v`, qui supprimerait aussi la base et les volumes.
+Dans Docker, le code est livré par l'image et mis à jour avec la Stack GitOps.
+Après une mise à jour, vérifiez que Portainer a reconstruit l'image depuis le dépôt Git.
+Ne lancez pas `docker compose down -v`, qui supprimerait aussi la base et les volumes.
