@@ -49,6 +49,14 @@ async def test_plan_page_opens_on_default_year(user: User, db):
     await user.should_see("34 série(s)")
 
 
+async def test_plan_timeline_supports_horizontal_touch_scrolling(user: User, db):
+    await user.open("/plan")
+    await user.should_see("Fais glisser le planning horizontalement")
+    timeline = next(iter(user.find(marker="plan-timeline-scroll").elements))
+    assert timeline.style["touch-action"] == "pan-x pan-y"
+    assert timeline.props["role"] == "region"
+
+
 async def test_plan_shows_variety_images_with_bounded_row_height(user: User, db, tmp_path, monkeypatch):
     import io
     import views_plan

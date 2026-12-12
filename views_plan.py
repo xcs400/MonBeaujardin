@@ -87,8 +87,10 @@ def render() -> None:
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT)
+            ui.label("Fais glisser le planning horizontalement pour parcourir l’année.").classes(
+                "sm:hidden text-xs text-grey-7")
             with ui.row().classes("no-wrap w-full items-start gap-3"):
-                with ui.column().classes("w-[360px] shrink-0 gap-0"):
+                with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
                     ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
                     for row in shown:
                         line = ui.row().classes(
@@ -110,10 +112,16 @@ def render() -> None:
                             ui.label(f"{row.get('crop') or '—'} — {row.get('variety') or '—'}").classes(
                                 "min-w-0 flex-1 truncate")
                             ui.label(row.get("emplacements") or "—").classes(
-                                "text-grey-7 ml-auto text-xs max-w-[70px] truncate")
+                                "hidden sm:block text-grey-7 ml-auto text-xs max-w-[70px] truncate")
                             ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
-                                "text-grey-7 text-xs ml-2")
-                with ui.element("div").classes("grow min-w-0 overflow-x-auto"):
+                                "hidden sm:block text-grey-7 text-xs ml-2")
+                with ui.element("div").classes(
+                        "grow min-w-0 max-w-full overflow-x-auto overscroll-x-contain"
+                ).style(
+                    "-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"
+                ).props(
+                    "role=region aria-label='Planning annuel, défilement horizontal'"
+                ).mark("plan-timeline-scroll"):
                     ui.html(svg, sanitize=False)
 
         def set_year(delta: int) -> None:
