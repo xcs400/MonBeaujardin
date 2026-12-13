@@ -118,11 +118,11 @@ def render() -> None:
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.label("Récoltes").classes("text-2xl font-bold")
             ui.space()
-            search = ui.input(placeholder="Rechercher…", on_change=on_search).props(
+            ui.input(placeholder="Rechercher…", on_change=on_search).props(
                 "dense outlined clearable").classes("w-56")
-            prev_btn = ui.button(icon="chevron_left", on_click=lambda: set_year(-1)).props("flat round dense")
+            ui.button(icon="chevron_left", on_click=lambda: set_year(-1)).props("flat round dense")
             year_label = ui.label(str(view["year"])).classes("text-lg w-12 text-center")
-            next_btn = ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props("flat round dense")
+            ui.button(icon="chevron_right", on_click=lambda: set_year(1)).props("flat round dense")
             add_btn = ui.button("Ajouter des récoltes", icon="add",
                                 on_click=lambda: open_dialog(None)).props("color=primary")
             ui.button(icon="print", on_click=lambda: ui.run_javascript("window.print()")).props(
