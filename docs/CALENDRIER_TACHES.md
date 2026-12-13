@@ -22,7 +22,9 @@ Deux onglets sous le titre : **Liste** (vue ci-dessus) et **Calendrier**.
 - Seules les tâches **planifiées** (non faites) y figurent, à leur date prévue ; celles en retard ont un contour rouge.
 - Chaque tâche : **icône du type** (arroser, semis, plantation, récolte… couleur par type), **photo du légume** (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue semaine le nom des cultures. Info-bulle : type, méthode, séries, description.
 - **Légende** sous le calendrier : icône ↔ type de tâche, pour les types présents sur la période.
-- Clic sur une tâche : formulaire d'édition ; clic sur un numéro de jour (ou « +N autres ») : vue semaine de ce jour.
+- **Glisser-déposer** : on glisse une tâche sur un autre jour (vues semaine et mois) pour changer sa date prévue ; la case cible s'entoure en pointillés vert. Les tâches liées de Qrop suivent grâce aux déclencheurs SQL.
+- **Double-clic** sur une tâche : formulaire d'édition (le simple clic est réservé au glissement). Clic sur un numéro de jour (ou « +N autres ») : vue semaine de ce jour.
+- Sur écran tactile, le glisser-déposer HTML5 n'est pas fourni par les navigateurs mobiles : utiliser le double-tap pour modifier la date dans le formulaire.
 - Dans la **Liste**, le type de tâche n'est plus répété sur chaque ligne (il figure déjà dans l'en-tête du groupe) : on voit la méthode/l'outil, sinon directement la série.
 
 ## Raccourcis (hors champs de saisie)

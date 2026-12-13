@@ -217,3 +217,18 @@ def test_distinct_series_one_photo_per_variety():
                        {"crop": "Carotte", "variety": "Chantenay"}, {"crop": "Radis", "variety": "Cerise"}]}
     assert [s["variety"] for s in task_logic.distinct_series(task)] == ["Nantaise", "Chantenay", "Cerise"]
     assert task_logic.distinct_series({}) == []
+
+
+def test_set_task_date_moves_only_planned_tasks(store, db):
+    pid = q(db, "SELECT planting_id FROM planting LIMIT 1")[0][0]
+    tid = store.save_task({"task_type_id": 6, "assigned_date": "2030-01-10", "planting_ids": [pid]})
+    assert store.set_task_date(tid, "2030-01-15") == "2030-01-15"
+    assert store.get_task(tid)["assigned_date"] == "2030-01-15"
+    with pytest.raises(QropError, match="Date invalide"):
+        store.set_task_date(tid, "15/01/2030")
+    assert store.get_task(tid)["assigned_date"] == "2030-01-15"
+    store.set_task_done(tid, "2030-01-16")
+    with pytest.raises(QropError, match="déjà faite"):
+        store.set_task_date(tid, "2030-01-20")
+    with pytest.raises(QropError, match="n'existe plus"):
+        store.set_task_date(987654, "2030-01-20")

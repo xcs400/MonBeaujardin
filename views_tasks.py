@@ -198,6 +198,27 @@ def render() -> None:
 
         # ------------------------------------------------------------ calendrier global
         cal = {"mode": "week", "anchor": date.today().isoformat()}
+        ui.add_css(".cal-drop { outline: 2px dashed #2e7d32; background: #e8f5e9 !important; }")
+
+        def move_to(e, day: str) -> None:
+            """Dépôt d'une tâche sur un jour : e.args = identifiant de la tâche glissée."""
+            try:
+                tid = int(e.args)
+            except (TypeError, ValueError):
+                return
+            if not store.writable:
+                ui.notify(store.status or "Écriture impossible.", type="warning")
+                return
+            task = store.get_task(tid)
+            if task is not None and task["assigned_date"][:10] == day:
+                return                                                  # déposée sur son propre jour
+            try:
+                store.set_task_date(tid, day)
+            except QropError as err:
+                notify_error(err)
+            else:
+                ui.notify(f"Tâche déplacée au {fr_day(day)}", type="positive")
+            refresh_views()
 
         def cal_go(mode: str | None = None, anchor: str | None = None, delta: int = 0) -> None:
             if mode:
@@ -217,11 +238,14 @@ def render() -> None:
             tip += ("\n" + "\n".join(t["target_labels"]) if t["target_labels"] else "")
             tip += ("\n" + t["description"] if t["description"] else "")
             tip += "\n(en retard)" if late else ""
+            tip += "\n\nGlisser sur un autre jour pour changer la date · double-clic pour modifier"
             box = ui.row().classes("items-center no-wrap gap-1 rounded cursor-pointer").style(
                 f"border-left:3px solid {color};background:{color}1f;padding:2px 4px;max-width:100%"
-                + (";outline:1px solid #e53935" if late else ""))
-            box.props(f'data-task-id={t["task_id"]}').mark("task-cal-entry")
-            box.on("click", lambda tid=t["task_id"]: open_dialog(tid))
+                + (";outline:1px solid #e53935" if late else "") + ";cursor:grab")
+            box.props(f'data-task-id={t["task_id"]} draggable=true').mark("task-cal-entry")
+            box.on("dblclick", lambda tid=t["task_id"]: open_dialog(tid))
+            box.on("dragstart", js_handler=f"(e) => {{ e.dataTransfer.setData('text/plain', '{t['task_id']}'); "
+                                           "e.dataTransfer.effectAllowed = 'move'; }")
             with box:
                 ui.icon(icon).style(f"color:{color};font-size:{16 if compact else 22}px;flex:none")
                 limit = 1 if compact else 3
@@ -264,7 +288,14 @@ def render() -> None:
                         cell = ui.column().classes("gap-1 p-1 rounded border border-grey-4 w-full").style(
                             f"min-height:{86 if compact else 120}px;min-width:0"
                             + (";opacity:.45" if faded else ""))
-                        cell.mark("task-cal-day").props(f"data-day={day}")
+                        cell.mark("task-cal-day", f"task-cal-day-{day}").props(f"data-day={day}")
+                        cell.on("dragover", js_handler="(e) => { e.preventDefault(); "
+                                                       "e.currentTarget.classList.add('cal-drop'); }")
+                        cell.on("dragleave", js_handler="(e) => e.currentTarget.classList.remove('cal-drop')")
+                        cell.on("drop", lambda e, day=day: move_to(e, day),
+                                js_handler="(e) => { e.preventDefault(); "
+                                           "e.currentTarget.classList.remove('cal-drop'); "
+                                           "emit(e.dataTransfer.getData('text/plain')); }")
                         if day == today:
                             cell.classes("bg-green-1")
                         with cell:

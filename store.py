@@ -1483,6 +1483,18 @@ class Store:
             con.execute("UPDATE task SET assigned_date=? WHERE task_id=?", (new, task_id))
         return new
 
+    def set_task_date(self, task_id: int, new_date: str) -> str:
+        """Déplace la date prévue d'une tâche non faite (glisser-déposer du calendrier)."""
+        new_date = parse_date(new_date)
+        with self.write() as con:
+            row = con.execute("SELECT completed_date FROM task WHERE task_id=?", (task_id,)).fetchone()
+            if row is None:
+                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+            if row["completed_date"]:
+                raise QropError("Cette tâche est déjà faite : décoche-la avant de la déplacer.")
+            con.execute("UPDATE task SET assigned_date=? WHERE task_id=?", (new_date, task_id))
+        return new_date
+
     def delete_task(self, task_id: int) -> None:
         import task_logic
         task = self.get_task(task_id)
