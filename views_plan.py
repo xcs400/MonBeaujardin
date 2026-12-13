@@ -21,13 +21,39 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 SHEET_CSS = """
 .plan-sheet .q-table__middle { max-height: 68vh; }
 .plan-sheet thead tr th { position: sticky; top: 0; z-index: 2; background: #e8f0e3; font-weight: 600; }
-.plan-sheet tbody td:first-child, .plan-sheet thead th:first-child {
-  position: sticky; left: 0; background: #fff; z-index: 1; }
-.plan-sheet thead th:first-child { z-index: 3; background: #e8f0e3; }
+.plan-sheet tbody td:nth-child(-n+2), .plan-sheet thead th:nth-child(-n+2) {
+  position: sticky; background: #fff; z-index: 1; }
+.plan-sheet tbody td:first-child, .plan-sheet thead th:first-child { left: 0; }
+.plan-sheet tbody td:nth-child(2), .plan-sheet thead th:nth-child(2) { left: 48px; }
+.plan-sheet thead th:nth-child(-n+2) { z-index: 3; background: #e8f0e3; }
 .plan-sheet tbody tr:hover td { background: #f1f8e9; }
-.plan-sheet tbody tr:hover td:first-child { background: #f1f8e9; }
 .plan-sheet td { white-space: nowrap; }
+.plan-sheet td.plan-sheet-img, .plan-sheet th.plan-sheet-img { padding: 2px 6px; }
 """
+IMAGE_COLUMN = {"name": "image", "label": "", "field": "image", "align": "center", "sortable": False,
+                "classes": "plan-sheet-img", "headerClasses": "plan-sheet-img",
+                "style": "width:48px;min-width:48px;max-width:48px",
+                "headerStyle": "width:48px;min-width:48px;max-width:48px"}
+
+
+def image_urls(rows: list[dict]) -> dict[tuple[str, str], str | None]:
+    """URL de l'illustration de chaque (culture, variété), comme dans Récoltes (None si aucune)."""
+    catalog = ImageCatalog()
+    images: dict[tuple[str, str], str | None] = {}
+    error_notified = False
+    for row in rows:
+        key = (row.get("crop") or "", row.get("variety") or "")
+        if key in images:
+            continue
+        try:
+            image = catalog.display_image(*key)
+            images[key] = f"/illustrations_potager/{quote(image)}" if image else None
+        except ImageMappingError as exc:
+            images[key] = None
+            if not error_notified:
+                notify_error(exc)
+                error_notified = True
+    return images
 
 
 def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callable[[int], object]) -> None:
@@ -42,15 +68,21 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
         ).props("flat no-caps dense")
         ui.label("Clique sur un en-tête pour trier, sur une ligne pour modifier la série."
                  ).classes("text-xs text-grey-7")
+    images = image_urls(rows)
+    table_rows = plan_sheet.table_rows(rows, keys)
+    for source, item in zip(rows, table_rows):
+        item["image"] = images.get((source.get("crop") or "", source.get("variety") or ""))
     table = ui.table(
-        columns=plan_sheet.table_columns(keys), rows=plan_sheet.table_rows(rows, keys),
+        columns=[IMAGE_COLUMN, *plan_sheet.table_columns(keys)], rows=table_rows,
         row_key="planting_id", pagination={"rowsPerPage": 0},
     ).props("dense flat bordered hide-pagination").classes("plan-sheet w-full").mark("plan-sheet")
     table.add_slot("body", """
       <q-tr :props="props" class="cursor-pointer"
             @click="$parent.$emit('rowclick', props.row.planting_id)">
         <q-td v-for="col in props.cols" :key="col.name" :props="props">
-          {{ props.row[col.name + '__fr'] }}
+          <img v-if="col.name === 'image'" :src="props.row.image || undefined" alt=""
+               v-show="props.row.image" style="width:32px;height:32px;object-fit:contain;display:block" />
+          <template v-else>{{ props.row[col.name + '__fr'] }}</template>
         </q-td>
       </q-tr>""")
     table.on("rowclick", lambda e: on_open(int(e.args)))
