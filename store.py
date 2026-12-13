@@ -1363,7 +1363,7 @@ class Store:
         rows = [dict(r) for r in con.execute(f"{self._TASK_SQL} {where}", args)]
         for t in rows:
             plantings = con.execute("""
-                SELECT p.planting_id, cr.crop || ' — ' || v.variety AS label
+                SELECT p.planting_id, cr.crop || ' — ' || v.variety AS label, cr.crop AS crop, v.variety AS variety
                 FROM planting_task pt JOIN planting p USING (planting_id)
                 JOIN variety v USING (variety_id) JOIN crop cr USING (crop_id)
                 WHERE pt.task_id=? ORDER BY cr.crop COLLATE NOCASE, p.planting_id""",
@@ -1376,6 +1376,8 @@ class Store:
             items = locations if t["kind"] == "location" else plantings
             t["planting_ids"] = [r["planting_id"] for r in plantings]
             t["location_ids"] = [r["location_id"] for r in locations]
+            t["series"] = [{"planting_id": r["planting_id"], "crop": r["crop"], "variety": r["variety"]}
+                           for r in plantings]
             t["target_labels"] = [r["label"] for r in items]
             t["targets"] = ", ".join(t["target_labels"])
         return rows

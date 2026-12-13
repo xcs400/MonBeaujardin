@@ -14,6 +14,17 @@ Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (ra
 - Les tâches de semis/plantation (types 1, 2, 3) définissent les dates d'une série : elles se **reportent** mais ne se **suppriment** pas ici.
 - Les tâches liées de Qrop (`link_task_id`) suivent automatiquement un report, grâce aux déclencheurs SQL existants.
 
+## Onglet « Calendrier » (vue globale)
+
+Deux onglets sous le titre : **Liste** (vue ci-dessus) et **Calendrier**.
+
+- Vues **Semaine** (7 jours ; empilés en portrait) et **Mois** (grille de semaines complètes), navigation ‹ › et « Aujourd'hui ».
+- Seules les tâches **planifiées** (non faites) y figurent, à leur date prévue ; celles en retard ont un contour rouge.
+- Chaque tâche : **icône du type** (arroser, semis, plantation, récolte… couleur par type), **photo du légume** (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue semaine le nom des cultures. Info-bulle : type, méthode, séries, description.
+- **Légende** sous le calendrier : icône ↔ type de tâche, pour les types présents sur la période.
+- Clic sur une tâche : formulaire d'édition ; clic sur un numéro de jour (ou « +N autres ») : vue semaine de ce jour.
+- Dans la **Liste**, le type de tâche n'est plus répété sur chaque ligne (il figure déjà dans l'en-tête du groupe) : on voit la méthode/l'outil, sinon directement la série.
+
 ## Raccourcis (hors champs de saisie)
 
 | Touche | Action |
@@ -31,7 +42,7 @@ Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (ra
 
 - `task_logic.py` : logique pure (semaines, statuts, filtres, règle de suppression).
 - `store.py` : `list_tasks`, `get_task`, `save_task`, `set_task_done`, `shift_task`, `delete_task` (toutes les écritures via `Store.write()`, schéma inchangé).
-- `views_tasks.py` : interface NiceGUI.
+- `views_tasks.py` : interface NiceGUI (liste + calendrier) ; la logique du calendrier (grilles semaine/mois, icônes, légende) est dans `task_logic.py`.
 - Tests : `test_tasks.py` et la fin de `test_ui.py`.
 
 ## Non inclus (suite possible)

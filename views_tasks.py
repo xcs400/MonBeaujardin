@@ -10,6 +10,7 @@ import appstate
 import task_logic
 from store import QropError
 from ui_kit import confirm, notify_error, page_frame, require_db, serie_label
+from views_plan import image_urls
 
 STATUS_ICON = {task_logic.DONE: ("check_circle", "positive", "Faite — cliquer pour annuler"),
                task_logic.TODO: ("radio_button_unchecked", "grey-7", "À faire — cliquer pour marquer faite aujourd'hui"),
@@ -28,7 +29,7 @@ def render() -> None:
             return
         y, w = task_logic.iso_week()
         view = {"year": y, "week": w, "search": "", "done": True, "todo": True, "late": True,
-                "sel": None, "open": set(), "shown": []}
+                "sel": None, "open": set(), "shown": [], "tab": "liste"}
 
         def act(fn, *args) -> bool:
             if not store.writable:
@@ -89,16 +90,22 @@ def render() -> None:
                     f"background:{t.get('color') or '#66bb6a'}")
                 with ui.column().classes("gap-0 grow min-w-0 cursor-pointer").on(
                         "click", lambda tid=t["task_id"]: open_dialog(tid)):
-                    title = " · ".join(x for x in (t["type"], t["method"], t["implement"]) if x)
-                    ui.label(title).classes("font-medium truncate")
-                    n = len(t["target_labels"])
+                    # Le type est déjà dans l'en-tête du groupe : on ne le répète pas dans chaque ligne.
+                    how = " · ".join(x for x in (t["method"], t["implement"]) if x)
+                    labels = t["target_labels"]
+                    n = len(labels)
+                    expanded = n <= 1 or t["task_id"] in view["open"]
+                    if how:
+                        ui.label(how).classes("font-medium truncate")
                     if t["description"]:
                         ui.label(t["description"]).classes("text-xs text-grey-7 truncate")
-                    if n <= 1 or t["task_id"] in view["open"]:
-                        for lab in t["target_labels"]:
-                            ui.label(lab).classes("text-xs text-grey-8")
-                    else:
-                        ui.label(f"{t['target_labels'][0]} (+{n - 1})").classes("text-xs text-grey-8")
+                    shown_labels = labels if expanded else labels[:1]
+                    for i, lab in enumerate(shown_labels):
+                        main = not how and i == 0                 # sans méthode ni outil, la série devient le titre
+                        suffix = f" (+{n - 1})" if (not expanded and i == 0 and n > 1) else ""
+                        ui.label(lab + suffix).classes("font-medium truncate" if main else "text-xs text-grey-8")
+                    if not how and not labels:
+                        ui.label(t["type"]).classes("font-medium truncate")
                 if len(t["target_labels"]) > 1:
                     ui.button(icon="unfold_less" if t["task_id"] in view["open"] else "unfold_more",
                               on_click=lambda tid=t["task_id"]: toggle_details(tid)).props(
@@ -171,46 +178,173 @@ def render() -> None:
                 content.refresh()
             return handler
 
-        with ui.row().classes("w-full items-center gap-2 no-print"):
-            ui.label("Calendrier des tâches").classes("text-2xl font-bold")
-            ui.space()
-            ui.button(icon="chevron_left", on_click=lambda: step(-1)).props("flat round dense")
-            ui.label("Semaine")
-            week_in = ui.number(value=view["week"], format="%d", min=1, max=53).props(
-                "dense outlined").classes("w-20")
-            year_in = ui.number(value=view["year"], format="%d", min=1900, max=2200).props(
-                "dense outlined").classes("w-24")
-            ui.button(icon="chevron_right", on_click=lambda: step(1)).props("flat round dense")
-            ui.button("Aujourd'hui", on_click=lambda: set_week(*task_logic.iso_week())).props("flat no-caps")
-            range_label = ui.label().classes("text-grey-7")
-        with ui.row().classes("w-full items-center gap-2 no-print"):
-            search = ui.input(placeholder="Rechercher un type, une série…").props(
-                "dense outlined clearable").classes("w-72")
-            search.on_value_change(lambda e: (view.update(search=e.value or ""), content.refresh()))
-            cbs = {"done": ui.checkbox("Faites", value=True, on_change=flag("done")),
-                   "todo": ui.checkbox("À faire", value=True, on_change=flag("todo")),
-                   "late": ui.checkbox("En retard", value=True, on_change=flag("late"))}
-            ui.space()
-            ui.button(icon="print", on_click=lambda: ui.run_javascript("window.print()")).props(
-                "flat round").tooltip("Imprimer")
-            new_btn = ui.button("Ajouter une tâche", icon="add", on_click=lambda: open_dialog(None)).props(
-                "color=primary")
-            if not store.writable:
-                new_btn.disable()
+        def refresh_views() -> None:
+            content.refresh()
+            calendar_view.refresh()
 
-        def on_number(key: str):
-            def handler(e) -> None:
-                if e.value is None:
-                    return
-                if key == "week":
-                    set_week(view["year"], int(e.value))
-                else:
-                    set_week(int(e.value), view["week"])
-            return handler
+        def on_tab(e) -> None:
+            view["tab"] = e.value
+            list_box.set_visibility(e.value == "liste")
+            cal_box.set_visibility(e.value == "calendrier")
+            (content if e.value == "liste" else calendar_view).refresh()
 
-        week_in.on_value_change(on_number("week"))
-        year_in.on_value_change(on_number("year"))
-        content()
+        ui.label("Calendrier des tâches").classes("text-2xl font-bold")
+        with ui.tabs(value="liste", on_change=on_tab).props("dense no-caps").classes("no-print"):
+            ui.tab("liste", "Liste", icon="checklist").mark("tasks-tab-liste")
+            ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("tasks-tab-calendrier")
+        list_box = ui.column().classes("w-full gap-2")
+        cal_box = ui.column().classes("w-full gap-2")
+        cal_box.set_visibility(False)
+
+        # ------------------------------------------------------------ calendrier global
+        cal = {"mode": "week", "anchor": date.today().isoformat()}
+
+        def cal_go(mode: str | None = None, anchor: str | None = None, delta: int = 0) -> None:
+            if mode:
+                cal["mode"] = mode
+                mode_tg.set_value(mode)
+            cal["anchor"] = (task_logic.shift_anchor(cal["mode"], anchor or cal["anchor"], delta)
+                             if delta else (anchor or cal["anchor"]))
+            calendar_view.refresh()
+
+        def entry(t: dict, images: dict, compact: bool) -> None:
+            icon, color = task_logic.icon_for(t["task_type_id"])
+            late = task_logic.status(t) == task_logic.LATE
+            series = task_logic.distinct_series(t)
+            how = " · ".join(x for x in (t["method"], t["implement"]) if x)
+            names = ", ".join(dict.fromkeys(s["crop"] for s in series)) or ", ".join(t["target_labels"])
+            tip = " — ".join(x for x in (t["type"], how) if x)
+            tip += ("\n" + "\n".join(t["target_labels"]) if t["target_labels"] else "")
+            tip += ("\n" + t["description"] if t["description"] else "")
+            tip += "\n(en retard)" if late else ""
+            box = ui.row().classes("items-center no-wrap gap-1 rounded cursor-pointer").style(
+                f"border-left:3px solid {color};background:{color}1f;padding:2px 4px;max-width:100%"
+                + (";outline:1px solid #e53935" if late else ""))
+            box.props(f'data-task-id={t["task_id"]}').mark("task-cal-entry")
+            box.on("click", lambda tid=t["task_id"]: open_dialog(tid))
+            with box:
+                ui.icon(icon).style(f"color:{color};font-size:{16 if compact else 22}px;flex:none")
+                limit = 1 if compact else 3
+                for s in series[:limit]:
+                    url = images.get((s.get("crop") or "", s.get("variety") or ""))
+                    if url:
+                        ui.image(url).classes("w-5 h-5 shrink-0 object-contain" if compact
+                                              else "w-8 h-8 shrink-0 object-contain")
+                if len(series) > limit:
+                    ui.label(f"+{len(series) - limit}").classes("text-xs text-grey-8")
+                if not compact:
+                    ui.label(names or t["type"]).classes("text-xs min-w-0 truncate")
+            box.tooltip(tip)
+
+        @ui.refreshable
+        def calendar_view() -> None:
+            mode, anchor = cal["mode"], cal["anchor"]
+            start, end = task_logic.calendar_range(mode, anchor)
+            period.set_text(task_logic.period_label(mode, anchor))
+            by_day = task_logic.planned_by_day(store.list_tasks(start, end), start, end)
+            planned = [t for items in by_day.values() for t in items]
+            images = image_urls([s for t in planned for s in t["series"]]) if planned else {}
+            today = date.today().isoformat()
+            compact = mode == "month"
+            weeks = task_logic.month_weeks(anchor) if compact else [task_logic.week_days(anchor)]
+            month = anchor[:7]
+            if compact:
+                with ui.element("div").classes("w-full").style("display:grid;gap:4px;min-width:0;"
+                                                              "grid-template-columns:repeat(7,minmax(0,1fr))"):
+                    for name in task_logic.WEEKDAYS_FR:
+                        ui.label(name).classes("text-xs text-grey-7 text-center font-medium")
+            for days in weeks:
+                grid = ui.element("div").classes("w-full" if compact else "w-full grid grid-cols-1 sm:grid-cols-7 gap-1")
+                if compact:
+                    grid.style("display:grid;gap:4px;grid-template-columns:repeat(7,minmax(0,1fr))")
+                with grid:
+                    for i, day in enumerate(days):
+                        items = by_day.get(day, [])
+                        faded = compact and not day.startswith(month)
+                        cell = ui.column().classes("gap-1 p-1 rounded border border-grey-4 w-full").style(
+                            f"min-height:{86 if compact else 120}px;min-width:0"
+                            + (";opacity:.45" if faded else ""))
+                        cell.mark("task-cal-day").props(f"data-day={day}")
+                        if day == today:
+                            cell.classes("bg-green-1")
+                        with cell:
+                            d = date.fromisoformat(day)
+                            head = f"{d.day}" if compact else f"{task_logic.WEEKDAYS_FR[i]} {d.day:02d}/{d.month:02d}"
+                            ui.label(head).classes("text-xs font-bold cursor-pointer" + (
+                                " text-green-9" if day == today else " text-grey-8")).on(
+                                "click", lambda day=day: cal_go("week", day))
+                            cap = 6 if compact else len(items)
+                            for t in items[:cap]:
+                                entry(t, images, compact)
+                            if len(items) > cap:
+                                ui.label(f"+{len(items) - cap} autres").classes(
+                                    "text-xs text-grey-7 cursor-pointer").on(
+                                    "click", lambda day=day: cal_go("week", day))
+            if not planned:
+                ui.label("Aucune tâche planifiée sur cette période.").classes("text-grey-7 p-2")
+            else:                                                       # légende des icônes
+                with ui.row().classes("items-center gap-3 pt-2").mark("task-cal-legend"):
+                    ui.label("Légende :").classes("text-xs text-grey-7")
+                    for _tid, name, icon, color in task_logic.legend_for(planned):
+                        with ui.row().classes("items-center no-wrap gap-1"):
+                            ui.icon(icon).style(f"color:{color};font-size:20px")
+                            ui.label(name).classes("text-xs")
+                    with ui.row().classes("items-center no-wrap gap-1"):
+                        ui.element("span").style("width:16px;height:12px;outline:1px solid #e53935;border-radius:2px")
+                        ui.label("en retard").classes("text-xs")
+
+        with cal_box:
+            with ui.row().classes("w-full items-center gap-2 no-print"):
+                mode_tg = ui.toggle({"week": "Semaine", "month": "Mois"}, value=cal["mode"],
+                                    on_change=lambda e: cal_go(e.value)).mark("task-cal-mode")
+                ui.space()
+                ui.button(icon="chevron_left", on_click=lambda: cal_go(delta=-1)).props("flat round dense").mark("task-cal-prev")
+                period = ui.label().classes("text-lg font-medium min-w-[12rem] text-center")
+                ui.button(icon="chevron_right", on_click=lambda: cal_go(delta=1)).props("flat round dense").mark("task-cal-next")
+                ui.button("Aujourd'hui", on_click=lambda: cal_go(anchor=date.today().isoformat())
+                          ).props("flat no-caps")
+            calendar_view()
+
+        with list_box:
+            with ui.row().classes("w-full items-center gap-2 no-print"):
+                ui.space()
+                ui.button(icon="chevron_left", on_click=lambda: step(-1)).props("flat round dense")
+                ui.label("Semaine")
+                week_in = ui.number(value=view["week"], format="%d", min=1, max=53).props(
+                    "dense outlined").classes("w-20")
+                year_in = ui.number(value=view["year"], format="%d", min=1900, max=2200).props(
+                    "dense outlined").classes("w-24")
+                ui.button(icon="chevron_right", on_click=lambda: step(1)).props("flat round dense")
+                ui.button("Aujourd'hui", on_click=lambda: set_week(*task_logic.iso_week())).props("flat no-caps")
+                range_label = ui.label().classes("text-grey-7")
+            with ui.row().classes("w-full items-center gap-2 no-print"):
+                search = ui.input(placeholder="Rechercher un type, une série…").props(
+                    "dense outlined clearable").classes("w-72")
+                search.on_value_change(lambda e: (view.update(search=e.value or ""), content.refresh()))
+                cbs = {"done": ui.checkbox("Faites", value=True, on_change=flag("done")),
+                       "todo": ui.checkbox("À faire", value=True, on_change=flag("todo")),
+                       "late": ui.checkbox("En retard", value=True, on_change=flag("late"))}
+                ui.space()
+                ui.button(icon="print", on_click=lambda: ui.run_javascript("window.print()")).props(
+                    "flat round").tooltip("Imprimer")
+                new_btn = ui.button("Ajouter une tâche", icon="add", on_click=lambda: open_dialog(None)).props(
+                    "color=primary")
+                if not store.writable:
+                    new_btn.disable()
+
+            def on_number(key: str):
+                def handler(e) -> None:
+                    if e.value is None:
+                        return
+                    if key == "week":
+                        set_week(view["year"], int(e.value))
+                    else:
+                        set_week(int(e.value), view["week"])
+                return handler
+
+            week_in.on_value_change(on_number("week"))
+            year_in.on_value_change(on_number("year"))
+            content()
 
         # ------------------------------------------------------------ dialogue
         def default_date() -> str:
@@ -225,7 +359,7 @@ def render() -> None:
             task = store.get_task(task_id) if task_id is not None else None
             if task_id is not None and task is None:
                 ui.notify("Cette tâche n'existe plus.", type="warning")
-                content.refresh()
+                refresh_views()
                 return
             editing = task is not None
             kind = task["kind"] if task else "planting"
@@ -360,7 +494,7 @@ def render() -> None:
                     notify_error(e)
                     return
                 dlg.close()
-                content.refresh()
+                refresh_views()
 
             type_sel.on_value_change(on_type)
             method_sel.on_value_change(on_method)
@@ -387,7 +521,7 @@ def render() -> None:
             return next((t for t in view["shown"] if t["task_id"] == view["sel"]), None)
 
         def on_key(e) -> None:
-            if not e.action.keydown:
+            if not e.action.keydown or view["tab"] != "liste":
                 return
             name = (e.key.name or "").lower()
             t = selected_task()
@@ -414,7 +548,7 @@ def render() -> None:
                     act(toggle_done, t["task_id"], bool(t["completed_date"]))
 
         def on_ctrl_key(e) -> None:
-            if not e.action.keydown or not (e.modifiers.ctrl or e.modifiers.alt):
+            if not e.action.keydown or not (e.modifiers.ctrl or e.modifiers.alt) or view["tab"] != "liste":
                 return
             name = (e.key.name or "").lower()
             if name == "n":

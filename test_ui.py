@@ -985,3 +985,89 @@ async def test_plan_sheet_resets_old_saved_columns_to_include_weeks(user: User, 
     await user.should_see("Excel (.xlsx)")
     names = [c["name"] for c in next(iter(user.find(marker="plan-sheet").elements)).columns]
     assert "planting_week" in names and "sowing_week" in names
+
+
+# ---------------------------------------------------------------- calendrier des tâches : onglet Calendrier
+def planned_today(db, *specs):
+    """Crée des tâches planifiées aujourd'hui (type, indices de séries) : indépendant du contenu de la base."""
+    from datetime import date as _d
+    from store import Store
+    store = Store(db)
+    pids = [r[0] for r in q(db, "SELECT planting_id FROM planting ORDER BY planting_id LIMIT 4")]
+    return [store.save_task({"task_type_id": tid, "assigned_date": _d.today().isoformat(),
+                             "planting_ids": [pids[i] for i in idx]}) for tid, idx in specs]
+
+
+def cal_entries(user: User) -> dict[int, ui.element]:
+    try:
+        return {int(e.props["data-task-id"]): e for e in user.find(marker="task-cal-entry").elements}
+    except AssertionError:                                   # aucune tâche affichée sur la période
+        return {}
+
+
+async def test_tasks_list_rows_do_not_repeat_the_group_type(user: User, db):
+    type_name = q(db, "SELECT type FROM task_type WHERE task_type_id=6")[0][0]
+    planned_today(db, (6, [0]))
+    await user.open("/taches")
+    await user.should_see(type_name)
+    labels = [l.text for l in user.find(kind=ui.label).elements]
+    assert labels.count(type_name) == 1                                    # l'en-tête de groupe, une seule fois
+    assert not any(t.startswith(f"{type_name} ·") or t.startswith(f"{type_name} (") for t in labels)
+
+
+async def test_tasks_calendar_tab_shows_only_planned_tasks_with_icons_and_legend(user: User, db, monkeypatch):
+    from datetime import date as _d
+    from store import Store
+    from task_logic import calendar_range, planned_by_day
+    import views_plan
+
+    class ImageCatalogStub:
+        def display_image(self, crop: str, variety: str):
+            return "photo.png"
+
+    monkeypatch.setattr(views_plan, "ImageCatalog", ImageCatalogStub)
+    t_water, t_sow, t_done = planned_today(db, (6, [0]), (1, [1, 2]), (6, [3]))
+    today = _d.today().isoformat()
+    Store(db).set_task_done(t_done, today)
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    entries = cal_entries(user)
+    assert t_water in entries and t_sow in entries and t_done not in entries       # la tâche faite n'apparaît pas
+    start, end = calendar_range("week", today)
+    expected = {t["task_id"] for items in planned_by_day(Store(db).list_tasks(start, end), start, end).values()
+                for t in items}
+    assert set(entries) == expected
+    descendants = list(entries[t_sow].descendants())
+    assert any(isinstance(e, ui.image) for e in descendants)                        # photo du légume
+    assert [e.props["name"] for e in descendants if isinstance(e, ui.icon)] == ["grain"]   # icône du type
+    legend = next(iter(user.find(marker="task-cal-legend").elements))
+    assert {"water_drop", "grain"} <= {e.props["name"] for e in legend.descendants() if isinstance(e, ui.icon)}
+
+
+async def test_tasks_calendar_month_view_and_navigation(user: User, db):
+    from datetime import date as _d
+    (tid,) = planned_today(db, (6, [0]))
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    next(iter(user.find(marker="task-cal-mode").elements)).set_value("month")
+    await until(lambda: len(list(user.find(marker="task-cal-day").elements)) >= 28)
+    days = {e.props["data-day"] for e in user.find(marker="task-cal-day").elements}
+    assert _d.today().isoformat() in days and len(days) % 7 == 0
+    assert tid in cal_entries(user)
+    for _ in range(2):                                   # deux mois plus tard : la tâche d'aujourd'hui n'y est plus
+        user.find(marker="task-cal-next").click()
+    await until(lambda: tid not in cal_entries(user))
+    user.find(marker="task-cal-prev").click()
+    user.find(marker="task-cal-prev").click()
+    await until(lambda: tid in cal_entries(user))
+
+
+async def test_tasks_calendar_entry_click_opens_the_task_dialog(user: User, db):
+    (tid,) = planned_today(db, (6, [0]))
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    user.find(marker="task-cal-entry").click()
+    await user.should_see("Modifier la tâche")
