@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
 from nicegui import app, ui
 
 import appstate
-from store import REFS, QropError, Store
+from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, QropError, Store
 from ui_kit import confirm, notify_error, page_frame
 from variety_images import ImageCatalog, ImageMappingError
 
@@ -404,22 +406,118 @@ def variety_images_tab() -> Callable[[int], None] | None:
 def general_tab() -> None:
     store = appstate.STORE
     cfg = appstate.CFG
+    database_suffixes = {".db", ".sqlite", ".sqlite3"}
 
-    def apply_path() -> None:
-        p = path_in.value.strip().strip('"')
-        if err := Store.check_file(p):
+    def database_paths() -> list[Path]:
+        paths = []
+        if store.path and store.path.is_file():
+            paths.append(store.path)
+        if DATABASE_IMPORT_DIR.is_dir():
+            paths.extend(sorted(
+                (path for path in DATABASE_IMPORT_DIR.iterdir()
+                 if path.is_file() and path.suffix.lower() in database_suffixes),
+                key=lambda path: path.name.lower(),
+            ))
+        valid = []
+        seen: set[Path] = set()
+        for path in paths:
+            resolved = path.resolve()
+            if resolved not in seen and not Store.check_file(path):
+                seen.add(resolved)
+                valid.append(path)
+        return valid
+
+    def database_options() -> dict[str, Path]:
+        options = {}
+        for path in database_paths():
+            name = path.name
+            if name in options:
+                stem, suffix = path.stem, path.suffix
+                name = f"{stem} (importée){suffix}"
+                index = 2
+                while name in options:
+                    name = f"{stem} (importée {index}){suffix}"
+                    index += 1
+            options[name] = path
+        return options
+
+    options = database_options()
+    current_name = next((name for name, path in options.items() if path == store.path), None)
+
+    def apply_database() -> None:
+        path = database_options().get(database_select.value)
+        if path is None:
+            ui.notify("Sélectionne une base disponible.", type="negative")
+            return
+        if err := Store.check_file(path):
             ui.notify(err, type="negative")
             return
-        appstate.use_database(p)
-        ui.notify("Base sélectionnée.", type="positive")
+        appstate.use_database(str(path))
+        ui.notify(f"Base sélectionnée : {path.name}.", type="positive")
         ui.navigate.reload()
+
+    async def import_database(event) -> None:
+        filename = event.file.name.replace("\\", "/").rsplit("/", 1)[-1]
+        suffix = Path(filename).suffix.lower()
+        if suffix not in database_suffixes:
+            ui.notify("Choisis un fichier .db, .sqlite ou .sqlite3.", type="negative")
+            return
+
+        temp_path: Path | None = None
+        try:
+            DATABASE_IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(
+                mode="wb", prefix=".upload-", suffix=".tmp",
+                dir=DATABASE_IMPORT_DIR, delete=False,
+            ) as temp:
+                temp_path = Path(temp.name)
+                temp.write(await event.file.read())
+            if err := Store.check_file(temp_path):
+                ui.notify(err, type="negative")
+                return
+
+            existing_names = {path.name for path in DATABASE_IMPORT_DIR.iterdir()}
+            if store.path:
+                existing_names.add(store.path.name)
+            stem, suffix = Path(filename).stem, Path(filename).suffix
+            imported_name = filename
+            index = 2
+            while imported_name in existing_names:
+                imported_name = f"{stem}-{index}{suffix}"
+                index += 1
+            destination = DATABASE_IMPORT_DIR / imported_name
+            temp_path.replace(destination)
+            temp_path = None
+        except OSError as exc:
+            notify_error(exc)
+            return
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+        database_select.options = {
+            name: name for name in database_options()
+        }
+        database_select.update()
+        ui.notify(f"Base importée : {destination.name}. Sélectionne-la pour l'utiliser.",
+                  type="positive")
 
     with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
         ui.label("Base de données Qrop").classes("text-lg font-medium")
-        path_in = ui.input("Chemin du fichier (.db / .sqlite)", value=str(store.path or "")
-                           ).props("outlined dense").classes("w-full")
-        path_in.on("keydown.enter", apply_path)
-        ui.button("Utiliser cette base", icon="check", on_click=apply_path)
+        ui.label(f"Base actuelle : {store.path.name if store.path else '— aucune —'}")
+        database_select = ui.select(
+            {name: name for name in options},
+            label="Base à utiliser",
+            value=current_name,
+        ).props("outlined dense").classes("w-full")
+        with ui.row().classes("w-full items-center gap-3"):
+            ui.button("Utiliser cette base", icon="check", on_click=apply_database
+                      ).set_enabled(bool(options))
+            ui.upload(
+                label="Importer une base (.db / .sqlite)",
+                max_file_size=100 * 1024 * 1024,
+                on_upload=import_database,
+            ).props("accept=.db,.sqlite,.sqlite3").classes("grow")
         if store.available:
             ver = store.schema_version
             ui.label(f"Version du schéma : {ver}" + ("  ✓" if ver == 19 else "  ⚠ (19 attendu)"
@@ -450,11 +548,30 @@ def backups_tab() -> None:
                 "color=primary").set_enabled(store.available)
             items = store.list_backups()
             if items:
-                ui.table(columns=[{"name": k, "label": k.capitalize(), "field": k, "align": "left"}
-                                  for k in ("date", "nom", "taille")], rows=items, row_key="nom"
-                         ).props("flat bordered dense").classes("w-full")
+                table = ui.table(
+                    columns=[{"name": k, "label": k.capitalize(), "field": k, "align": "left"}
+                             for k in ("date", "nom", "taille")]
+                    + [{"name": "download", "label": "", "field": "nom"}],
+                    rows=items, row_key="nom",
+                ).props("flat bordered dense").classes("w-full")
+                table.add_slot("body-cell-download", """
+                    <q-td :props="props">
+                      <q-btn flat dense round icon="download"
+                             @click="$parent.$emit('download', props.row.nom)">
+                        <q-tooltip>Télécharger cette sauvegarde</q-tooltip>
+                      </q-btn>
+                    </q-td>
+                """)
+                table.on("download", lambda e: download_backup(e.args))
             else:
                 ui.label("Aucune sauvegarde pour l'instant.").classes("text-grey-7")
+
+    def download_backup(name: str) -> None:
+        backup = next((item for item in store.list_backups() if item["nom"] == name), None)
+        if backup is None:
+            ui.notify("Cette sauvegarde n'est plus disponible.", type="negative")
+            return
+        ui.download(BACKUP_DIR / backup["nom"], backup["nom"], "application/octet-stream")
 
     def now() -> None:
         try:

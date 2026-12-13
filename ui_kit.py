@@ -167,7 +167,7 @@ def page_frame(active: str):
             name = store.path.name if store.path else "— aucune —"
             with ui.row().classes("items-center gap-1"):
                 ui.icon("storage", size="sm")
-                ui.label(name).classes("font-medium break-all").tooltip(str(store.path or ""))
+                ui.label(name).classes("font-medium break-all")
             if store.status:
                 ui.badge("lecture seule" if store.available else "non sélectionnée",
                          color="orange" if store.available else "red")
