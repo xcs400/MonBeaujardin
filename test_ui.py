@@ -924,7 +924,10 @@ async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, 
     assert {r["planting_id"] for r in table.rows} == {r["planting_id"] for r in expected}
     assert table.columns[0]["name"] == "image"                       # image en 1re colonne
     assert [c["label"] for c in table.columns][1:3] == ["Culture", "Variété"]
-    assert any(r["planting_date__fr"].count("/") == 2 for r in table.rows)
+    assert any(r["planting_date__fr"].count("/") == 1 for r in table.rows)         # JJ/MM, sans l'année
+    assert all(r["planting_week__fr"].startswith("S") for r in table.rows if r["planting_date"])
+    names = [c["name"] for c in table.columns]
+    assert names.index("planting_week") == names.index("planting_date") + 1
     user.find(marker="plan-tab-calendrier").click()
     await user.should_see("Fais glisser le planning")
 
@@ -970,3 +973,15 @@ async def test_plan_sheet_shows_variety_images_in_first_column(user: User, db, m
     assert all(r["image"] == "/illustrations_potager/test%20image.png" for r in table.rows if r["crop"] != "Ail")
     assert all(r["image"] is None for r in table.rows if r["crop"] == "Ail")
     assert "<img" in table.slots["body"].template and "plan-sheet-img" in table.columns[0]["classes"]
+
+
+async def test_plan_sheet_resets_old_saved_columns_to_include_weeks(user: User, db):
+    from nicegui import app
+    await user.open("/plan")
+    app.storage.user["plan_sheet_columns"] = ["crop", "planting_date"]       # préférence d'avant les semaines
+    app.storage.user.pop("plan_sheet_columns_version", None)
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()
+    await user.should_see("Excel (.xlsx)")
+    names = [c["name"] for c in next(iter(user.find(marker="plan-sheet").elements)).columns]
+    assert "planting_week" in names and "sowing_week" in names

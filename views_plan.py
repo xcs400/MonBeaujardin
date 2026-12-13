@@ -56,6 +56,15 @@ def image_urls(rows: list[dict]) -> dict[tuple[str, str], str | None]:
     return images
 
 
+def saved_sheet_columns() -> list[str]:
+    """Colonnes mémorisées de l'utilisateur ; réinitialisées quand de nouvelles colonnes par défaut apparaissent."""
+    storage = app.storage.user
+    if storage.get("plan_sheet_columns_version") != plan_sheet.COLUMNS_VERSION:
+        storage["plan_sheet_columns"] = list(plan_sheet.DEFAULT_VISIBLE)
+        storage["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
+    return plan_sheet.sanitize_columns(storage.get("plan_sheet_columns") or plan_sheet.DEFAULT_VISIBLE)
+
+
 def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callable[[int], object]) -> None:
     """Onglet « Tableur » : les séries filtrées en tableau triable, exportable, éditable au clic."""
     rows = plan_sheet.sheet_rows(shown)
@@ -511,8 +520,7 @@ def render() -> None:
             "finished": False,
             "sort": sort,
             "tab": "calendrier",
-            "columns": plan_sheet.sanitize_columns(
-                app.storage.user.get("plan_sheet_columns") or plan_sheet.DEFAULT_VISIBLE),
+            "columns": saved_sheet_columns(),
         }
         ui.add_css(SHEET_CSS)
 
@@ -688,6 +696,7 @@ def render() -> None:
                 columns_select.set_value(view["columns"])
                 return
             app.storage.user["plan_sheet_columns"] = view["columns"]
+            app.storage.user["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
             content.refresh()
 
         with ui.row().classes("w-full items-center gap-2 no-print"):

@@ -13,9 +13,13 @@ COLUMNS: list[tuple[str, str, str, bool]] = [
     ("type_label", "Type", "text", True),
     ("greenhouse", "Serre", "text", False),
     ("sowing_date", "Semis", "date", True),
+    ("sowing_week", "Sem. semis", "week", True),
     ("planting_date", "Plantation", "date", True),
+    ("planting_week", "Sem. plantation", "week", True),
     ("beg_harvest_date", "Début récolte", "date", True),
+    ("beg_harvest_week", "Sem. début récolte", "week", True),
     ("end_harvest_date", "Fin récolte", "date", True),
+    ("end_harvest_week", "Sem. fin récolte", "week", True),
     ("length", "Longueur (m)", "num1", True),
     ("rows", "Rangs", "int", True),
     ("emplacements", "Emplacements", "text", True),
@@ -41,6 +45,10 @@ LABELS = {k: label for k, label, _, _ in COLUMNS}
 KINDS = {k: kind for k, _, kind, _ in COLUMNS}
 DEFAULT_VISIBLE = [k for k, _, _, shown in COLUMNS if shown]
 NUMERIC = {"int", "num1", "num2"}
+# colonne « semaine » → colonne date dont elle dérive (la valeur brute est la date : le tri reste chronologique)
+WEEK_SOURCE = {"sowing_week": "sowing_date", "planting_week": "planting_date",
+               "beg_harvest_week": "beg_harvest_date", "end_harvest_week": "end_harvest_date"}
+COLUMNS_VERSION = 2        # à incrémenter quand de nouvelles colonnes par défaut doivent remplacer les préférences
 
 
 def fr_date(iso: str | None) -> str:
@@ -49,6 +57,22 @@ def fr_date(iso: str | None) -> str:
         return ""
     y, m, d = str(iso)[:10].split("-")
     return f"{d}/{m}/{y}"
+
+
+def fr_day_month(iso: str | None) -> str:
+    """AAAA-MM-JJ → JJ/MM (sans l'année ; vide si absent)."""
+    if not iso:
+        return ""
+    _, m, d = str(iso)[:10].split("-")
+    return f"{d}/{m}"
+
+
+def week_label(iso: str | None) -> str:
+    """AAAA-MM-JJ → « S12 » (numéro de semaine ISO ; vide si absent)."""
+    if not iso:
+        return ""
+    from datetime import date
+    return f"S{date.fromisoformat(str(iso)[:10]).isocalendar().week}"
 
 
 def fr_number(value, decimals: int) -> str:
@@ -70,6 +94,8 @@ def sheet_rows(rows: list[dict]) -> list[dict]:
         item["finished_label"] = "Oui" if r.get("finished") else ""
         item["estimated_yield"] = round(per_meter * length, 3) if per_meter else None
         item["estimated_revenue"] = r.get("bed_revenue") if r.get("bed_revenue") else None
+        for week_key, date_key in WEEK_SOURCE.items():
+            item[week_key] = r.get(date_key)
         out.append(item)
     return out
 
@@ -80,7 +106,9 @@ def display(row: dict, key: str) -> str:
     if value is None:
         return ""
     if kind == "date":
-        return fr_date(value)
+        return fr_day_month(value)          # à l'écran : JJ/MM (l'année est celle du filtre)
+    if kind == "week":
+        return week_label(value)
     if kind == "int":
         return fr_number(value, 0)
     if kind == "num1":
@@ -122,7 +150,9 @@ def _export_rows(rows: list[dict], keys: list[str]) -> list[list]:
         for k in keys:
             v = r.get(k)
             if KINDS[k] == "date":
-                line.append(fr_date(v))
+                line.append(fr_date(v))             # exports : date complète
+            elif KINDS[k] == "week":
+                line.append(week_label(v))
             elif KINDS[k] in NUMERIC:
                 line.append(v if v is not None else "")
             else:

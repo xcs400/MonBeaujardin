@@ -36,7 +36,9 @@ def test_sheet_rows_adds_derived_columns():
 
 def test_display_per_kind():
     r = plan_sheet.sheet_rows([row()])[0]
-    assert plan_sheet.display(r, "planting_date") == "10/05/2022"
+    assert plan_sheet.display(r, "planting_date") == "10/05"            # écran : sans l'année
+    assert plan_sheet.display(r, "planting_week") == "S19"
+    assert plan_sheet.display(r, "end_harvest_week") == ""
     assert plan_sheet.display(r, "end_harvest_date") == ""
     assert plan_sheet.display(r, "length") == "4"
     assert plan_sheet.display(r, "estimated_revenue") == "7"
@@ -51,13 +53,14 @@ def test_sanitize_columns_keeps_sheet_order_and_never_empty():
 
 
 def test_table_rows_keep_raw_value_for_sorting_and_french_text_for_display():
-    keys = ["crop", "planting_date", "length"]
+    keys = ["crop", "planting_date", "planting_week", "length"]
     t = plan_sheet.table_rows(plan_sheet.sheet_rows([row()]), keys)[0]
     assert t["planting_id"] == 1
-    assert t["planting_date"] == "2022-05-10" and t["planting_date__fr"] == "10/05/2022"
+    assert t["planting_date"] == "2022-05-10" and t["planting_date__fr"] == "10/05"
+    assert t["planting_week"] == "2022-05-10" and t["planting_week__fr"] == "S19"   # tri chronologique
     assert t["length"] == 4.0 and t["length__fr"] == "4"
     cols = plan_sheet.table_columns(keys)
-    assert [c["name"] for c in cols] == keys and cols[2]["align"] == "right" and cols[0]["align"] == "left"
+    assert [c["name"] for c in cols] == keys and cols[3]["align"] == "right" and cols[0]["align"] == "left"
 
 
 def test_csv_is_french_excel_friendly():
@@ -89,3 +92,24 @@ def test_list_plan_exposes_sheet_fields(db):
     assert all(plan_sheet.display(r, k) is not None for r in sheet for k in plan_sheet.LABELS)
     with_revenue = [r for r in sheet if r["estimated_revenue"]]
     assert with_revenue and all(r["estimated_yield"] for r in with_revenue)
+
+
+def test_week_numbers_are_iso_and_follow_each_date_column():
+    assert plan_sheet.week_label("2022-01-03") == "S1"
+    assert plan_sheet.week_label("2022-01-02") == "S52"            # dimanche : encore la dernière semaine de 2021
+    assert plan_sheet.week_label("2022-12-31") == "S52" and plan_sheet.week_label("2024-12-30") == "S1"
+    assert plan_sheet.week_label(None) == "" and plan_sheet.week_label("") == ""
+    keys = [k for k, *_ in plan_sheet.COLUMNS]
+    for week_key, date_key in plan_sheet.WEEK_SOURCE.items():
+        assert keys.index(week_key) == keys.index(date_key) + 1     # semaine juste après sa date
+        assert week_key in plan_sheet.DEFAULT_VISIBLE and plan_sheet.KINDS[week_key] == "week"
+    assert plan_sheet.fr_day_month("2022-05-10") == "10/05" and plan_sheet.fr_day_month(None) == ""
+
+
+def test_exports_keep_the_full_date_and_add_the_week():
+    keys = ["planting_date", "planting_week", "end_harvest_week"]
+    rows = plan_sheet.sheet_rows([row()])
+    assert plan_sheet.to_csv(rows, keys).decode("utf-8-sig").splitlines() == [
+        "Plantation;Sem. plantation;Sem. fin récolte", "10/05/2022;S19;"]
+    ws = load_workbook(BytesIO(plan_sheet.to_xlsx(rows, keys))).active
+    assert [c.value for c in ws[2]] in (["10/05/2022", "S19", None], ["10/05/2022", "S19", ""])
