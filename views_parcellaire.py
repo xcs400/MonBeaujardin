@@ -73,16 +73,13 @@ def render() -> None:
         if selected_tab not in ("Parcellaire", "Assolement"):
             selected_tab = "Parcellaire"
 
-        def save_tab(event) -> None:
-            app.storage.user["parcellaire_tab"] = event.value
-
         def save_calendar_position() -> None:
             app.storage.user["parcellaire_calendar"] = {
                 "year": view["year"],
                 "season": view["season"],
             }
 
-        with ui.tabs(value=selected_tab, on_change=save_tab).classes("w-full") as tabs:
+        with ui.tabs(value=selected_tab).classes("hidden") as tabs:
             main_tab = ui.tab("Parcellaire")
             rotation_tab = ui.tab("Assolement")
         initial_tab = main_tab if selected_tab == "Parcellaire" else rotation_tab

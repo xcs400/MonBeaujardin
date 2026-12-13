@@ -149,10 +149,6 @@ def render(state: dict) -> Callable[[], None]:
 
         with ui.row().classes("w-full items-start gap-4"):
             with ui.column().classes("grow min-w-[22rem] gap-3"):
-                with ui.tabs(value=state["sub"], on_change=lambda e: set_sub(e.value)
-                             ).props("dense align=left no-caps"):
-                    for key, label in SUBTABS.items():
-                        ui.tab(key, label)
                 {"cumul": lambda: sub_cumul(rep), "financier": lambda: sub_financier(f, rep),
                  "rendement": lambda: sub_rendement(f, rep),
                  "evolution": lambda: sub_evolution(f, flt.category)}[state["sub"]]()
@@ -171,12 +167,6 @@ def render(state: dict) -> Callable[[], None]:
                               on_click=lambda: ui.download(cumul.financial_csv(rep),
                                                            "qrop_financier.csv", "text/csv")
                               ).props("flat no-caps dense")
-
-    def set_sub(value: str) -> None:
-        if value != state["sub"]:
-            state["sub"] = value
-            app.storage.user[state["sub_storage_key"]] = value
-            results.refresh()
 
     def sub_cumul(rep: cumul.Reports) -> None:
         _table(rep.report, {"Nb récoltes": 0, "Quantité": 3})

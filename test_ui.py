@@ -351,11 +351,12 @@ def pick(user: User, kind, **props):
 
 
 async def open_cumul(user: User):
-    user.find(kind=ui.tab, content="Cumul").click()
+    await user.open("/analyses")
+    user.find(marker="analysis-tab-cumul").click()
     await until(lambda: len(cumul_tables(user)) == 1)
 
 
-async def test_cumul_tab_shows_totals_and_keeps_saisie_intact(user: User, db):
+async def test_cumul_subpage_shows_totals(user: User, db):
     await user.open("/recoltes")
     assert cumul_tables(user) == []                         # construit seulement à la demande
     await open_cumul(user)
@@ -384,13 +385,13 @@ async def test_cumul_category_and_filters(user: User, db):
 async def test_cumul_other_subtabs_and_period(user: User, db):
     await user.open("/recoltes")
     await open_cumul(user)
-    user.find(kind=ui.tab, content="Financier").click()
+    user.find(marker="analyses-cumul-subtab-financier").click()
     await until(lambda: cumul_last(user)["c0"] == "TOTAL CONSOLIDÉ")
     assert cumul_last(user)["c6"] == "171,36"
-    user.find(kind=ui.tab, content="Rendement au m²").click()
+    user.find(marker="analyses-cumul-subtab-rendement").click()
     await until(lambda: "Surface (m²)" in [c["label"] for c in cumul_tables(user)[0].columns])
     assert cumul_last(user)["c0"] == "TOTAL GÉNÉRAL"
-    user.find(kind=ui.tab, content="Évolution").click()
+    user.find(marker="analyses-cumul-subtab-evolution").click()
     await until(lambda: bool(user.find(kind=ui.echart).elements))
     assert set(pick(user, ui.select, label="Période").options) == {"all", 2026}
 
@@ -410,8 +411,8 @@ async def test_cumul_reflects_new_harvest_after_saisie(user: User, db):
     c.execute("INSERT INTO harvest (date, time, quantity, planting_id) VALUES ('2026-12-10','00:05',2,49)")
     c.commit()
     c.close()
-    user.find(kind=ui.tab, content="Saisie").click()
-    user.find(kind=ui.tab, content="Cumul").click()
+    user.find(marker="analysis-tab-prix").click()
+    user.find(marker="analysis-tab-cumul").click()
     await until(lambda: cumul_last(user)["c3"] == "37")
     assert cumul_last(user)["c4"] == "22,625"
 
@@ -861,15 +862,15 @@ async def test_tasks_are_grouped_by_nature(user: User, db):
     assert heads == ["Semis direct", "Semis en pépinière", "Plantation"]
 
 
-# ---------------------------------------------------------------- analyses : onglet Cumul
-async def test_analyses_has_a_cumul_tab_like_harvests(user: User, db):
+# ---------------------------------------------------------------- analyses : sous-page Cumul
+async def test_analyses_has_a_cumul_subpage(user: User, db):
     await user.open("/analyses")
     await user.should_see("Prix du marché")
     await user.should_see("Cumul")
-    user.find(kind=ui.tab, content="Cumul").click()
+    user.find(marker="analysis-tab-cumul").click()
     await user.should_see("Familles")
     await user.should_see("Options de calcul")
-    user.find(kind=ui.tab, content="Prix du marché").click()
+    user.find(marker="analysis-tab-prix").click()
     await user.should_see("Prix de vente saisis dans Qrop")
 
 

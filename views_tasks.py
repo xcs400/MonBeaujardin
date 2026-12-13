@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
+from html import escape as html_escape
 
 from nicegui import app, ui
 
@@ -78,6 +79,9 @@ def render() -> None:
             if not shown:
                 ui.label("Aucune tâche pour cette sélection.").classes("text-grey-7 p-4")
                 return
+            task_series = [series for task in shown for series in task["series"]]
+            images = image_urls(task_series) if task_series else {}
+            parcel_paths_by_planting, location_paths = parcel_data(shown)
             for head, items in groups:
                 with ui.row().classes("items-center gap-2 w-full px-2 pt-3 border-b-2 border-green-8"):
                     ui.element("span").style(
@@ -86,12 +90,16 @@ def render() -> None:
                     ui.label(head["type"]).classes("text-lg font-bold text-green-9")
                     ui.badge(str(len(items)), color="green-8")
                 for t in items:
-                    row_for(t)
+                    row_for(t, images, parcel_paths_by_planting, location_paths)
 
-        def row_for(t: dict) -> None:
+        def row_for(t: dict, images: dict,
+                    parcel_paths_by_planting: dict[int, list[str]],
+                    location_paths: dict[int, str]) -> None:
             st = task_logic.status(t)
             icon, color, tip = STATUS_ICON[st]
             selected = view["sel"] == t["task_id"]
+            series = task_logic.distinct_series(t)
+            parcel_paths = task_parcels(t, parcel_paths_by_planting, location_paths)
             line = ui.row().classes("items-center w-full no-wrap px-2 py-1 border-b border-grey-3 gap-2")
             line.props(f'data-task-id={t["task_id"]}')
             if selected:
@@ -102,24 +110,49 @@ def render() -> None:
                 ui.element("span").style(
                     f"width:10px;height:10px;border-radius:50%;flex:none;"
                     f"background:{t.get('color') or '#66bb6a'}")
-                with ui.column().classes("gap-0 grow min-w-0 cursor-pointer").on(
-                        "click", lambda tid=t["task_id"]: open_dialog(tid)):
-                    # Le type est déjà dans l'en-tête du groupe : on ne le répète pas dans chaque ligne.
-                    how = " · ".join(x for x in (t["method"], t["implement"]) if x)
-                    labels = t["target_labels"]
-                    n = len(labels)
-                    expanded = n <= 1 or t["task_id"] in view["open"]
-                    if how:
-                        ui.label(how).classes("font-medium truncate")
-                    if t["description"]:
-                        ui.label(t["description"]).classes("text-xs text-grey-7 truncate")
-                    shown_labels = labels if expanded else labels[:1]
-                    for i, lab in enumerate(shown_labels):
-                        main = not how and i == 0                 # sans méthode ni outil, la série devient le titre
-                        suffix = f" (+{n - 1})" if (not expanded and i == 0 and n > 1) else ""
-                        ui.label(lab + suffix).classes("font-medium truncate" if main else "text-xs text-grey-8")
-                    if not how and not labels:
-                        ui.label(t["type"]).classes("font-medium truncate")
+                labels = t["target_labels"]
+                expanded = len(labels) <= 1 or t["task_id"] in view["open"]
+                shown_labels = labels if expanded else labels[:1]
+                target_text = ", ".join(shown_labels)
+                if not expanded and len(labels) > 1:
+                    target_text += f" (+{len(labels) - 1})"
+                how = " · ".join(x for x in (t["method"], t["implement"]) if x)
+                details = " · ".join(x for x in (
+                    how, t["description"], target_text or ("" if how else t["type"]),
+                ) if x)
+                with ui.row().classes(
+                        "items-center gap-2 grow min-w-0 no-wrap cursor-pointer").on(
+                            "click", lambda tid=t["task_id"]: open_dialog(tid)):
+                    if series:
+                        for item in series[:3]:
+                            url = images.get((item.get("crop") or "",
+                                              item.get("variety") or ""))
+                            image_classes = "w-12 h-12 shrink-0 object-contain"
+                            if url:
+                                ui.image(url).classes(image_classes).tooltip(
+                                    f"{item.get('crop') or ''} — {item.get('variety') or ''}")
+                            else:
+                                ui.icon("eco").classes(
+                                    image_classes + " text-green-8").tooltip(
+                                        f"{item.get('crop') or 'Légume'} — "
+                                        f"{item.get('variety') or 'variété'}")
+                        if len(series) > 3:
+                            ui.label(f"+{len(series) - 3}").classes("text-xs text-grey-8")
+                    else:
+                        ui.icon("eco").classes(
+                            "w-12 h-12 shrink-0 text-green-8").tooltip(
+                                "Aucune variété associée à cette tâche")
+                    ui.label(details or t["type"]).classes("font-medium grow min-w-0 truncate").tooltip(
+                        " · ".join(x for x in (
+                            how, t["description"], ", ".join(labels) or t["type"],
+                        ) if x)
+                    )
+                if parcel_paths:
+                    parcel_numbers = ", ".join(dict.fromkeys(
+                        path.rsplit(" › ", 1)[-1] for path in parcel_paths))
+                    ui.label(f"P. {parcel_numbers}").classes(
+                        "text-xs text-grey-7 shrink-0 truncate max-w-40").tooltip(
+                            "Parcelle(s) : " + " · ".join(parcel_paths))
                 if len(t["target_labels"]) > 1:
                     ui.button(icon="unfold_less" if t["task_id"] in view["open"] else "unfold_more",
                               on_click=lambda tid=t["task_id"]: toggle_details(tid)).props(
@@ -202,17 +235,7 @@ def render() -> None:
             content.refresh()
             calendar_view.refresh()
 
-        def on_tab(e) -> None:
-            view["tab"] = e.value
-            app.storage.user["tasks_tab"] = e.value
-            list_box.set_visibility(e.value == "liste")
-            cal_box.set_visibility(e.value == "calendrier")
-            (content if e.value == "liste" else calendar_view).refresh()
-
         ui.label("Calendrier des tâches").classes("text-2xl font-bold")
-        with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps").classes("no-print"):
-            ui.tab("liste", "Liste", icon="checklist").mark("tasks-tab-liste")
-            ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("tasks-tab-calendrier")
         list_box = ui.column().classes("w-full gap-2")
         cal_box = ui.column().classes("w-full gap-2")
         list_box.set_visibility(view["tab"] == "liste")
@@ -234,6 +257,40 @@ def render() -> None:
             anchor = date.today().isoformat()
         cal = {"mode": mode, "anchor": anchor, "show_done": show_done}
         ui.add_css(".cal-drop { outline: 2px dashed #2e7d32; background: #e8f5e9 !important; }")
+        ui.add_css("""
+            #task-calendar-print { display: none; }
+            .task-calendar-grid {
+                display: grid;
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+                gap: 1px;
+            }
+            .task-calendar-day {
+                min-width: 0;
+                border: 1px solid #aaa;
+                padding: 1mm;
+                overflow-wrap: anywhere;
+            }
+            .task-calendar-item { font-size: 6.5pt; line-height: 1.15; }
+            .task-calendar-item img {
+                width: 14px;
+                height: 14px;
+                object-fit: contain;
+                vertical-align: middle;
+            }
+            .task-calendar-parcel { color: #555; font-size: 6pt; }
+            @media print {
+                @page { size: A4 landscape; margin: 8mm; }
+                body * { visibility: hidden !important; }
+                #task-calendar-print, #task-calendar-print * { visibility: visible !important; }
+                #task-calendar-print {
+                    display: block !important;
+                    position: fixed !important;
+                    inset: 0;
+                    width: 100%;
+                    background: white;
+                }
+            }
+        """)
 
         def save_calendar_preferences() -> None:
             app.storage.user["tasks_calendar"] = {
@@ -266,6 +323,7 @@ def render() -> None:
             if mode:
                 cal["mode"] = mode
                 mode_tg.set_value(mode)
+                month_pdf_button.set_visibility(cal["mode"] == "month")
             cal["anchor"] = (task_logic.shift_anchor(cal["mode"], anchor or cal["anchor"], delta)
                              if delta else (anchor or cal["anchor"]))
             save_calendar_preferences()
@@ -276,15 +334,51 @@ def render() -> None:
             save_calendar_preferences()
             calendar_view.refresh()
 
-        def entry(t: dict, images: dict, compact: bool) -> None:
+        def parcel_data(tasks: list[dict]) -> tuple[dict[int, list[str]], dict[int, str]]:
+            if not tasks:
+                return {}, {}
+            location_paths = {
+                int(location["location_id"]): location["path"]
+                for location in store.list_locations()
+            }
+            planting_ids = {
+                int(planting["planting_id"])
+                for task in tasks for planting in task["series"]
+            }
+            parcel_paths_by_planting: dict[int, list[str]] = {}
+            if planting_ids:
+                for occupation in store.location_occupations():
+                    planting_id = int(occupation["planting_id"])
+                    location_path = location_paths.get(int(occupation["location_id"]))
+                    if planting_id in planting_ids and location_path:
+                        parcel_paths_by_planting.setdefault(planting_id, []).append(location_path)
+            return parcel_paths_by_planting, location_paths
+
+        def task_parcels(task: dict, parcel_paths_by_planting: dict[int, list[str]],
+                         location_paths: dict[int, str]) -> list[str]:
+            paths = [
+                location_paths[int(location_id)]
+                for location_id in task.get("location_ids", [])
+                if int(location_id) in location_paths
+            ]
+            for planting in task.get("series") or []:
+                paths.extend(parcel_paths_by_planting.get(int(planting["planting_id"]), []))
+            return list(dict.fromkeys(paths))
+
+        def entry(t: dict, images: dict, compact: bool,
+                  parcel_paths_by_planting: dict[int, list[str]],
+                  location_paths: dict[int, str]) -> None:
             icon, color = task_logic.icon_for(t["task_type_id"])
             late = task_logic.status(t) == task_logic.LATE
             done = bool(t.get("completed_date"))
             series = task_logic.distinct_series(t)
             how = " · ".join(x for x in (t["method"], t["implement"]) if x)
             names = ", ".join(dict.fromkeys(s["crop"] for s in series)) or ", ".join(t["target_labels"])
+            parcel_paths = task_parcels(t, parcel_paths_by_planting, location_paths)
             tip = " — ".join(x for x in (t["type"], how) if x)
             tip += ("\n" + "\n".join(t["target_labels"]) if t["target_labels"] else "")
+            if parcel_paths:
+                tip += "\nParcelle(s) : " + ", ".join(parcel_paths)
             tip += ("\n" + t["description"] if t["description"] else "")
             tip += "\n(en retard)" if late else ""
             tip += f"\n(faite le {fr_day(t['completed_date'])})" if done else ""
@@ -306,14 +400,99 @@ def render() -> None:
                 limit = 1 if compact else 3
                 for s in series[:limit]:
                     url = images.get((s.get("crop") or "", s.get("variety") or ""))
+                    image_classes = ("w-5 h-5" if compact else "w-8 h-8") + \
+                        " shrink-0 object-contain"
                     if url:
-                        ui.image(url).classes("w-5 h-5 shrink-0 object-contain" if compact
-                                              else "w-8 h-8 shrink-0 object-contain")
+                        ui.image(url).classes(image_classes).tooltip(
+                            f"{s.get('crop') or ''} — {s.get('variety') or ''}")
+                    else:
+                        ui.icon("eco").classes(image_classes + " text-green-8").tooltip(
+                            f"{s.get('crop') or 'Légume'} — {s.get('variety') or 'variété'}")
                 if len(series) > limit:
                     ui.label(f"+{len(series) - limit}").classes("text-xs text-grey-8")
                 if not compact:
                     ui.label(names or t["type"]).classes("text-xs min-w-0 truncate")
+                if parcel_paths:
+                    parcel_numbers = ", ".join(dict.fromkeys(
+                        path.rsplit(" › ", 1)[-1] for path in parcel_paths))
+                    ui.label(f"P. {parcel_numbers}").classes(
+                        "text-xs text-grey-8 truncate min-w-0")
             box.tooltip(tip)
+
+        @ui.refreshable
+        def month_print_view() -> None:
+            anchor_date = date.fromisoformat(cal["anchor"])
+            year, month_number = anchor_date.year, anchor_date.month
+            start, end = task_logic.calendar_range("month", cal["anchor"])
+            tasks = store.list_tasks(start, end)
+            by_day = task_logic.planned_by_day(
+                tasks, start, end, include_done=cal["show_done"])
+            task_series = [series for task in tasks for series in task["series"]]
+            images = image_urls(task_series) if task_series else {}
+            parcel_paths_by_planting, location_paths = parcel_data(tasks)
+            weeks = task_logic.month_weeks(cal["anchor"])
+            parts = [
+                '<div id="task-calendar-print">',
+                f'<h2>{html_escape(task_logic.MONTHS_FR[month_number - 1].capitalize())} '
+                f'{year}</h2>',
+                f'<div class="task-calendar-grid" style="grid-template-rows:'
+                f'7mm repeat({len(weeks)}, minmax(25mm, auto));">',
+            ]
+            parts.extend(
+                f'<div class="task-calendar-day"><strong>{html_escape(day[:3].capitalize())}'
+                '</strong></div>' for day in task_logic.WEEKDAYS_FR
+            )
+            for week in weeks:
+                for day in week:
+                    day_date = date.fromisoformat(day)
+                    faded = ' style="color:#999;background:#f5f5f5"' \
+                        if day_date.month != month_number else ""
+                    parts.append(
+                        f'<div class="task-calendar-day"{faded}>'
+                        f'<strong>{day_date.day}</strong>'
+                    )
+                    for task in by_day.get(day, []):
+                        if task.get("completed_date"):
+                            marker = "✓"
+                        elif task_logic.status(task) == task_logic.LATE:
+                            marker = "!"
+                        else:
+                            marker = "•"
+                        details = " · ".join(
+                            value for value in (
+                                task.get("type") or "",
+                                task.get("method") or "",
+                                task.get("implement") or "",
+                                ", ".join(task.get("target_labels") or []),
+                            ) if value
+                        )
+                        parcels = task_parcels(
+                            task, parcel_paths_by_planting, location_paths)
+                        parcel_names = ", ".join(dict.fromkeys(
+                            path.rsplit(" › ", 1)[-1] for path in parcels))
+                        parts.append('<div class="task-calendar-item">')
+                        for series in task_logic.distinct_series(task):
+                            image = images.get((series.get("crop") or "",
+                                                series.get("variety") or ""))
+                            if image:
+                                alt = f"{series.get('crop') or ''} — {series.get('variety') or ''}"
+                                parts.append(
+                                    f'<img src="{html_escape(image)}" alt="{html_escape(alt)}">'
+                                )
+                        parts.append(f'{marker} {html_escape(details or "Tâche")}')
+                        if parcel_names:
+                            parts.append(
+                                f'<span class="task-calendar-parcel"> · P. '
+                                f'{html_escape(parcel_names)}</span>'
+                            )
+                        parts.append("</div>")
+                    parts.append("</div>")
+            parts.append("</div></div>")
+            ui.html("".join(parts), sanitize=False)
+
+        def print_month_pdf() -> None:
+            month_print_view.refresh()
+            ui.run_javascript("setTimeout(() => window.print(), 100)")
 
         @ui.refreshable
         def calendar_view() -> None:
@@ -324,6 +503,7 @@ def render() -> None:
                 store.list_tasks(start, end), start, end, include_done=cal["show_done"])
             planned = [t for items in by_day.values() for t in items]
             images = image_urls([s for t in planned for s in t["series"]]) if planned else {}
+            parcel_paths_by_planting, location_paths = parcel_data(planned)
             today = date.today().isoformat()
             compact = mode == "month"
             weeks = task_logic.month_weeks(anchor) if compact else [task_logic.week_days(anchor)]
@@ -374,10 +554,12 @@ def render() -> None:
                                     "gap:2px;min-width:0"
                                 ):
                                     for t in items[:cap]:
-                                        entry(t, images, compact)
+                                        entry(t, images, compact, parcel_paths_by_planting,
+                                              location_paths)
                             else:
                                 for t in items[:cap]:
-                                    entry(t, images, compact)
+                                    entry(t, images, compact, parcel_paths_by_planting,
+                                          location_paths)
                             if len(items) > cap:
                                 ui.label(f"+{len(items) - cap} autres").classes(
                                     "text-xs text-grey-7 cursor-pointer").on(
@@ -412,7 +594,14 @@ def render() -> None:
                 ui.button(icon="chevron_right", on_click=lambda: cal_go(delta=1)).props("flat round dense").mark("task-cal-next")
                 ui.button("Aujourd'hui", on_click=lambda: cal_go(anchor=date.today().isoformat())
                           ).props("flat no-caps")
+                month_pdf_button = ui.button(
+                    "PDF · mois", icon="picture_as_pdf", on_click=print_month_pdf,
+                ).props("flat no-caps").tooltip(
+                    "Imprimer le mois affiché ou l’enregistrer en PDF"
+                ).mark("tasks-calendar-pdf-month")
+                month_pdf_button.set_visibility(cal["mode"] == "month")
             calendar_view()
+            month_print_view()
 
         with list_box:
             with ui.row().classes("w-full items-center gap-2 no-print"):

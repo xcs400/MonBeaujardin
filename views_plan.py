@@ -609,6 +609,8 @@ def render() -> None:
         tab = saved_filters.get("tab")
         if tab not in ("calendrier", "tableur"):
             tab = "calendrier"
+        saved_show_weeks = saved_filters.get("show_weeks", True)
+        show_weeks = saved_show_weeks if isinstance(saved_show_weeks, bool) else True
         columns = saved_sheet_columns()
         view = {
             "year": year,
@@ -617,6 +619,7 @@ def render() -> None:
             "finished": False,
             "sort": sort,
             "tab": tab,
+            "show_weeks": show_weeks,
             "columns": columns,
             "order_column": columns[0],
             "copy_mode": False,
@@ -630,6 +633,7 @@ def render() -> None:
                 "family": view["family"],
                 "sort": view["sort"],
                 "tab": view["tab"],
+                "show_weeks": view["show_weeks"],
             }
 
         def start_copy() -> None:
@@ -743,7 +747,7 @@ def render() -> None:
 
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
-                width=900, row_height=ROW_HEIGHT)
+                width=900, row_height=ROW_HEIGHT, show_weeks=view["show_weeks"])
             ui.label("Fais glisser le planning horizontalement : libellés et barres défilent "
                      "ensemble.").classes("sm:hidden text-xs text-grey-7")
             # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
@@ -842,6 +846,15 @@ def render() -> None:
                 content.refresh()
 
             finished_cb.on_value_change(on_finished)
+            weeks_cb = ui.checkbox("Afficher les semaines", value=view["show_weeks"])
+
+            def on_weeks(e) -> None:
+                view["show_weeks"] = bool(e.value)
+                save_filters()
+                content.refresh()
+
+            weeks_cb.on_value_change(on_weeks)
+            weeks_cb.set_visibility(view["tab"] == "calendrier")
             sort_select = ui.select(
                 sort_options, value=view["sort"],
                 label="Trier par").props("dense outlined").classes("w-44")
@@ -858,16 +871,6 @@ def render() -> None:
                                 on_click=lambda: open_dialog(None)).props("color=primary")
         if not store.writable:
             new_btn.disable()
-
-        def on_tab(e) -> None:
-            view["tab"] = e.value
-            save_filters()
-            if e.value != "tableur":
-                view["copy_mode"] = False
-                view["copy_selected_ids"] = []
-            columns_select.set_visibility(e.value == "tableur")
-            order_controls.set_visibility(e.value == "tableur")
-            content.refresh()
 
         def on_columns(e) -> None:
             if not e.value:                       # jamais un tableau sans colonne
@@ -911,9 +914,6 @@ def render() -> None:
             view["order_column"] = e.value
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
-            with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps"):
-                ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("plan-tab-calendrier")
-                ui.tab("tableur", "Tableur", icon="table_chart").mark("plan-tab-tableur")
             ui.space()
             columns_select = ui.select(
                 plan_sheet.LABELS, value=view["columns"], multiple=True, label="Colonnes",

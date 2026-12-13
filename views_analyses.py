@@ -79,13 +79,10 @@ def render() -> None:
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.label("Analyses").classes("text-2xl font-bold")
-            with ui.tabs(value=state["tab"], on_change=lambda e: switch_tab(e.value)
-                         ).props("dense no-caps").classes("ml-4"):
-                ui.tab("prix", "Prix du marché", icon="storefront")
-                ui.tab("cumul", "Cumul", icon="functions")
         prix_box = ui.column().classes("w-full gap-2")
         cumul_box = ui.column().classes("w-full gap-2")
         cumul_box.set_visibility(False)
+        switch_tab(state["tab"])
         with prix_box:
             ui.label("Prix de vente saisis dans Qrop comparés aux prix bio du marché "
                      "(RNM FranceAgriMer).").classes("text-grey-7")
@@ -93,8 +90,6 @@ def render() -> None:
                 qp0 = qprices()
             except QropError as e:
                 ui.label(str(e)).classes("text-negative p-4")
-                if state["tab"] == "cumul":
-                    switch_tab("cumul")
                 return
 
             with ui.expansion("Options de calcul", icon="tune").classes("w-full no-print").props("dense"):
@@ -396,4 +391,3 @@ def render() -> None:
             if state["entries"]:
                 status.set_text("Prix chargés depuis le cache local (moins de 6 h).")
             results()
-        switch_tab(state["tab"])

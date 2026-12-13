@@ -170,7 +170,8 @@ def bar_segments(row: dict, year: int) -> list[dict]:
 
 
 def build_plan_svg(rows: list[dict], year: int, today: str,
-                   width: int = 900, row_height: int = 22) -> str:
+                   width: int = 900, row_height: int = 22,
+                   show_weeks: bool = True) -> str:
     header_h = HEADER_HEIGHT
     chart_width = width
     total_width = chart_width + LOCATION_LABEL_WIDTH
@@ -225,28 +226,29 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
             if seg["x1"] == 1.0:
                 parts.append(
                     f'<text x="{x1 - 12:.2f}" y="{y + 16}" font-size="10" fill="#555">▶</text>')
-        planting_type = int(row.get("planting_type") or 0)
-        transitions = [row.get("sowing_date") or row.get("planting_date")]
-        if planting_type == 2:
-            transitions.append(row.get("planting_date"))
-        transitions.extend((row.get("beg_harvest_date"), row.get("end_harvest_date")))
-        labeled_dates = set()
-        for transition in transitions:
-            if not transition or transition in labeled_dates:
-                continue
-            labeled_dates.add(transition)
-            try:
-                transition_date = date.fromisoformat(str(transition)[:10])
-            except (TypeError, ValueError):
-                continue
-            if transition_date.year != int(year):
-                continue
-            x = day_of_year_fraction(transition, year) * chart_width
-            week = transition_date.isocalendar().week
-            parts.append(
-                f'<text x="{x + 3:.2f}" y="{y + 24}" font-size="14" font-weight="600" '
-                f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
-                f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
+        if show_weeks:
+            planting_type = int(row.get("planting_type") or 0)
+            transitions = [row.get("sowing_date") or row.get("planting_date")]
+            if planting_type == 2:
+                transitions.append(row.get("planting_date"))
+            transitions.extend((row.get("beg_harvest_date"), row.get("end_harvest_date")))
+            labeled_dates = set()
+            for transition in transitions:
+                if not transition or transition in labeled_dates:
+                    continue
+                labeled_dates.add(transition)
+                try:
+                    transition_date = date.fromisoformat(str(transition)[:10])
+                except (TypeError, ValueError):
+                    continue
+                if transition_date.year != int(year):
+                    continue
+                x = day_of_year_fraction(transition, year) * chart_width
+                week = transition_date.isocalendar().week
+                parts.append(
+                    f'<text x="{x + 3:.2f}" y="{y + 24}" font-size="14" font-weight="600" '
+                    f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
+                    f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
         location = html.escape(str(row.get("emplacements") or "—"))
         parts.append(
             f'<text x="{chart_width + 8}" y="{y + row_height // 2 + 4}" '
