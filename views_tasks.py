@@ -39,8 +39,11 @@ def render() -> None:
             year, week = task_logic.clamp_week(year, week)
         except (TypeError, ValueError, OverflowError):
             year, week = default_year, default_week
+        saved_tab = app.storage.user.get("tasks_tab", "liste")
+        if saved_tab not in ("liste", "calendrier"):
+            saved_tab = "liste"
         view = {"year": year, "week": week, "search": "", "done": True, "todo": True, "late": True,
-                "sel": None, "open": set(), "shown": [], "tab": "liste"}
+                "sel": None, "open": set(), "shown": [], "tab": saved_tab}
 
         def act(fn, *args) -> bool:
             if not store.writable:
@@ -201,17 +204,19 @@ def render() -> None:
 
         def on_tab(e) -> None:
             view["tab"] = e.value
+            app.storage.user["tasks_tab"] = e.value
             list_box.set_visibility(e.value == "liste")
             cal_box.set_visibility(e.value == "calendrier")
             (content if e.value == "liste" else calendar_view).refresh()
 
         ui.label("Calendrier des tâches").classes("text-2xl font-bold")
-        with ui.tabs(value="liste", on_change=on_tab).props("dense no-caps").classes("no-print"):
+        with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps").classes("no-print"):
             ui.tab("liste", "Liste", icon="checklist").mark("tasks-tab-liste")
             ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("tasks-tab-calendrier")
         list_box = ui.column().classes("w-full gap-2")
         cal_box = ui.column().classes("w-full gap-2")
-        cal_box.set_visibility(False)
+        list_box.set_visibility(view["tab"] == "liste")
+        cal_box.set_visibility(view["tab"] == "calendrier")
 
         # ------------------------------------------------------------ calendrier global
         saved_calendar = app.storage.user.get("tasks_calendar", {})

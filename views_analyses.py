@@ -11,7 +11,7 @@ import marche
 import rnm
 from collections import Counter
 
-from nicegui import run, ui
+from nicegui import app, run, ui
 from store import QropError
 from ui_kit import notify_error, page_frame, require_db
 import views_cumul
@@ -39,7 +39,11 @@ LINK_CELL = ('<q-td :props="props"><a v-if="props.row.url && props.value" :href=
 
 
 def new_state() -> dict:
-    return {"basis": "base", "force": False, "tol": 10, "stage": None, "crop": None,
+    saved_tab = app.storage.user.get("analysis_tab", "prix")
+    if saved_tab not in ("prix", "cumul"):
+        saved_tab = "prix"
+    return {"tab": saved_tab, "basis": "base", "force": False, "tol": 10,
+            "stage": None, "crop": None,
             "entries": {}, "excl": {}, "conv": {}, "hist": {}, "busy": False, "fatal": None}
 
 
@@ -59,12 +63,15 @@ def render() -> None:
         tab_state = {"cumul": None, "cumul_refresh": None}
 
         def switch_tab(tab: str) -> None:
+            state["tab"] = tab
+            app.storage.user["analysis_tab"] = tab
             prix_box.set_visibility(tab == "prix")
             cumul_box.set_visibility(tab == "cumul")
             if tab == "cumul":
                 if tab_state["cumul"] is None:               # construit à la première ouverture
                     years = store.harvest_years()
-                    tab_state["cumul"] = views_cumul.new_state(int(years[-1]) if years else None)
+                    tab_state["cumul"] = views_cumul.new_state(
+                        int(years[-1]) if years else None, "analysis_cumul_subtab")
                     with cumul_box:
                         tab_state["cumul_refresh"] = views_cumul.render(tab_state["cumul"])
                 else:
@@ -72,7 +79,7 @@ def render() -> None:
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.label("Analyses").classes("text-2xl font-bold")
-            with ui.tabs(value="prix", on_change=lambda e: switch_tab(e.value)
+            with ui.tabs(value=state["tab"], on_change=lambda e: switch_tab(e.value)
                          ).props("dense no-caps").classes("ml-4"):
                 ui.tab("prix", "Prix du marché", icon="storefront")
                 ui.tab("cumul", "Cumul", icon="functions")
@@ -86,6 +93,8 @@ def render() -> None:
                 qp0 = qprices()
             except QropError as e:
                 ui.label(str(e)).classes("text-negative p-4")
+                if state["tab"] == "cumul":
+                    switch_tab("cumul")
                 return
 
             with ui.expansion("Options de calcul", icon="tune").classes("w-full no-print").props("dense"):
@@ -387,3 +396,4 @@ def render() -> None:
             if state["entries"]:
                 status.set_text("Prix chargés depuis le cache local (moins de 6 h).")
             results()
+        switch_tab(state["tab"])

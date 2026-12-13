@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import cumul
@@ -29,10 +29,13 @@ def fixed(x: float, nd: int = 2) -> str:
     return f"{x:,.{nd}f}".replace(",", "\u202f").replace(".", ",")
 
 
-def new_state(year: int | None) -> dict:
+def new_state(year: int | None, sub_storage_key: str = "cumul_subtab") -> dict:
+    saved_sub = app.storage.user.get(sub_storage_key, "cumul")
+    if saved_sub not in SUBTABS:
+        saved_sub = "cumul"
     return {"category": "famille", "period": year if year is not None else "all",
             "families": [], "crops": [], "basis": "base", "paths": False,
-            "step": "mois", "sub": "cumul"}
+            "step": "mois", "sub": saved_sub, "sub_storage_key": sub_storage_key}
 
 
 def _filters(state: dict) -> cumul.Filters:
@@ -172,6 +175,7 @@ def render(state: dict) -> Callable[[], None]:
     def set_sub(value: str) -> None:
         if value != state["sub"]:
             state["sub"] = value
+            app.storage.user[state["sub_storage_key"]] = value
             results.refresh()
 
     def sub_cumul(rep: cumul.Reports) -> None:

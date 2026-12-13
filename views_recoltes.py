@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from urllib.parse import quote
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import views_cumul
@@ -69,7 +69,10 @@ def render() -> None:
             return
         years = store.harvest_years()
         this_year = date.today().year
-        view = {"year": int(years[-1]) if years else this_year, "search": "", "tab": "saisie",
+        saved_tab = app.storage.user.get("harvest_tab", "saisie")
+        if saved_tab not in ("saisie", "cumul"):
+            saved_tab = "saisie"
+        view = {"year": int(years[-1]) if years else this_year, "search": "", "tab": saved_tab,
                 "cumul": None, "cumul_refresh": None}
 
         @ui.refreshable
@@ -120,13 +123,15 @@ def render() -> None:
 
         def switch_tab(tab: str) -> None:
             view["tab"] = tab
+            app.storage.user["harvest_tab"] = tab
             saisie_box.set_visibility(tab == "saisie")
             cumul_box.set_visibility(tab == "cumul")
             for w in saisie_tools:
                 w.set_visibility(tab == "saisie")
             if tab == "cumul":
                 if view["cumul"] is None:             # construit à la première ouverture
-                    view["cumul"] = views_cumul.new_state(view["year"] if years else None)
+                    view["cumul"] = views_cumul.new_state(
+                        view["year"] if years else None, "harvest_cumul_subtab")
                     with cumul_box:
                         view["cumul_refresh"] = views_cumul.render(view["cumul"])
                 else:
@@ -134,7 +139,7 @@ def render() -> None:
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.label("Récoltes").classes("text-2xl font-bold")
-            with ui.tabs(value="saisie", on_change=lambda e: switch_tab(e.value)
+            with ui.tabs(value=view["tab"], on_change=lambda e: switch_tab(e.value)
                          ).props("dense no-caps").classes("ml-4"):
                 ui.tab("saisie", "Saisie", icon="edit_note")
                 ui.tab("cumul", "Cumul", icon="functions")
@@ -156,6 +161,10 @@ def render() -> None:
         cumul_box.set_visibility(False)
         with saisie_box:
             content()
+        saisie_box.set_visibility(view["tab"] == "saisie")
+        cumul_box.set_visibility(view["tab"] == "cumul")
+        if view["tab"] == "cumul":
+            switch_tab("cumul")
 
         # ------------------------------------------------------------ dialogue
         def open_dialog(harvest_id: int | None) -> None:

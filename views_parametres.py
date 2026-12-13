@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from urllib.parse import quote
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 from store import REFS, QropError, Store
@@ -217,7 +217,17 @@ def render() -> None:
     store = appstate.STORE
     with page_frame("parametres"):
         ui.label("Paramètres").classes("text-2xl font-bold")
-        with ui.tabs().classes("w-full").props("align=left") as tabs:
+        tab_values = ("Général", "Familles, espèces, variétés", "Tâches",
+                      "Fournisseurs", "Unités", "Mots-clés", "Sauvegardes")
+        selected_tab = app.storage.user.get("settings_tab", "Général")
+        if selected_tab not in tab_values:
+            selected_tab = "Général"
+
+        def save_tab(event) -> None:
+            app.storage.user["settings_tab"] = event.value
+
+        with ui.tabs(value=selected_tab, on_change=save_tab).classes(
+                "w-full").props("align=left") as tabs:
             t_gen = ui.tab("Général", icon="tune")
             t_plant = ui.tab("Familles, espèces, variétés", icon="eco")
             t_task = ui.tab("Tâches", icon="task_alt")
@@ -225,7 +235,16 @@ def render() -> None:
             t_unit = ui.tab("Unités", icon="straighten")
             t_kw = ui.tab("Mots-clés", icon="sell")
             t_bak = ui.tab("Sauvegardes", icon="backup")
-        with ui.tab_panels(tabs, value=t_gen).classes("w-full bg-transparent"):
+        tab_objects = {
+            "Général": t_gen,
+            "Familles, espèces, variétés": t_plant,
+            "Tâches": t_task,
+            "Fournisseurs": t_sup,
+            "Unités": t_unit,
+            "Mots-clés": t_kw,
+            "Sauvegardes": t_bak,
+        }
+        with ui.tab_panels(tabs, value=tab_objects[selected_tab]).classes("w-full bg-transparent"):
             with ui.tab_panel(t_gen):
                 general_tab()
             with ui.tab_panel(t_plant):
