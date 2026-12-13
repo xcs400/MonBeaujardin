@@ -165,3 +165,55 @@ def test_task_writes_blocked_when_read_only(store, db):
     store.read_only = True
     with pytest.raises(QropError):
         store.set_task_done(1, "2022-05-20")
+
+
+# ---------------------------------------------------------------- calendrier global : logique pure
+def test_icons_and_legend():
+    assert task_logic.icon_for(6)[0] == "water_drop" and task_logic.icon_for(23)[0] == "shopping_basket"
+    assert task_logic.icon_for(9999) == task_logic.DEFAULT_ICON
+    assert all(color.startswith("#") for _, color in task_logic.TASK_ICONS.values())
+    tasks = [T(task_id=1, task_type_id=6, type="Arroser"), T(task_id=2, task_type_id=1, type="Semis direct"),
+             T(task_id=3, task_type_id=6, type="Arroser")]
+    legend = task_logic.legend_for(tasks)
+    assert [(tid, name) for tid, name, *_ in legend] == [(1, "Semis direct"), (6, "Arroser")]
+    assert task_logic.legend_for([]) == []
+
+
+def test_week_and_month_grids():
+    assert task_logic.monday_of("2026-12-13") == "2026-12-07"                  # dimanche → lundi précédent
+    days = task_logic.week_days("2026-12-09")
+    assert days[0] == "2026-12-07" and days[-1] == "2026-12-13" and len(days) == 7
+    weeks = task_logic.month_weeks("2026-12-15")
+    assert weeks[0][0] == "2026-11-30" and weeks[-1][-1] == "2027-01-03"       # semaines complètes autour du mois
+    assert all(len(w) == 7 for w in weeks) and len(weeks) == 5
+    assert task_logic.calendar_range("week", "2026-12-09") == ("2026-12-07", "2026-12-13")
+    assert task_logic.calendar_range("month", "2026-12-15") == ("2026-11-30", "2027-01-03")
+
+
+def test_shift_anchor_and_labels():
+    assert task_logic.shift_anchor("week", "2026-12-30", 1) == "2027-01-06"
+    assert task_logic.shift_anchor("week", "2026-01-05", -1) == "2025-12-29"
+    assert task_logic.shift_anchor("month", "2026-01-31", 1) == "2026-02-28"      # jour ramené à la fin du mois
+    assert task_logic.shift_anchor("month", "2026-01-15", -1) == "2025-12-15"
+    assert task_logic.shift_anchor("month", "2026-12-15", 1) == "2027-01-15"
+    assert task_logic.period_label("month", "2026-12-15") == "Décembre 2026"
+    assert task_logic.period_label("week", "2026-12-09") == "S50 · 7 – 13 décembre 2026"
+    assert task_logic.period_label("week", "2026-12-30") == "S53 · 28 décembre – 3 janvier 2027"
+
+
+def test_planned_by_day_keeps_only_planned_tasks_in_range():
+    tasks = [T(task_id=1, assigned_date="2026-12-08", task_type_id=6),
+             T(task_id=2, assigned_date="2026-12-08", task_type_id=1),
+             T(task_id=3, assigned_date="2026-12-09", completed_date="2026-12-09"),      # faite : exclue
+             T(task_id=4, assigned_date="2026-12-20"),                                    # hors période
+             T(task_id=5, assigned_date="2026-12-07")]
+    by_day = task_logic.planned_by_day(tasks, "2026-12-07", "2026-12-13")
+    assert sorted(by_day) == ["2026-12-07", "2026-12-08"]
+    assert [t["task_id"] for t in by_day["2026-12-08"]] == [2, 1]                 # trié par type puis id
+
+
+def test_distinct_series_one_photo_per_variety():
+    task = {"series": [{"crop": "Carotte", "variety": "Nantaise"}, {"crop": "Carotte", "variety": "Nantaise"},
+                       {"crop": "Carotte", "variety": "Chantenay"}, {"crop": "Radis", "variety": "Cerise"}]}
+    assert [s["variety"] for s in task_logic.distinct_series(task)] == ["Nantaise", "Chantenay", "Cerise"]
+    assert task_logic.distinct_series({}) == []
