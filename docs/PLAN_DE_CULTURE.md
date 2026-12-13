@@ -406,7 +406,8 @@ Commit : `plan: finitions, impression, README`
 Le plan de culture a deux onglets : **Calendrier** (barres de planning) et **Tableur** (les mêmes séries en tableau).
 
 - Mêmes filtres que le calendrier : année, recherche, famille, « séries terminées », tri initial.
-- En-têtes cliquables pour trier (dates triées sur la valeur ISO, affichées en `JJ/MM/AAAA`) ; première colonne et en-tête figés au défilement.
+- **Dates affichées en `JJ/MM`** (sans l'année, déjà fixée par le filtre) et, juste après chaque date, une colonne **semaine ISO** (`S2`, `S3`…) : « Sem. semis », « Sem. plantation », « Sem. début récolte », « Sem. fin récolte ». Les exports Excel/CSV gardent la date complète `JJ/MM/AAAA` + la semaine.
+- En-têtes cliquables pour trier (dates et semaines triées chronologiquement sur la valeur ISO) ; première colonne et en-tête figés au défilement.
 - **1ʳᵉ colonne : l'illustration du légume** (même catalogue d'images que le calendrier et Récoltes, non triable, absente des exports). Image et culture restent figées à gauche au défilement horizontal.
 - Clic sur une ligne : ouvre le formulaire de la série (comme dans le calendrier).
 - Sélecteur **Colonnes** (mémorisé dans les préférences de l'utilisateur) : par défaut culture, variété, type, semis, plantation, début/fin de récolte, longueur, rangs, emplacements ; en option famille, serre, fournisseur, mots-clés, terminée, code, DTT, DTM, fenêtre de récolte, surface, écarts, plants, rendement/m, unité, récolte estimée, prix moyen, CA estimé.
