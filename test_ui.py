@@ -1064,10 +1064,65 @@ async def test_tasks_calendar_month_view_and_navigation(user: User, db):
     await until(lambda: tid in cal_entries(user))
 
 
-async def test_tasks_calendar_entry_click_opens_the_task_dialog(user: User, db):
+async def test_tasks_calendar_entry_opens_the_dialog_on_double_click_only(user: User, db):
     (tid,) = planned_today(db, (6, [0]))
     await user.open("/taches")
     user.find(marker="tasks-tab-calendrier").click()
     await user.should_see("Légende")
-    user.find(marker="task-cal-entry").click()
+    user.find(marker="task-cal-entry").click()                       # simple clic : rien (réservé au glissement)
+    await user.should_not_see("Modifier la tâche")
+    user.find(marker="task-cal-entry").trigger("dblclick")
     await user.should_see("Modifier la tâche")
+
+
+def entry_ids_on(user: User, day: str) -> set[int]:
+    cell = next(iter(user.find(marker=f"task-cal-day-{day}").elements))
+    return {int(e.props["data-task-id"]) for e in cell.descendants() if "data-task-id" in e.props}
+
+
+def other_day_this_week(today):
+    from datetime import timedelta as _td
+    return today + _td(days=1) if today.weekday() < 6 else today - _td(days=1)
+
+
+async def test_tasks_calendar_drag_and_drop_moves_the_task_date(user: User, db):
+    from datetime import date as _d
+    today = _d.today()
+    target = other_day_this_week(today).isoformat()
+    (tid,) = planned_today(db, (6, [0]))
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    entry = cal_entries(user)[tid]
+    assert entry.props.get("draggable") in (True, "true")                           # glissable
+    assert tid in entry_ids_on(user, today.isoformat())
+    user.find(marker=f"task-cal-day-{target}").trigger("drop", str(tid))            # dépôt sur un autre jour
+    await until(lambda: q(db, "SELECT assigned_date FROM task WHERE task_id=?", tid)[0][0] == target)
+    await until(lambda: tid in entry_ids_on(user, target) and tid not in entry_ids_on(user, today.isoformat()))
+
+
+async def test_tasks_calendar_drop_on_same_day_or_garbage_changes_nothing(user: User, db):
+    from datetime import date as _d
+    today = _d.today().isoformat()
+    other = other_day_this_week(_d.today()).isoformat()
+    (tid,) = planned_today(db, (6, [0]))
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    for day, payload in ((today, str(tid)), (other, "pas un nombre"), (other, "")):
+        user.find(marker=f"task-cal-day-{day}").trigger("drop", payload)
+    assert q(db, "SELECT assigned_date FROM task WHERE task_id=?", tid)[0][0] == today
+
+
+async def test_tasks_calendar_drop_is_refused_when_read_only(user: User, db):
+    from datetime import date as _d
+    import appstate
+    today = _d.today().isoformat()
+    other = other_day_this_week(_d.today()).isoformat()
+    (tid,) = planned_today(db, (6, [0]))
+    await user.open("/taches")
+    appstate.STORE.read_only = True
+    user.find(marker="tasks-tab-calendrier").click()
+    await user.should_see("Légende")
+    user.find(marker=f"task-cal-day-{other}").trigger("drop", str(tid))
+    assert q(db, "SELECT assigned_date FROM task WHERE task_id=?", tid)[0][0] == today
