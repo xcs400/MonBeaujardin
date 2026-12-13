@@ -131,16 +131,9 @@ async def test_parcel_calendar_position_persists_after_navigation(user: User, db
         label.text for label in user.find(kind=ui.label).elements
         if " · " in label.text and label.text.split(" · ", 1)[0].isdigit())
 
-    user.find(kind=ui.tab, content="Occupation").click()
-    occupation_year = pick(user, ui.number, label="Année")
-    occupation_year.set_value(int(selected_position.split(" · ", 1)[0]) + 2)
-    selected_occupation_year = occupation_year.value
-
     await user.open("/recoltes")
     await user.open("/parcellaire")
     assert selected_position in [label.text for label in user.find(kind=ui.label).elements]
-    user.find(kind=ui.tab, content="Occupation").click()
-    assert pick(user, ui.number, label="Année").value == selected_occupation_year
 
 
 async def test_parcel_page_shows_variety_images(user: User, db, monkeypatch):
@@ -1062,6 +1055,39 @@ async def test_tasks_calendar_month_view_and_navigation(user: User, db):
     user.find(marker="task-cal-prev").click()
     user.find(marker="task-cal-prev").click()
     await until(lambda: tid in cal_entries(user))
+
+
+async def test_tasks_calendar_position_persists_after_navigation_and_refresh(user: User, db):
+    from nicegui import app
+
+    await user.open("/taches")
+    app.storage.user.pop("tasks_calendar", None)
+    user.find(marker="tasks-tab-calendrier").click()
+    toggle = next(iter(user.find(marker="task-cal-mode").elements))
+    toggle.set_value("month")
+    await until(lambda: len(user.find(marker="task-cal-day").elements) >= 28)
+    previous_days = {
+        element.props["data-day"] for element in user.find(marker="task-cal-day").elements
+    }
+    user.find(marker="task-cal-next").click()
+    await until(lambda: {element.props["data-day"]
+                         for element in user.find(marker="task-cal-day").elements} != previous_days)
+    expected_days = {
+        element.props["data-day"] for element in user.find(marker="task-cal-day").elements
+    }
+    assert app.storage.user["tasks_calendar"]["mode"] == "month"
+
+    await user.open("/recoltes")
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await until(lambda: len(user.find(marker="task-cal-day").elements) >= 28)
+    actual_days = {
+        element.props["data-day"] for element in user.find(marker="task-cal-day").elements
+    }
+    assert actual_days == expected_days, (app.storage.user.get("tasks_calendar"),
+                                           expected_days, actual_days)
+    assert next(iter(user.find(marker="task-cal-mode").elements)).value == "month"
+    app.storage.user.pop("tasks_calendar", None)
 
 
 async def test_tasks_calendar_entry_opens_the_dialog_on_double_click_only(user: User, db):

@@ -1,4 +1,4 @@
-"""Interface du parcellaire, des occupations et de l'assolement."""
+"""Interface du parcellaire et de l'assolement."""
 from __future__ import annotations
 
 import html
@@ -16,7 +16,6 @@ from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
-ROW_HEIGHT = 22
 PARCEL_LABEL_WIDTH = 500
 TIMELINE_WIDTH = 900
 TIMELINE_BAR_HEIGHT = 14
@@ -59,16 +58,9 @@ def render() -> None:
                     raise ValueError
             except (TypeError, ValueError):
                 season = _season_for(store, year)
-        try:
-            occupation_year = int(saved_position.get("occupation_year", year))
-            if not 1 <= occupation_year <= 9999:
-                raise ValueError
-        except (TypeError, ValueError):
-            occupation_year = year
         view = {
             "year": year,
             "season": season,
-            "occupation_year": occupation_year,
             "search": "",
             "show_plantings": True,
             "edit": False,
@@ -81,40 +73,10 @@ def render() -> None:
             app.storage.user["parcellaire_calendar"] = {
                 "year": view["year"],
                 "season": view["season"],
-                "occupation_year": view["occupation_year"],
             }
-
-        def render_occupation_calendar(tree_rows: list[dict], occupations: list[dict],
-                                       year: int, marker: str) -> None:
-            beds = [row for row in tree_rows if row.get("is_leaf")]
-            expanded = [
-                {**item, "location_id": int(bed["location_id"])}
-                for item in occupations
-                for bed in beds
-                if parcel_logic.linked(
-                    tree_rows, int(bed["location_id"]), int(item["location_id"]))
-            ]
-            svg = parcel_logic.build_occupation_svg(
-                beds, expanded, year, date.today().isoformat(),
-                width=900, row_height=ROW_HEIGHT)
-            with ui.row().classes("w-full no-wrap items-start gap-3"):
-                with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
-                    ui.element("div").style(
-                        f"height:{parcel_logic.OCCUPATION_HEADER_HEIGHT}px")
-                    for row in beds:
-                        ui.label(row["path"]).classes(
-                            "truncate border-b border-grey-3 w-full").style(
-                                f"height:{ROW_HEIGHT}px;line-height:{ROW_HEIGHT}px")
-                with ui.element("div").classes(
-                        "grow min-w-0 max-w-full overflow-x-auto overscroll-x-contain"
-                ).style(
-                    "-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y"
-                ).mark(marker):
-                    ui.html(svg, sanitize=False)
 
         with ui.tabs().classes("w-full") as tabs:
             main_tab = ui.tab("Parcellaire")
-            occupation_tab = ui.tab("Occupation")
             rotation_tab = ui.tab("Assolement")
         with ui.tab_panels(tabs, value=main_tab).classes("w-full"):
             with ui.tab_panel(main_tab):
@@ -403,7 +365,6 @@ def render() -> None:
                     view["picked"] = None
                     ui.notify("Série placée.", type="positive")
                     parcel_content.refresh()
-                    occupation_content.refresh()
                     rotation_content.refresh()
 
                 def show_history(location_id: int) -> None:
@@ -450,7 +411,6 @@ def render() -> None:
                             dialog.close()
                             ui.notify("Emplacements ajoutés.", type="positive")
                             parcel_content.refresh()
-                            occupation_content.refresh()
                             rotation_content.refresh()
 
                         name.on_value_change(update_names)
@@ -487,7 +447,6 @@ def render() -> None:
                                 return
                             dialog.close()
                             parcel_content.refresh()
-                            occupation_content.refresh()
                             rotation_content.refresh()
 
                         with ui.row().classes("w-full justify-end"):
@@ -547,7 +506,6 @@ def render() -> None:
                             return
                         view["selected"] = None
                         parcel_content.refresh()
-                        occupation_content.refresh()
                         rotation_content.refresh()
 
                     confirm(message, remove)
@@ -582,31 +540,6 @@ def render() -> None:
                     parcel_content.refresh()
 
                 parcel_content()
-
-            with ui.tab_panel(occupation_tab):
-                @ui.refreshable
-                def occupation_content():
-                    selected_year = view["occupation_year"]
-                    tree_rows = store.location_tree()
-                    occupations = store.location_occupations(selected_year)
-                    render_occupation_calendar(
-                        tree_rows, occupations, selected_year, "parcel-occupation-calendar")
-
-                def change_occupation_year(event) -> None:
-                    try:
-                        selected_year = int(event.value)
-                    except (TypeError, ValueError):
-                        return
-                    if not 1 <= selected_year <= 9999:
-                        return
-                    view["occupation_year"] = selected_year
-                    save_calendar_position()
-                    occupation_content.refresh()
-
-                occupation_year = ui.number(
-                    "Année", value=view["occupation_year"], precision=0).props("outlined dense")
-                occupation_year.on_value_change(change_occupation_year)
-                occupation_content()
 
             with ui.tab_panel(rotation_tab):
                 @ui.refreshable
@@ -678,5 +611,4 @@ def render() -> None:
 
         def refresh_parcel_views() -> None:
             parcel_content.refresh()
-            occupation_content.refresh()
             rotation_content.refresh()

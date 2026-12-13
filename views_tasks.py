@@ -1,10 +1,10 @@
-"""Module Calendrier des tâches : suivi hebdomadaire (à faire / faites / en retard),
-inspiré de https://qrop.frama.io/fr/use/task-calendar/"""
+
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import task_logic
@@ -27,8 +27,19 @@ def render() -> None:
     with page_frame("taches"):
         if not require_db():
             return
-        y, w = task_logic.iso_week()
-        view = {"year": y, "week": w, "search": "", "done": True, "todo": True, "late": True,
+        default_year, default_week = task_logic.iso_week()
+        saved_list_position = app.storage.user.get("tasks_list_position", {})
+        if not isinstance(saved_list_position, dict):
+            saved_list_position = {}
+        try:
+            year = int(saved_list_position.get("year", default_year))
+            week = int(saved_list_position.get("week", default_week))
+            if not 1 <= year <= 9999:
+                raise ValueError
+            year, week = task_logic.clamp_week(year, week)
+        except (TypeError, ValueError, OverflowError):
+            year, week = default_year, default_week
+        view = {"year": year, "week": week, "search": "", "done": True, "todo": True, "late": True,
                 "sel": None, "open": set(), "shown": [], "tab": "liste"}
 
         def act(fn, *args) -> bool:
@@ -144,7 +155,7 @@ def render() -> None:
             dlg.on("hide", dlg.delete)
             dlg.open()
 
-        def delete(tid: int) -> None:
+        def delete(tid: int, on_deleted: Callable[[], None] | None = None) -> None:
             if not store.writable:
                 ui.notify(store.status or "Écriture impossible.", type="warning")
                 return
@@ -156,7 +167,12 @@ def render() -> None:
             if reason:
                 ui.notify(reason, type="warning")
                 return
-            confirm(f"Supprimer la tâche « {task['type']} » ?", lambda: act(store.delete_task, tid))
+
+            def remove() -> None:
+                if act(store.delete_task, tid) and on_deleted:
+                    on_deleted()
+
+            confirm(f"Supprimer la tâche « {task['type']} » ?", remove)
 
         # ------------------------------------------------------------ en-tête
         def set_week(year: int, week: int) -> None:
@@ -164,6 +180,7 @@ def render() -> None:
             if (year, week) == (view["year"], view["week"]):
                 return
             view["year"], view["week"] = year, week
+            app.storage.user["tasks_list_position"] = {"year": year, "week": week}
             year_in.set_value(year)
             week_in.set_value(week)
             content.refresh()
@@ -197,8 +214,28 @@ def render() -> None:
         cal_box.set_visibility(False)
 
         # ------------------------------------------------------------ calendrier global
-        cal = {"mode": "week", "anchor": date.today().isoformat()}
+        saved_calendar = app.storage.user.get("tasks_calendar", {})
+        if not isinstance(saved_calendar, dict):
+            saved_calendar = {}
+        saved_mode = saved_calendar.get("mode")
+        mode = saved_mode if saved_mode in ("week", "month") else "week"
+        saved_show_done = saved_calendar.get("show_done", False)
+        show_done = saved_show_done if isinstance(saved_show_done, bool) else False
+        saved_anchor = saved_calendar.get("anchor")
+        try:
+            anchor = date.fromisoformat(saved_anchor).isoformat() if isinstance(
+                saved_anchor, str) else date.today().isoformat()
+        except ValueError:
+            anchor = date.today().isoformat()
+        cal = {"mode": mode, "anchor": anchor, "show_done": show_done}
         ui.add_css(".cal-drop { outline: 2px dashed #2e7d32; background: #e8f5e9 !important; }")
+
+        def save_calendar_preferences() -> None:
+            app.storage.user["tasks_calendar"] = {
+                "mode": cal["mode"],
+                "anchor": cal["anchor"],
+                "show_done": cal["show_done"],
+            }
 
         def move_to(e, day: str) -> None:
             """Dépôt d'une tâche sur un jour : e.args = identifiant de la tâche glissée."""
@@ -226,11 +263,18 @@ def render() -> None:
                 mode_tg.set_value(mode)
             cal["anchor"] = (task_logic.shift_anchor(cal["mode"], anchor or cal["anchor"], delta)
                              if delta else (anchor or cal["anchor"]))
+            save_calendar_preferences()
+            calendar_view.refresh()
+
+        def show_done_changed(event) -> None:
+            cal["show_done"] = bool(event.value)
+            save_calendar_preferences()
             calendar_view.refresh()
 
         def entry(t: dict, images: dict, compact: bool) -> None:
             icon, color = task_logic.icon_for(t["task_type_id"])
             late = task_logic.status(t) == task_logic.LATE
+            done = bool(t.get("completed_date"))
             series = task_logic.distinct_series(t)
             how = " · ".join(x for x in (t["method"], t["implement"]) if x)
             names = ", ".join(dict.fromkeys(s["crop"] for s in series)) or ", ".join(t["target_labels"])
@@ -238,14 +282,20 @@ def render() -> None:
             tip += ("\n" + "\n".join(t["target_labels"]) if t["target_labels"] else "")
             tip += ("\n" + t["description"] if t["description"] else "")
             tip += "\n(en retard)" if late else ""
+            tip += f"\n(faite le {fr_day(t['completed_date'])})" if done else ""
             tip += "\n\nGlisser sur un autre jour pour changer la date · double-clic pour modifier"
+            status_outline = ("outline:2px solid #2e7d32;outline-offset:1px" if done else
+                              "outline:3px solid #e53935" if late else "")
             box = ui.row().classes("items-center no-wrap gap-1 rounded cursor-pointer").style(
                 f"border-left:3px solid {color};background:{color}1f;padding:2px 4px;max-width:100%"
-                + (";outline:1px solid #e53935" if late else "") + ";cursor:grab")
-            box.props(f'data-task-id={t["task_id"]} draggable=true').mark("task-cal-entry")
+                + (f";{status_outline}" if status_outline else "") + ";cursor:grab")
+            box.props(
+                f'data-task-id={t["task_id"]} draggable={"false" if done else "true"}'
+            ).mark("task-cal-entry")
             box.on("dblclick", lambda tid=t["task_id"]: open_dialog(tid))
-            box.on("dragstart", js_handler=f"(e) => {{ e.dataTransfer.setData('text/plain', '{t['task_id']}'); "
-                                           "e.dataTransfer.effectAllowed = 'move'; }")
+            if not done:
+                box.on("dragstart", js_handler=f"(e) => {{ e.dataTransfer.setData('text/plain', '{t['task_id']}'); "
+                                               "e.dataTransfer.effectAllowed = 'move'; }")
             with box:
                 ui.icon(icon).style(f"color:{color};font-size:{16 if compact else 22}px;flex:none")
                 limit = 1 if compact else 3
@@ -265,7 +315,8 @@ def render() -> None:
             mode, anchor = cal["mode"], cal["anchor"]
             start, end = task_logic.calendar_range(mode, anchor)
             period.set_text(task_logic.period_label(mode, anchor))
-            by_day = task_logic.planned_by_day(store.list_tasks(start, end), start, end)
+            by_day = task_logic.planned_by_day(
+                store.list_tasks(start, end), start, end, include_done=cal["show_done"])
             planned = [t for items in by_day.values() for t in items]
             images = image_urls([s for t in planned for s in t["series"]]) if planned else {}
             today = date.today().isoformat()
@@ -305,8 +356,16 @@ def render() -> None:
                                 " text-green-9" if day == today else " text-grey-8")).on(
                                 "click", lambda day=day: cal_go("week", day))
                             cap = 6 if compact else len(items)
-                            for t in items[:cap]:
-                                entry(t, images, compact)
+                            if compact:
+                                with ui.element("div").classes("w-full").style(
+                                    "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));"
+                                    "gap:2px;min-width:0"
+                                ):
+                                    for t in items[:cap]:
+                                        entry(t, images, compact)
+                            else:
+                                for t in items[:cap]:
+                                    entry(t, images, compact)
                             if len(items) > cap:
                                 ui.label(f"+{len(items) - cap} autres").classes(
                                     "text-xs text-grey-7 cursor-pointer").on(
@@ -321,13 +380,20 @@ def render() -> None:
                             ui.icon(icon).style(f"color:{color};font-size:20px")
                             ui.label(name).classes("text-xs")
                     with ui.row().classes("items-center no-wrap gap-1"):
-                        ui.element("span").style("width:16px;height:12px;outline:1px solid #e53935;border-radius:2px")
+                        ui.element("span").style("width:16px;height:12px;outline:3px solid #e53935;border-radius:2px")
                         ui.label("en retard").classes("text-xs")
+                    if cal["show_done"]:
+                        with ui.row().classes("items-center no-wrap gap-1"):
+                            ui.element("span").style(
+                                "width:16px;height:12px;outline:2px solid #2e7d32;border-radius:2px")
+                            ui.label("faite").classes("text-xs")
 
         with cal_box:
             with ui.row().classes("w-full items-center gap-2 no-print"):
                 mode_tg = ui.toggle({"week": "Semaine", "month": "Mois"}, value=cal["mode"],
                                     on_change=lambda e: cal_go(e.value)).mark("task-cal-mode")
+                ui.checkbox("Faites", value=cal["show_done"],
+                            on_change=show_done_changed).props("dense")
                 ui.space()
                 ui.button(icon="chevron_left", on_click=lambda: cal_go(delta=-1)).props("flat round dense").mark("task-cal-prev")
                 period = ui.label().classes("text-lg font-medium min-w-[12rem] text-center")
@@ -432,7 +498,7 @@ def render() -> None:
                             "outlined dense autogrow")
                     with ui.column().classes("grow gap-2"):
                         kind_tg = ui.toggle({"planting": "Séries", "location": "Emplacements"}, value=kind)
-                        if editing:
+                        if editing and task_id is not None:
                             kind_tg.disable()
                         with ui.column().classes("w-full gap-1") as box_series:
                             with ui.row().classes("w-full items-center no-wrap gap-2"):
@@ -456,9 +522,20 @@ def render() -> None:
                             loc_sel = ui.select(loc_options, value=task["location_ids"] if task else [],
                                                 label="Emplacements", multiple=True).props(
                                 "outlined dense use-chips").classes("w-full")
-                with ui.row().classes("w-full justify-end"):
-                    ui.button("Annuler", on_click=dlg.close).props("flat")
-                    ui.button("Enregistrer", icon="check", on_click=lambda: save()).props("color=primary")
+                with ui.row().classes("w-full justify-between"):
+                    if editing:
+                        def after_delete() -> None:
+                            dlg.close()
+                            ui.notify("Tâche supprimée.", type="positive")
+
+                        ui.button(
+                            "Supprimer", icon="delete",
+                            on_click=lambda: delete(task_id, after_delete)
+                        ).props("flat color=negative")
+                    with ui.row():
+                        ui.button("Annuler", on_click=dlg.close).props("flat")
+                        ui.button("Enregistrer", icon="check",
+                                  on_click=lambda: save()).props("color=primary")
             dlg.on("hide", dlg.delete)
 
             def load_rows() -> None:

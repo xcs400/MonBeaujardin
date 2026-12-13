@@ -77,9 +77,10 @@ def test_group_by_type_follows_type_order_and_keeps_inner_order():
 
 
 def test_can_delete_refuses_planting_tasks():
-    assert task_logic.can_delete(T(task_type_id=3))
+    assert task_logic.can_delete(T(task_type_id=3, planting_ids=[42]))
+    assert not task_logic.can_delete(T(task_type_id=3, planting_ids=[]))
     assert not task_logic.can_delete(T(task_type_id=6))
-    assert not task_logic.can_delete(T(task_type_id=3, kind="location"))
+    assert not task_logic.can_delete(T(task_type_id=3, kind="location", planting_ids=[42]))
 
 
 # ---------------------------------------------------------------- store
@@ -204,12 +205,15 @@ def test_shift_anchor_and_labels():
 def test_planned_by_day_keeps_only_planned_tasks_in_range():
     tasks = [T(task_id=1, assigned_date="2026-12-08", task_type_id=6),
              T(task_id=2, assigned_date="2026-12-08", task_type_id=1),
-             T(task_id=3, assigned_date="2026-12-09", completed_date="2026-12-09"),      # faite : exclue
+             T(task_id=3, assigned_date="2026-12-01", completed_date="2026-12-09"),      # faite : exclue
              T(task_id=4, assigned_date="2026-12-20"),                                    # hors période
              T(task_id=5, assigned_date="2026-12-07")]
     by_day = task_logic.planned_by_day(tasks, "2026-12-07", "2026-12-13")
     assert sorted(by_day) == ["2026-12-07", "2026-12-08"]
     assert [t["task_id"] for t in by_day["2026-12-08"]] == [2, 1]                 # trié par type puis id
+    with_done = task_logic.planned_by_day(
+        tasks, "2026-12-07", "2026-12-13", include_done=True)
+    assert [t["task_id"] for t in with_done["2026-12-09"]] == [3]                 # rangée à la date faite
 
 
 def test_distinct_series_one_photo_per_variety():

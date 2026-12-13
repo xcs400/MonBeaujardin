@@ -92,7 +92,8 @@ def group_by_type(tasks: list[dict]) -> list[tuple[dict, list[dict]]]:
 
 def can_delete(task: dict) -> str:
     """Retourne « » si la suppression est permise, sinon le motif du refus."""
-    if task.get("kind") == "planting" and task["task_type_id"] in PLANTING_TASK_TYPES:
+    if (task.get("kind") == "planting" and task.get("planting_ids")
+            and task["task_type_id"] in PLANTING_TASK_TYPES):
         return ("Cette tâche définit les dates de la série (semis / plantation) : "
                 "modifie ou supprime la série dans le plan de culture.")
     return ""
@@ -174,13 +175,15 @@ def period_label(mode: str, anchor: str) -> str:
     return f"S{week} · {span}"
 
 
-def planned_by_day(tasks: list[dict], start: str, end: str) -> dict[str, list[dict]]:
-    """Tâches planifiées (non faites) rangées par date prévue, dans la période [start, end]."""
+def planned_by_day(tasks: list[dict], start: str, end: str, *,
+                   include_done: bool = False) -> dict[str, list[dict]]:
+    """Range les tâches dans la période selon leur date prévue ou, si demandées, leur date faite."""
     out: dict[str, list[dict]] = {}
     for t in tasks:
-        if t.get("completed_date"):
+        completed_date = t.get("completed_date")
+        if completed_date and not include_done:
             continue
-        day = str(t["assigned_date"])[:10]
+        day = str(completed_date or t["assigned_date"])[:10]
         if start <= day <= end:
             out.setdefault(day, []).append(t)
     for items in out.values():
