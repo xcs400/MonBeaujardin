@@ -469,7 +469,9 @@ class Store:
         SELECT pv.planting_id, pv.crop_id, pv.crop, pv.crop_color, pv.variety, pv.planting_type,
                pv.in_greenhouse, pv.sowing_date, pv.planting_date, pv.beg_harvest_date,
                pv.end_harvest_date, pv.length, pv.rows, pv.finished, pv.family, pv.family_id,
-               pv.seed_company, pv.keywords,
+               pv.seed_company, pv.keywords, pv.code, pv.dtt, pv.dtm, pv.harvest_window, pv.surface,
+               pv.spacing_rows, pv.spacing_plants, pv.plants_needed, pv.plants_to_start,
+               pv.yield_per_bed_meter, pv.unit, pv.average_price, pv.bed_revenue,
                (SELECT group_concat(l.name, ', ') FROM planting_location pl
                   JOIN location l USING (location_id) WHERE pl.planting_id = pv.planting_id) AS emplacements
         FROM planting_view pv

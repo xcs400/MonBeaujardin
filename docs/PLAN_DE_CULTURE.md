@@ -398,3 +398,18 @@ Commit : `plan: finitions, impression, README`
 - Certaines colonnes de la base d'exemple contiennent `inf` ou `NULL` (`trays_to_start`, `seeds_quantity`) : ne pas les lire ni les écrire.
 - Une série peut ne pas avoir d'emplacement (`emplacements` vaut `NULL`) : afficher « — ».
 - NiceGUI : un `ui.refreshable` doit être rafraîchi (`.refresh()`) après chaque écriture ; les dialogues se détruisent sur `hide`.
+
+---
+
+## Onglet « Tableur »
+
+Le plan de culture a deux onglets : **Calendrier** (barres de planning) et **Tableur** (les mêmes séries en tableau).
+
+- Mêmes filtres que le calendrier : année, recherche, famille, « séries terminées », tri initial.
+- En-têtes cliquables pour trier (dates triées sur la valeur ISO, affichées en `JJ/MM/AAAA`) ; première colonne et en-tête figés au défilement.
+- Clic sur une ligne : ouvre le formulaire de la série (comme dans le calendrier).
+- Sélecteur **Colonnes** (mémorisé dans les préférences de l'utilisateur) : par défaut culture, variété, type, semis, plantation, début/fin de récolte, longueur, rangs, emplacements ; en option famille, serre, fournisseur, mots-clés, terminée, code, DTT, DTM, fenêtre de récolte, surface, écarts, plants, rendement/m, unité, récolte estimée, prix moyen, CA estimé.
+- Exports **Excel (.xlsx)** (en-têtes en gras, volet figé, filtre automatique, nombres typés) et **CSV** (`;`, virgule décimale, UTF-8 avec BOM) : séries filtrées et colonnes affichées.
+- Récolte estimée = rendement par mètre de planche × longueur ; CA estimé = `bed_revenue` de Qrop.
+
+Code : `plan_sheet.py` (colonnes, formats, exports, sans NiceGUI), `views_plan.render_sheet`, tests `test_plan_sheet.py` et fin de `test_ui.py`.

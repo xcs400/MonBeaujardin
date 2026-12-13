@@ -906,3 +906,48 @@ async def test_plan_labels_and_bars_scroll_together(user: User, db):
     assert labels, "les libellés doivent être dans le conteneur qui défile"
     assert any(isinstance(e, ui.html) and "<svg" in e.content for e in inner), "barres dans le même conteneur"
     assert "overflow-x-auto" in scroller.classes
+
+
+# ---------------------------------------------------------------- plan de culture : onglet Tableur
+async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, db):
+    import appstate
+    await user.open("/plan")
+    store = appstate.STORE
+    year = next(int(l.text) for l in user.find(kind=ui.label).elements
+                if l.text.isdigit() and len(l.text) == 4)
+    expected = [r for r in store.list_plan(year) if not r.get("finished")]
+    assert expected
+    user.find(marker="plan-tab-tableur").click()
+    await user.should_see("Excel (.xlsx)")
+    table = next(iter(user.find(marker="plan-sheet").elements))
+    assert len(table.rows) == len(expected)
+    assert {r["planting_id"] for r in table.rows} == {r["planting_id"] for r in expected}
+    assert [c["label"] for c in table.columns][:2] == ["Culture", "Variété"]
+    assert any(r["planting_date__fr"].count("/") == 2 for r in table.rows)
+    user.find(marker="plan-tab-calendrier").click()
+    await user.should_see("Fais glisser le planning")
+
+
+async def test_plan_sheet_filters_and_columns_apply(user: User, db):
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()
+    await user.should_see("Excel (.xlsx)")
+    n_all = len(next(iter(user.find(marker="plan-sheet").elements)).rows)
+    search = next(i for i in user.find(kind=ui.input).elements
+                  if str(i.props.get("placeholder", "")).startswith("Rechercher"))
+    first_crop = next(iter(user.find(marker="plan-sheet").elements)).rows[0]["crop"]
+    sheet = lambda: next(iter(user.find(marker="plan-sheet").elements))
+    search.set_value(first_crop)
+    await until(lambda: len(sheet().rows) < n_all)
+    assert sheet().rows and all(first_crop in r["crop__fr"] for r in sheet().rows)
+    pick(user, ui.select, label="Colonnes").set_value(["crop", "dtm"])
+    await until(lambda: [c["name"] for c in sheet().columns] == ["crop", "dtm"])
+
+
+async def test_plan_sheet_row_click_opens_the_series_dialog(user: User, db):
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()
+    await user.should_see("Excel (.xlsx)")
+    table = next(iter(user.find(marker="plan-sheet").elements))
+    user.find(marker="plan-sheet").trigger("rowclick", table.rows[0]["planting_id"])
+    await user.should_see("Modifier la série")

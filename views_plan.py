@@ -10,12 +10,50 @@ from nicegui import app, ui
 import appstate
 import parcel_logic
 import plan_logic
+import plan_sheet
 from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
 
 ROW_HEIGHT = 44
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+SHEET_CSS = """
+.plan-sheet .q-table__middle { max-height: 68vh; }
+.plan-sheet thead tr th { position: sticky; top: 0; z-index: 2; background: #e8f0e3; font-weight: 600; }
+.plan-sheet tbody td:first-child, .plan-sheet thead th:first-child {
+  position: sticky; left: 0; background: #fff; z-index: 1; }
+.plan-sheet thead th:first-child { z-index: 3; background: #e8f0e3; }
+.plan-sheet tbody tr:hover td { background: #f1f8e9; }
+.plan-sheet tbody tr:hover td:first-child { background: #f1f8e9; }
+.plan-sheet td { white-space: nowrap; }
+"""
+
+
+def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callable[[int], object]) -> None:
+    """Onglet « Tableur » : les séries filtrées en tableau triable, exportable, éditable au clic."""
+    rows = plan_sheet.sheet_rows(shown)
+    with ui.row().classes("items-center gap-2 no-print"):
+        ui.button("Excel (.xlsx)", icon="download", on_click=lambda: ui.download(
+            plan_sheet.to_xlsx(rows, keys), f"plan_de_culture_{year}.xlsx", XLSX)
+        ).props("flat no-caps dense")
+        ui.button("CSV", icon="download", on_click=lambda: ui.download(
+            plan_sheet.to_csv(rows, keys), f"plan_de_culture_{year}.csv", "text/csv")
+        ).props("flat no-caps dense")
+        ui.label("Clique sur un en-tête pour trier, sur une ligne pour modifier la série."
+                 ).classes("text-xs text-grey-7")
+    table = ui.table(
+        columns=plan_sheet.table_columns(keys), rows=plan_sheet.table_rows(rows, keys),
+        row_key="planting_id", pagination={"rowsPerPage": 0},
+    ).props("dense flat bordered hide-pagination").classes("plan-sheet w-full").mark("plan-sheet")
+    table.add_slot("body", """
+      <q-tr :props="props" class="cursor-pointer"
+            @click="$parent.$emit('rowclick', props.row.planting_id)">
+        <q-td v-for="col in props.cols" :key="col.name" :props="props">
+          {{ props.row[col.name + '__fr'] }}
+        </q-td>
+      </q-tr>""")
+    table.on("rowclick", lambda e: on_open(int(e.args)))
 
 
 def with_icon(field, name: str):
@@ -440,7 +478,11 @@ def render() -> None:
             "family": family,
             "finished": False,
             "sort": sort,
+            "tab": "calendrier",
+            "columns": plan_sheet.sanitize_columns(
+                app.storage.user.get("plan_sheet_columns") or plan_sheet.DEFAULT_VISIBLE),
         }
+        ui.add_css(SHEET_CSS)
 
         def save_filters() -> None:
             app.storage.user["plan_filters"] = {
@@ -476,6 +518,10 @@ def render() -> None:
             ui.label(f"{len(shown)} série(s)").classes("text-lg font-medium")
             if not shown:
                 ui.label("Aucune série pour cette sélection.").classes("text-grey-7 p-4")
+                return
+
+            if view["tab"] == "tableur":
+                render_sheet(shown, view["columns"], view["year"], lambda pid: open_dialog(pid))
                 return
 
             catalog = ImageCatalog()
@@ -598,6 +644,29 @@ def render() -> None:
                                 on_click=lambda: open_dialog(None)).props("color=primary")
         if not store.writable:
             new_btn.disable()
+
+        def on_tab(e) -> None:
+            view["tab"] = e.value
+            columns_select.set_visibility(e.value == "tableur")
+            content.refresh()
+
+        def on_columns(e) -> None:
+            view["columns"] = plan_sheet.sanitize_columns(e.value)
+            if not e.value:                       # jamais un tableau sans colonne
+                columns_select.set_value(view["columns"])
+                return
+            app.storage.user["plan_sheet_columns"] = view["columns"]
+            content.refresh()
+
+        with ui.row().classes("w-full items-center gap-2 no-print"):
+            with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps"):
+                ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("plan-tab-calendrier")
+                ui.tab("tableur", "Tableur", icon="table_chart").mark("plan-tab-tableur")
+            ui.space()
+            columns_select = ui.select(
+                plan_sheet.LABELS, value=view["columns"], multiple=True, label="Colonnes",
+                on_change=on_columns).props("dense outlined use-chips").classes("w-96 max-w-full")
+            columns_select.set_visibility(False)
         content()
 
         def open_dialog(planting_id: int | None) -> None:
