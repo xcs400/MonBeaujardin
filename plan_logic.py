@@ -142,7 +142,7 @@ def month_grid_svg(year: int, width: int, height: int) -> list[str]:
     for month in range(1, 13):
         days_before = (date(int(year), month, 1) - start).days
         x = width * days_before / days_year
-        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" fill="#555">'
+        parts.append(f'<text x="{x:.2f}" y="18" font-size="11" font-weight="700" fill="#000">'
                      f'{html.escape(labels[month - 1])}</text>')
         parts.append(f'<line x1="{x:.2f}" y1="24" x2="{x:.2f}" y2="{height}" stroke="#ddd"/>')
     return parts
@@ -204,17 +204,49 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         for seg in bar_segments(row, year):
             x0 = seg["x0"] * chart_width
             x1 = seg["x1"] * chart_width
-            fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
-            parts.append(
-                f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
-                f'height="{row_height-10}" fill="{fill}" rx="3">'
-                f'<title>{html.escape(title)}</title></rect>')
+            if seg["kind"] == "pepiniere":
+                stroke = html.escape(crop_color, quote=True)
+                parts.append(
+                    f'<g><title>{html.escape(title)}</title>'
+                    f'<line x1="{x0:.2f}" y1="{y + 5}" x2="{x0:.2f}" '
+                    f'y2="{y + row_height - 5}" stroke="{stroke}" stroke-width="2"/>'
+                    f'<line x1="{x0:.2f}" y1="{y + row_height / 2:.2f}" '
+                    f'x2="{x1:.2f}" y2="{y + row_height / 2:.2f}" '
+                    f'stroke="{stroke}" stroke-width="2"/></g>')
+            else:
+                fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
+                parts.append(
+                    f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
+                    f'height="{row_height-10}" fill="{fill}" rx="3">'
+                    f'<title>{html.escape(title)}</title></rect>')
             if seg["x0"] == 0.0:
                 parts.append(
                     f'<text x="{x0 + 2:.2f}" y="{y + 16}" font-size="10" fill="#555">◀</text>')
             if seg["x1"] == 1.0:
                 parts.append(
                     f'<text x="{x1 - 12:.2f}" y="{y + 16}" font-size="10" fill="#555">▶</text>')
+        planting_type = int(row.get("planting_type") or 0)
+        transitions = [row.get("sowing_date") or row.get("planting_date")]
+        if planting_type == 2:
+            transitions.append(row.get("planting_date"))
+        transitions.extend((row.get("beg_harvest_date"), row.get("end_harvest_date")))
+        labeled_dates = set()
+        for transition in transitions:
+            if not transition or transition in labeled_dates:
+                continue
+            labeled_dates.add(transition)
+            try:
+                transition_date = date.fromisoformat(str(transition)[:10])
+            except (TypeError, ValueError):
+                continue
+            if transition_date.year != int(year):
+                continue
+            x = day_of_year_fraction(transition, year) * chart_width
+            week = transition_date.isocalendar().week
+            parts.append(
+                f'<text x="{x + 3:.2f}" y="{y + 24}" font-size="14" font-weight="600" '
+                f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
+                f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
         location = html.escape(str(row.get("emplacements") or "—"))
         parts.append(
             f'<text x="{chart_width + 8}" y="{y + row_height // 2 + 4}" '

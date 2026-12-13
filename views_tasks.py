@@ -330,14 +330,21 @@ def render() -> None:
             month = anchor[:7]
             if compact:
                 with ui.element("div").classes("w-full").style("display:grid;gap:4px;min-width:0;"
-                                                              "grid-template-columns:repeat(7,minmax(0,1fr))"):
+                                                              "grid-template-columns:32px repeat(7,minmax(0,1fr))"):
+                    ui.label("")
                     for name in task_logic.WEEKDAYS_FR:
                         ui.label(name).classes("text-xs text-grey-7 text-center font-medium")
             for days in weeks:
                 grid = ui.element("div").classes("w-full" if compact else "w-full grid grid-cols-1 sm:grid-cols-7 gap-1")
                 if compact:
-                    grid.style("display:grid;gap:4px;grid-template-columns:repeat(7,minmax(0,1fr))")
+                    grid.style(
+                        "display:grid;gap:4px;grid-template-columns:32px repeat(7,minmax(0,1fr))")
                 with grid:
+                    if compact:
+                        week = date.fromisoformat(days[0]).isocalendar().week
+                        ui.label(f"S{week}").classes(
+                            "text-xs text-grey-7 text-center font-medium pt-2").tooltip(
+                            "Semaine ISO")
                     for i, day in enumerate(days):
                         items = by_day.get(day, [])
                         faded = compact and not day.startswith(month)

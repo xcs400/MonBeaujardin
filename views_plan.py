@@ -31,6 +31,10 @@ SHEET_CSS = """
 .plan-sheet-copy thead th:nth-child(3) { z-index: 3; background: #e8f0e3; }
 .plan-sheet tbody tr:hover td { background: #f1f8e9; }
 .plan-sheet td { white-space: nowrap; }
+.plan-sheet tbody td.plan-date-pair-0 { background-color: #e8f2de; }
+.plan-sheet tbody td.plan-date-pair-1 { background-color: #d5e7c4; }
+.plan-sheet thead th.plan-date-pair-0 { background-color: #dcead2; }
+.plan-sheet thead th.plan-date-pair-1 { background-color: #c9ddb6; }
 .plan-sheet td.plan-sheet-img, .plan-sheet th.plan-sheet-img { padding: 2px 6px; }
 """
 IMAGE_COLUMN = {"name": "image", "label": "", "field": "image", "align": "center", "sortable": False,
@@ -605,6 +609,7 @@ def render() -> None:
         tab = saved_filters.get("tab")
         if tab not in ("calendrier", "tableur"):
             tab = "calendrier"
+        columns = saved_sheet_columns()
         view = {
             "year": year,
             "search": "",
@@ -612,7 +617,8 @@ def render() -> None:
             "finished": False,
             "sort": sort,
             "tab": tab,
-            "columns": saved_sheet_columns(),
+            "columns": columns,
+            "order_column": columns[0],
             "copy_mode": False,
             "copy_selected_ids": [],
         }
@@ -752,7 +758,7 @@ def render() -> None:
             ).mark("plan-timeline-scroll"):
                 with ui.row().classes("no-wrap items-start gap-3").style(
                         "position:relative;width:max-content;min-width:100%"):
-                    with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
+                    with ui.column().classes("w-[160px] sm:w-[288px] shrink-0 gap-0"):
                         ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
                         for row in shown:
                             line = ui.row().classes(
@@ -860,16 +866,49 @@ def render() -> None:
                 view["copy_mode"] = False
                 view["copy_selected_ids"] = []
             columns_select.set_visibility(e.value == "tableur")
+            order_controls.set_visibility(e.value == "tableur")
             content.refresh()
 
         def on_columns(e) -> None:
-            view["columns"] = plan_sheet.sanitize_columns(e.value)
             if not e.value:                       # jamais un tableau sans colonne
                 columns_select.set_value(view["columns"])
                 return
+            selected = set(e.value)
+            ordered = [key for key in view["columns"] if key in selected]
+            ordered.extend(key for key in plan_sheet.LABELS
+                           if key in selected and key not in ordered)
+            view["columns"] = plan_sheet.sanitize_columns(ordered)
+            sync_order_control()
             app.storage.user["plan_sheet_columns"] = view["columns"]
             app.storage.user["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
             content.refresh()
+
+        def sync_order_control() -> None:
+            order_select.options = {
+                key: plan_sheet.LABELS[key] for key in view["columns"]}
+            if view["order_column"] not in view["columns"]:
+                view["order_column"] = view["columns"][0]
+            order_select.value = view["order_column"]
+            order_select.update()
+
+        def move_column(delta: int) -> None:
+            key = view["order_column"]
+            if key not in view["columns"]:
+                return
+            index = view["columns"].index(key)
+            target = index + delta
+            if not 0 <= target < len(view["columns"]):
+                return
+            columns = view["columns"]
+            columns[index], columns[target] = columns[target], columns[index]
+            app.storage.user["plan_sheet_columns"] = columns
+            app.storage.user["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
+            columns_select.set_value(columns)
+            sync_order_control()
+            content.refresh()
+
+        def on_order_column(e) -> None:
+            view["order_column"] = e.value
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
             with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps"):
@@ -880,6 +919,19 @@ def render() -> None:
                 plan_sheet.LABELS, value=view["columns"], multiple=True, label="Colonnes",
                 on_change=on_columns).props("dense outlined use-chips").classes("w-96 max-w-full")
             columns_select.set_visibility(view["tab"] == "tableur")
+            with ui.row().classes("items-center gap-1") as order_controls:
+                order_select = ui.select(
+                    {key: plan_sheet.LABELS[key] for key in view["columns"]},
+                    value=view["order_column"], label="Ordre").props(
+                    "dense outlined").classes("w-48")
+                order_select.on_value_change(on_order_column)
+                ui.button(icon="arrow_upward",
+                          on_click=lambda: move_column(-1)).props("flat round dense").tooltip(
+                    "Déplacer vers le début")
+                ui.button(icon="arrow_downward",
+                          on_click=lambda: move_column(1)).props("flat round dense").tooltip(
+                    "Déplacer vers la fin")
+            order_controls.set_visibility(view["tab"] == "tableur")
         content()
 
         def open_dialog(planting_id: int | None) -> None:

@@ -36,6 +36,8 @@ def test_sheet_rows_adds_derived_columns():
 
 def test_display_per_kind():
     r = plan_sheet.sheet_rows([row()])[0]
+    assert plan_sheet.display(r, "sowing_date") == ""
+    assert plan_sheet.display(r, "sowing_week") == ""
     assert plan_sheet.display(r, "planting_date") == "10/05"            # écran : sans l'année
     assert plan_sheet.display(r, "planting_week") == "S19"
     assert plan_sheet.display(r, "end_harvest_week") == ""
@@ -45,8 +47,9 @@ def test_display_per_kind():
     assert plan_sheet.display(r, "crop") == "Tomate"
 
 
-def test_sanitize_columns_keeps_sheet_order_and_never_empty():
-    assert plan_sheet.sanitize_columns(["variety", "bogus", "crop"]) == ["crop", "variety"]
+def test_sanitize_columns_preserves_order_and_never_empty():
+    assert plan_sheet.sanitize_columns(["variety", "bogus", "crop"]) == ["variety", "crop"]
+    assert plan_sheet.sanitize_columns(["crop", "crop", "bogus"]) == ["crop"]
     assert plan_sheet.sanitize_columns([]) == plan_sheet.DEFAULT_VISIBLE
     assert plan_sheet.sanitize_columns(None) == plan_sheet.DEFAULT_VISIBLE
     assert set(plan_sheet.DEFAULT_VISIBLE) <= set(plan_sheet.LABELS)
