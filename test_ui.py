@@ -922,7 +922,8 @@ async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, 
     table = next(iter(user.find(marker="plan-sheet").elements))
     assert len(table.rows) == len(expected)
     assert {r["planting_id"] for r in table.rows} == {r["planting_id"] for r in expected}
-    assert [c["label"] for c in table.columns][:2] == ["Culture", "Variété"]
+    assert table.columns[0]["name"] == "image"                       # image en 1re colonne
+    assert [c["label"] for c in table.columns][1:3] == ["Culture", "Variété"]
     assert any(r["planting_date__fr"].count("/") == 2 for r in table.rows)
     user.find(marker="plan-tab-calendrier").click()
     await user.should_see("Fais glisser le planning")
@@ -941,7 +942,7 @@ async def test_plan_sheet_filters_and_columns_apply(user: User, db):
     await until(lambda: len(sheet().rows) < n_all)
     assert sheet().rows and all(first_crop in r["crop__fr"] for r in sheet().rows)
     pick(user, ui.select, label="Colonnes").set_value(["crop", "dtm"])
-    await until(lambda: [c["name"] for c in sheet().columns] == ["crop", "dtm"])
+    await until(lambda: [c["name"] for c in sheet().columns] == ["image", "crop", "dtm"])
 
 
 async def test_plan_sheet_row_click_opens_the_series_dialog(user: User, db):
@@ -951,3 +952,21 @@ async def test_plan_sheet_row_click_opens_the_series_dialog(user: User, db):
     table = next(iter(user.find(marker="plan-sheet").elements))
     user.find(marker="plan-sheet").trigger("rowclick", table.rows[0]["planting_id"])
     await user.should_see("Modifier la série")
+
+
+async def test_plan_sheet_shows_variety_images_in_first_column(user: User, db, monkeypatch):
+    import views_plan
+
+    class ImageCatalogStub:
+        def display_image(self, crop: str, variety: str):
+            return None if crop == "Ail" else "test image.png"
+
+    monkeypatch.setattr(views_plan, "ImageCatalog", ImageCatalogStub)
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()
+    await user.should_see("Excel (.xlsx)")
+    table = next(iter(user.find(marker="plan-sheet").elements))
+    assert table.columns[0]["name"] == "image" and table.columns[0]["sortable"] is False
+    assert all(r["image"] == "/illustrations_potager/test%20image.png" for r in table.rows if r["crop"] != "Ail")
+    assert all(r["image"] is None for r in table.rows if r["crop"] == "Ail")
+    assert "<img" in table.slots["body"].template and "plan-sheet-img" in table.columns[0]["classes"]
