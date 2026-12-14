@@ -16,11 +16,24 @@ from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
-PARCEL_LABEL_WIDTH = 500
-TIMELINE_WIDTH = 900
+PARCEL_LABEL_WIDTH = 300
+TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
 SEASONS = ("Hiver", "Printemps", "Été", "Automne")
+PARCEL_PRINT_CSS = """
+.parcel-print-title { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  .parcel-print-title { display: block !important; font-size: 14pt; font-weight: 600; }
+  .parcel-calendar-scroll { overflow: visible !important; zoom: 0.7; }
+  .parcel-calendar-scroll .q-btn, .parcel-calendar-scroll .q-checkbox {
+    display: none !important;
+  }
+  .parcel-calendar-row { break-inside: avoid; page-break-inside: avoid; }
+  .parcel-unplaced-panel { display: none !important; }
+}
+"""
 
 
 def _season_for(store, year: int) -> int:
@@ -39,6 +52,7 @@ def render() -> None:
     with page_frame("parcellaire"):
         if not require_db():
             return
+        ui.add_css(PARCEL_PRINT_CSS)
         default_year = store.default_plan_year()
         saved_position = app.storage.user.get("parcellaire_calendar", {})
         if not isinstance(saved_position, dict):
@@ -87,6 +101,9 @@ def render() -> None:
             with ui.tab_panel(main_tab):
                 @ui.refreshable
                 def parcel_content():
+                    ui.label(
+                        f"Parcellaire — {view['year']} · {SEASONS[view['season']]}"
+                    ).classes("parcel-print-title")
                     rows = store.location_tree()
                     occupations = store.location_occupations()
                     # Le tableau montre toute l'année ; la saison choisie n'est qu'une bande grisée.
@@ -127,7 +144,8 @@ def render() -> None:
                         assigned.setdefault(int(item["location_id"]), []).append(item)
 
                     with ui.row().classes("w-full items-start gap-4"):
-                        with ui.element("div").classes("grow min-w-0 overflow-x-auto"):
+                        with ui.element("div").classes(
+                                "parcel-calendar-scroll grow min-w-0 overflow-x-auto"):
                             with ui.row().classes(
                                     "no-wrap items-start gap-0 border-b border-grey-3"
                             ).style(
@@ -154,7 +172,8 @@ def render() -> None:
                                 line_height = max(
                                     34, len(line_items) * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP) + 4)
                                 line = ui.row().classes(
-                                    "w-full items-stretch no-wrap border-b border-grey-3 gap-0"
+                                    "parcel-calendar-row w-full items-stretch no-wrap "
+                                    "border-b border-grey-3 gap-0"
                                 ).style(
                                     f"height:{line_height}px;min-width:"
                                     f"{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px;background:{background}"
@@ -255,7 +274,8 @@ def render() -> None:
                                 ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
 
                         if view["show_plantings"]:
-                            with ui.column().classes("w-[340px] shrink-0 border-l pl-3"):
+                            with ui.column().classes(
+                                    "parcel-unplaced-panel w-[340px] shrink-0 border-l pl-3 no-print"):
                                 ui.label("Séries à placer").classes("text-lg font-medium")
                                 for planting in plantings:
                                     picked = view["picked"] == int(planting["planting_id"])
@@ -533,6 +553,12 @@ def render() -> None:
                         "flat dense").mark("parcel-season-next")
                     ui.button("»", on_click=lambda: set_year(1)).props(
                         "flat dense").mark("parcel-year-next")
+                    ui.button(
+                        "PDF", icon="picture_as_pdf",
+                        on_click=lambda: ui.run_javascript("window.print()"),
+                    ).props("flat no-caps").tooltip(
+                        "Imprimer le parcellaire ou l’enregistrer en PDF"
+                    ).mark("parcel-calendar-pdf")
                     edit_button = ui.button("Mode édition", icon="edit",
                                             on_click=lambda: toggle_edit())
                     if not store.writable:

@@ -326,7 +326,7 @@ def render() -> None:
 ```
 
 Contenu de `content()` :
-1. Barre d'outils : boutons `‹` `année` `›`, champ « Rechercher… », menu « Famille » (`store.ref_options("family")`), case « Afficher les séries terminées », bouton « Nouvelle série » (désactivé si `not store.writable`).
+1. Barre d'outils : boutons `‹` `année` `›`, champ « Rechercher… », menu « Famille » (`store.ref_options("family")`), bouton « Nouvelle série » (désactivé si `not store.writable`). Les séries terminées sont toujours masquées.
 2. Compteur : « N série(s) », comme dans Récoltes.
 3. Le tableau-calendrier : **deux colonnes** dans un `ui.row().classes("no-wrap")`
    - à gauche un `ui.column` avec une `ui.label` par série (même hauteur de ligne que le SVG : 22 px) : « Espèce — variété », emplacement, longueur ; groupe par espèce avec un petit rond de la couleur `crop_color` ;

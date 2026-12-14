@@ -616,7 +616,6 @@ def render() -> None:
             "year": year,
             "search": "",
             "family": family,
-            "finished": False,
             "sort": sort,
             "tab": tab,
             "show_weeks": show_weeks,
@@ -705,7 +704,7 @@ def render() -> None:
             needle = view["search"].strip().lower()
             shown = []
             for row in rows:
-                if not view["finished"] and row.get("finished"):
+                if row.get("finished"):
                     continue
                 if view["family"] is not None and row.get("family_id") != view["family"]:
                     continue
@@ -838,15 +837,6 @@ def render() -> None:
                 content.refresh()
 
             family_select.on_value_change(on_family)
-            finished_cb = ui.checkbox("Afficher les séries terminées")
-
-            def on_finished(e) -> None:
-                view["finished"] = bool(e.value)
-                view["copy_mode"] = False
-                view["copy_selected_ids"] = []
-                content.refresh()
-
-            finished_cb.on_value_change(on_finished)
             weeks_cb = ui.checkbox("Afficher les semaines", value=view["show_weeks"])
 
             def on_weeks(e) -> None:
