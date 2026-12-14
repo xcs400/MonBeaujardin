@@ -116,7 +116,7 @@ def render() -> None:
                 target_text = ", ".join(shown_labels)
                 if not expanded and len(labels) > 1:
                     target_text += f" (+{len(labels) - 1})"
-                how = " · ".join(x for x in (t["method"], t["implement"]) if x)
+                how = t["method"] or ""
                 details = " · ".join(x for x in (
                     how, t["description"], target_text or ("" if how else t["type"]),
                 ) if x)
@@ -372,7 +372,7 @@ def render() -> None:
             late = task_logic.status(t) == task_logic.LATE
             done = bool(t.get("completed_date"))
             series = task_logic.distinct_series(t)
-            how = " · ".join(x for x in (t["method"], t["implement"]) if x)
+            how = t["method"] or ""
             names = ", ".join(dict.fromkeys(s["crop"] for s in series)) or ", ".join(t["target_labels"])
             parcel_paths = task_parcels(t, parcel_paths_by_planting, location_paths)
             tip = " — ".join(x for x in (t["type"], how) if x)
@@ -462,7 +462,6 @@ def render() -> None:
                             value for value in (
                                 task.get("type") or "",
                                 task.get("method") or "",
-                                task.get("implement") or "",
                                 ", ".join(task.get("target_labels") or []),
                             ) if value
                         )
@@ -669,10 +668,6 @@ def render() -> None:
                 return {r["task_method_id"]: r["method"] for r in store.ref_list("task_method", tid)} \
                     if tid else {}
 
-            def implements(mid):
-                return {r["task_implement_id"]: r["implement"] for r in store.ref_list("task_implement", mid)} \
-                    if mid else {}
-
             with ui.dialog() as dlg, ui.card().classes("w-[min(900px,96vw)] max-w-none"):
                 ui.label("Modifier la tâche" if editing else "Ajouter une tâche").classes("text-xl font-bold")
                 with ui.row().classes("w-full gap-6 items-start no-wrap"):
@@ -680,10 +675,6 @@ def render() -> None:
                         type_sel = ui.select(type_options, value=type_id, label="Type").props("outlined dense")
                         method_sel = ui.select(methods(type_id), value=task["task_method_id"] if task else None,
                                                label="Méthode").props("outlined dense clearable")
-                        impl_sel = ui.select(
-                            implements(task["task_method_id"] if task else None),
-                            value=task["task_implement_id"] if task else None,
-                            label="Outil").props("outlined dense clearable")
                         date_in = ui.input("Date prévue", value=task["assigned_date"] if task
                                            else default_date()).props("outlined dense")
                         done_in = ui.input("Date de réalisation (vide = à faire)",
@@ -698,9 +689,6 @@ def render() -> None:
                         desc_in = ui.textarea("Description", value=task["description"] or "" if task else "").props(
                             "outlined dense autogrow")
                     with ui.column().classes("grow gap-2"):
-                        kind_tg = ui.toggle({"planting": "Séries", "location": "Emplacements"}, value=kind)
-                        if editing and task_id is not None:
-                            kind_tg.disable()
                         with ui.column().classes("w-full gap-1") as box_series:
                             with ui.row().classes("w-full items-center no-wrap gap-2"):
                                 s_search = ui.input(placeholder="Filtrer les séries…").props(
@@ -777,25 +765,17 @@ def render() -> None:
                     method_sel.value = None
                 method_sel.update()
 
-            def on_method(e) -> None:
-                opts = implements(e.value)
-                impl_sel.options = opts
-                if impl_sel.value not in opts:
-                    impl_sel.value = None
-                impl_sel.update()
-
-            def on_kind(e=None) -> None:
-                box_series.set_visibility(kind_tg.value == "planting")
-                box_loc.set_visibility(kind_tg.value == "location")
-
             def save() -> None:
                 values = {
                     "task_type_id": type_sel.value, "task_method_id": method_sel.value,
-                    "task_implement_id": impl_sel.value, "assigned_date": date_in.value,
+                    "task_implement_id": (
+                        task["task_implement_id"]
+                        if task and task["task_method_id"] == method_sel.value else None
+                    ), "assigned_date": date_in.value,
                     "completed_date": done_in.value, "duration": dur_in.value,
                     "labor_time": labor_in.value, "description": desc_in.value,
-                    "planting_ids": sorted(chosen) if kind_tg.value == "planting" else [],
-                    "location_ids": list(loc_sel.value or []) if kind_tg.value == "location" else [],
+                    "planting_ids": sorted(chosen) if kind == "planting" else [],
+                    "location_ids": list(loc_sel.value or []) if kind == "location" else [],
                 }
                 try:
                     store.save_task(values, task_id)
@@ -806,12 +786,12 @@ def render() -> None:
                 refresh_views()
 
             type_sel.on_value_change(on_type)
-            method_sel.on_value_change(on_method)
-            kind_tg.on_value_change(on_kind)
             active_cb.on_value_change(lambda e: load_rows())
             table.on_select(on_select)
-            on_kind()
-            load_rows()
+            box_series.set_visibility(kind == "planting")
+            box_loc.set_visibility(kind == "location")
+            if kind == "planting":
+                load_rows()
             dlg.open()
 
         # ------------------------------------------------------------ clavier

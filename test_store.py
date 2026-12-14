@@ -226,6 +226,21 @@ def test_plan_edit_moves_dates_and_keeps_finished(db):
     _assert_db_ok(db)
 
 
+def test_plan_edit_moves_completed_planting_date(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    planting_task_id = s.get_planting(pid)["planting_task_id"]
+    run(db, "UPDATE task SET completed_date='2022-06-02' WHERE task_id=?",
+        planting_task_id)
+
+    s.save_planting(_plan_values(planting_date="2022-07-01"), planting_id=pid)
+
+    planting = s.get_planting(pid)
+    assert planting["planting_date"] == "2022-07-01"
+    assert rows(db, "SELECT assigned_date, completed_date FROM task WHERE task_id=?",
+                planting_task_id) == [("2022-07-01", "2022-07-01")]
+
+
 def test_plan_type_change_and_refusal_when_task_done(db):
     s = Store(db)
     pid = s.save_planting(_plan_values())

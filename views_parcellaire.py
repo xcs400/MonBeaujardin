@@ -16,7 +16,7 @@ from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
-PARCEL_LABEL_WIDTH = 300
+PARCEL_LABEL_WIDTH = 210
 TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
@@ -264,10 +264,6 @@ def render() -> None:
                                                 f"{label} · {fmt_date(item.get('start'))} → "
                                                 f"{fmt_date(item.get('end'))}. Cliquer pour modifier.")
                                             with bar:
-                                                image = variety_image(item)
-                                                if image and bar_width >= 24:
-                                                    ui.image(f"/illustrations_potager/{quote(image)}").classes(
-                                                        "w-3 h-3 shrink-0 object-contain pointer-events-none")
                                                 if bar_width >= 72:
                                                     ui.label(label).classes("truncate")
                             if not rows:

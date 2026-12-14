@@ -1245,16 +1245,20 @@ class Store:
                 else:
                     if data["planting_type"] == 1:
                         con.execute("""
-                            UPDATE task SET assigned_date=? WHERE task_id=(
+                            UPDATE task SET assigned_date=?,
+                                completed_date=CASE WHEN completed_date IS NULL THEN NULL ELSE ? END
+                            WHERE task_id=(
                                 SELECT pt.task_id FROM planting_task pt JOIN task t USING(task_id)
                                 WHERE pt.planting_id=? AND t.task_type_id=1 LIMIT 1)
-                        """, (data["planting_date"], pid))
+                        """, (data["planting_date"], data["planting_date"], pid))
                     elif data["planting_type"] == 3:
                         con.execute("""
-                            UPDATE task SET assigned_date=? WHERE task_id=(
+                            UPDATE task SET assigned_date=?,
+                                completed_date=CASE WHEN completed_date IS NULL THEN NULL ELSE ? END
+                            WHERE task_id=(
                                 SELECT pt.task_id FROM planting_task pt JOIN task t USING(task_id)
                                 WHERE pt.planting_id=? AND t.task_type_id=3 LIMIT 1)
-                        """, (data["planting_date"], pid))
+                        """, (data["planting_date"], data["planting_date"], pid))
                     else:
                         sowing_date = plan_logic.compute_dates(
                             2, data["planting_date"], data["dtt"],
@@ -1265,10 +1269,13 @@ class Store:
                                 WHERE pt.planting_id=? AND t.task_type_id=2 LIMIT 1)
                         """, (sowing_date, pid))
                         con.execute("""
-                            UPDATE task SET assigned_date=?, link_days=? WHERE task_id=(
+                            UPDATE task SET assigned_date=?,
+                                completed_date=CASE WHEN completed_date IS NULL THEN NULL ELSE ? END,
+                                link_days=? WHERE task_id=(
                                 SELECT pt.task_id FROM planting_task pt JOIN task t USING(task_id)
                                 WHERE pt.planting_id=? AND t.task_type_id=3 LIMIT 1)
-                        """, (data["planting_date"], data["dtt"], pid))
+                        """, (data["planting_date"], data["planting_date"],
+                              data["dtt"], pid))
 
             locations = data.get("locations")
             if locations is None:

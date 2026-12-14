@@ -167,9 +167,9 @@ def open_series_dialog(store, planting_id: int | None,
         return
 
     editing = planting is not None
+    loss_value = int(planting["estimated_gh_loss"] or 0) if planting else 0
     crop_options = store.ref_options("crop")
     unit_options = store.ref_options("unit")
-    keyword_options = store.ref_options("keyword")
     selected_location_ids = {r["location_id"] for r in planting["emplacements"]} if planting else set()
     location_options = {
         r["location_id"]: r["path"] for r in store.list_locations()
@@ -241,9 +241,6 @@ def open_series_dialog(store, planting_id: int | None,
                 spacing_rows_in = with_icon(ui.number("Espacement entre rangs (cm)",
                                             value=planting["spacing_rows"] if planting else 0,
                                             min=0).props("outlined dense"), "swap_vert")
-                loss_in = with_icon(ui.number("Perte en pépinière (%)",
-                                    value=planting["estimated_gh_loss"] if planting else 0,
-                                    min=0).props("outlined dense"), "trending_down")
                 seeds_in = with_icon(ui.number("Graines par trou",
                                      value=planting["seeds_per_hole"] if planting else 1,
                                      min=1).props("outlined dense"), "grain")
@@ -268,11 +265,6 @@ def open_series_dialog(store, planting_id: int | None,
                     value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
                     label="Emplacements",
                     multiple=True).props("outlined dense use-chips"), "place")
-                keyword_select = with_icon(ui.select(
-                    keyword_options,
-                    value=planting["keyword_ids"] if planting else [],
-                    label="Mots-clés",
-                    multiple=True).props("outlined dense use-chips"), "label")
                 preview = ui.label().classes(
                     "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
                 alert_preview = ui.label().classes(
@@ -327,7 +319,7 @@ def open_series_dialog(store, planting_id: int | None,
             harvest_end_out.set_value(date_with_week(dates["end_harvest"]))
             quantities = plan_logic.compute_quantities(
                 float(length_in.value or 0), int(rows_in.value or 0),
-                int(spacing_in.value or 0), int(loss_in.value or 0),
+                int(spacing_in.value or 0), loss_value,
                 int(seeds_in.value or 1), ptype)
             text = (
                 f"Semis : {fmt_date(dates['sowing']) if dates['sowing'] else '—'}\n"
@@ -426,13 +418,13 @@ def open_series_dialog(store, planting_id: int | None,
             "rows": rows_in.value,
             "spacing_plants": spacing_in.value,
             "spacing_rows": spacing_rows_in.value,
-            "estimated_gh_loss": loss_in.value,
+            "estimated_gh_loss": loss_value,
             "seeds_per_hole": seeds_in.value,
             "unit_id": unit_select.value,
             "yield_per_bed_meter": yield_in.value,
             "average_price": price_in.value,
             "locations": locations_from_form(),
-            "keyword_ids": list(keyword_select.value or []),
+            "keyword_ids": list(planting.get("keyword_ids") or []) if editing else [],
             "finished": planting["finished"] if planting else None,
         }
 
@@ -534,10 +526,10 @@ def open_series_dialog(store, planting_id: int | None,
         "type": (type_select, "planting_type", 1), "gh": (greenhouse_cb, "in_greenhouse", False),
         "dtt": (dtt_in, "dtt", 0), "dtm": (dtm_in, "dtm", 0), "window": (window_in, "harvest_window", 0),
         "rows": (rows_in, "rows", 1), "spacing": (spacing_in, "spacing_plants", 0),
-        "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "loss": (loss_in, "estimated_gh_loss", 0),
-        "seeds": (seeds_in, "seeds_per_hole", 1)}
+        "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "seeds": (seeds_in, "seeds_per_hole", 1)}
 
     def apply_culture() -> None:
+        nonlocal loss_value
         if editing:
             return
         found = store.last_culture_defaults(
@@ -549,8 +541,11 @@ def open_series_dialog(store, planting_id: int | None,
             for key, (element, field, default) in culture_fields.items():
                 if key not in touched:
                     element.set_value(found[field] if found else default)
+            if "loss" not in touched:
+                loss_value = int(found["estimated_gh_loss"] or 0) if found else 0
         finally:
             applying["on"] = False
+        refresh_preview()
         culture_note.set_text(plan_logic.culture_defaults_note(found))
 
     def on_mode_change(name: str):
@@ -573,7 +568,7 @@ def open_series_dialog(store, planting_id: int | None,
     crop_select.on_value_change(lambda: refresh_varieties())
     planting_date_in.on_value_change(on_planting_date_change)
     for element in (type_select, dtt_in, dtm_in, window_in,
-                    length_in, rows_in, spacing_in, loss_in, seeds_in,
+                    length_in, rows_in, spacing_in, seeds_in,
                     location_select, crop_select):
         element.on_value_change(lambda: refresh_preview())
     refresh_preview()
@@ -586,7 +581,6 @@ def render() -> None:
     with page_frame("plan"):
         if not require_db():
             return
-        family_refs = store.ref_options("family")
         sort_options = ["espèce", "date de plantation", "date de récolte"]
         saved_filters = app.storage.user.get("plan_filters", {})
         if not isinstance(saved_filters, dict):
@@ -597,12 +591,6 @@ def render() -> None:
                 raise ValueError
         except (TypeError, ValueError):
             year = store.default_plan_year()
-        try:
-            family = int(saved_filters["family"])
-            if family not in family_refs:
-                family = None
-        except (KeyError, TypeError, ValueError):
-            family = None
         sort = saved_filters.get("sort")
         if sort not in sort_options:
             sort = "espèce"
@@ -615,7 +603,6 @@ def render() -> None:
         view = {
             "year": year,
             "search": "",
-            "family": family,
             "sort": sort,
             "tab": tab,
             "show_weeks": show_weeks,
@@ -630,7 +617,6 @@ def render() -> None:
         def save_filters() -> None:
             app.storage.user["plan_filters"] = {
                 "year": view["year"],
-                "family": view["family"],
                 "sort": view["sort"],
                 "tab": view["tab"],
                 "show_weeks": view["show_weeks"],
@@ -705,8 +691,6 @@ def render() -> None:
             shown = []
             for row in rows:
                 if row.get("finished"):
-                    continue
-                if view["family"] is not None and row.get("family_id") != view["family"]:
                     continue
                 haystack = " ".join(str(row.get(k) or "") for k in
                                     ("crop", "variety", "emplacements", "family", "keywords"))
@@ -824,19 +808,6 @@ def render() -> None:
                 "flat round dense").mark("plan-year-next")
             ui.input(placeholder="Rechercher…", on_change=on_search).props(
                 "dense outlined clearable").classes("w-56")
-            family_options = {"": "Toutes les familles", **{str(k): v for k, v in family_refs.items()}}
-            family_select = ui.select(
-                family_options, value=str(view["family"]) if view["family"] is not None else "",
-                label="Famille").props("dense outlined").classes("w-44")
-
-            def on_family(e) -> None:
-                view["family"] = int(e.value) if e.value not in ("", None) else None
-                view["copy_mode"] = False
-                view["copy_selected_ids"] = []
-                save_filters()
-                content.refresh()
-
-            family_select.on_value_change(on_family)
             weeks_cb = ui.checkbox("Afficher les semaines", value=view["show_weeks"])
 
             def on_weeks(e) -> None:

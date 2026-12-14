@@ -31,14 +31,11 @@ class RefPanel:
         self.render()
 
     # ---- affichage ------------------------------------------------------
-    def describe(self, item: dict, options: dict) -> str:
+    def describe(self, item: dict) -> str:
         n = self.name
         if n == "family":
             return f"rotation {item['interval']} an(s)" if item["interval"] else "pas de rotation"
         if n == "variety":
-            parts = [options.get(item["seed_company_id"], "")] + (["★ par défaut"] if item["is_default"] else [])
-            return " · ".join(p for p in parts if p)
-        if n == "seed_company":
             return "★ par défaut" if item["is_default"] else ""
         if n == "unit":
             rate = f" · 1 = {item['conversion_rate']:g} kg" if item["conversion_rate"] else ""
@@ -61,7 +58,6 @@ class RefPanel:
                     "text-grey-7 text-sm")
                 return
             items = store.ref_list(self.name, self.parent_id)
-            options = store.ref_options("seed_company") if self.name == "variety" else {}
             crop_name = (store.ref_options("crop").get(self.parent_id)
                          if self.name == "variety" and self.parent_id is not None else None)
             image_catalog = ImageCatalog() if crop_name else None
@@ -89,7 +85,7 @@ class RefPanel:
                                     f"width:16px;height:16px;border-radius:50%;background:{it['color']}")
                         with ui.item_section():
                             ui.item_label(it[self.ref.fields[0].key])
-                            if sub := self.describe(it, options):
+                            if sub := self.describe(it):
                                 ui.item_label(sub).props("caption")
                         with ui.item_section().props("side"):
                             with ui.row().classes("gap-0 no-wrap"):
@@ -132,6 +128,8 @@ class RefPanel:
                     ui.image(f"/illustrations_potager/{quote(image)}").classes(
                         "w-24 h-24 object-contain self-center")
             for f in self.ref.fields:
+                if self.name == "variety" and f.key == "seed_company_id":
+                    continue
                 v = item.get(f.key) if item else None
                 if f.kind == "text":
                     w = ui.input(f.label, value=v or "").props("outlined dense autofocus" if f is
@@ -157,8 +155,11 @@ class RefPanel:
         dlg.on("hide", dlg.delete)
 
         def save() -> None:
+            values = {k: w.value for k, w in widgets.items()}
+            if self.name == "variety" and item:
+                values["seed_company_id"] = item.get("seed_company_id")
             try:
-                new_id = store.ref_save(self.name, {k: w.value for k, w in widgets.items()},
+                new_id = store.ref_save(self.name, values,
                                         item[self.ref.pk] if item else None, self.parent_id)
             except QropError as e:
                 notify_error(e)
@@ -223,7 +224,7 @@ def render() -> None:
     with page_frame("parametres"):
         ui.label("Paramètres").classes("text-2xl font-bold")
         tab_values = ("Général", "Familles, espèces, variétés", "Tâches",
-                      "Fournisseurs", "Unités", "Mots-clés", "Sauvegardes")
+                      "Unités", "Sauvegardes")
         selected_tab = app.storage.user.get("settings_tab", "Général")
         if selected_tab not in tab_values:
             selected_tab = "Général"
@@ -236,17 +237,13 @@ def render() -> None:
             t_gen = ui.tab("Général", icon="tune")
             t_plant = ui.tab("Familles, espèces, variétés", icon="eco")
             t_task = ui.tab("Tâches", icon="task_alt")
-            t_sup = ui.tab("Fournisseurs", icon="local_shipping")
             t_unit = ui.tab("Unités", icon="straighten")
-            t_kw = ui.tab("Mots-clés", icon="sell")
             t_bak = ui.tab("Sauvegardes", icon="backup")
         tab_objects = {
             "Général": t_gen,
             "Familles, espèces, variétés": t_plant,
             "Tâches": t_task,
-            "Fournisseurs": t_sup,
             "Unités": t_unit,
-            "Mots-clés": t_kw,
             "Sauvegardes": t_bak,
         }
         with ui.tab_panels(tabs, value=tab_objects[selected_tab]).classes("w-full bg-transparent"):
@@ -264,16 +261,14 @@ def render() -> None:
                     ui.label("Choisis d'abord une base (onglet Général).")
             with ui.tab_panel(t_task):
                 if store.available:
-                    _hierarchy(["task_type", "task_method", "task_implement"],
-                               ["", "Sélectionne un type de tâche.", "Sélectionne une méthode."])
-            for tab, name in ((t_sup, "seed_company"), (t_unit, "unit"), (t_kw, "keyword")):
-                with ui.tab_panel(tab):
-                    if store.available:
-                        with ui.card().classes("max-w-xl p-3"):
-                            RefPanel(name)
-                            if name == "unit":
-                                ui.label("Les analyses reconnaissent les unités « g » et « kg ».").classes(
-                                    "text-xs text-grey-7")
+                    _hierarchy(["task_type", "task_method"],
+                               ["", "Sélectionne un type de tâche."])
+            with ui.tab_panel(t_unit):
+                if store.available:
+                    with ui.card().classes("max-w-xl p-3"):
+                        RefPanel("unit")
+                        ui.label("Les analyses reconnaissent les unités « g » et « kg ».").classes(
+                            "text-xs text-grey-7")
             with ui.tab_panel(t_bak):
                 backups_tab()
 
@@ -536,8 +531,6 @@ def general_tab() -> None:
                   value=cfg["date_display"],
                   on_change=lambda e: appstate.set_option(date_display=e.value)).props(
             "outlined dense").classes("w-64")
-        ui.switch("Afficher le fournisseur à côté de la variété", value=bool(cfg["show_supplier"]),
-                  on_change=lambda e: appstate.set_option(show_supplier=e.value))
 
 
 def backups_tab() -> None:

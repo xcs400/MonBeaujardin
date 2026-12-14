@@ -74,10 +74,7 @@ def fmt_date(iso: str | None, today: date | None = None) -> str:
 
 
 def serie_label(r: dict) -> str:
-    base = f"{r['crop']} — {r['variety']}"
-    if appstate.CFG.get("show_supplier") and r.get("seed_company"):
-        base += f" ({r['seed_company']})"
-    return base
+    return f"{r['crop']} — {r['variety']}"
 
 
 def notify_error(e: Exception) -> None:

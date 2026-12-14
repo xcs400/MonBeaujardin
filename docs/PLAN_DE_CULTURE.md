@@ -113,7 +113,7 @@ Sur la base d'exemple : 34 séries chevauchent 2022, 2 pour chacune des années 
 
 ### Inclus (MVP, étapes 1 à 6)
 
-- Page `/plan` : sélecteur d'année, filtres (recherche texte, famille, « terminées »).
+- Page `/plan` : sélecteur d'année et recherche texte.
 - **Tableau-calendrier** : une ligne par série, avec colonnes texte (espèce — variété, emplacement,
   longueur) et à droite un **diagramme de barres sur 12 mois** :
   semis en pépinière → plantation (barre claire), plantation → début de récolte (barre verte),
@@ -326,7 +326,7 @@ def render() -> None:
 ```
 
 Contenu de `content()` :
-1. Barre d'outils : boutons `‹` `année` `›`, champ « Rechercher… », menu « Famille » (`store.ref_options("family")`), bouton « Nouvelle série » (désactivé si `not store.writable`). Les séries terminées sont toujours masquées.
+1. Barre d'outils : boutons `‹` `année` `›`, champ « Rechercher… », bouton « Nouvelle série » (désactivé si `not store.writable`). Les séries terminées sont toujours masquées.
 2. Compteur : « N série(s) », comme dans Récoltes.
 3. Le tableau-calendrier : **deux colonnes** dans un `ui.row().classes("no-wrap")`
    - à gauche un `ui.column` avec une `ui.label` par série (même hauteur de ligne que le SVG : 22 px) : « Espèce — variété », emplacement, longueur ; groupe par espèce avec un petit rond de la couleur `crop_color` ;
@@ -335,7 +335,7 @@ Contenu de `content()` :
 4. Message « Aucune série pour cette sélection. » si la liste est vide.
 
 **5.2** : le dialogue `open_dialog(planting_id: int | None)` :
-- Champs : espèce (select), variété (select dépendant de l'espèce, via `store.ref_list("variety", crop_id)`), type (radio : Semis direct / Plant élevé / Plant acheté), sous serre (case), date de plantation (`ui.date`), jours en pépinière (`dtt`, visible seulement si type 2), jours jusqu'à récolte (`dtm`), fenêtre de récolte (`harvest_window`), longueur de planche, rangs, espacement sur le rang, perte en pépinière (type 2), graines par trou, unité, rendement par m, prix moyen, emplacements (multi-sélection depuis `location`), mots-clés (multi-sélection depuis `store.ref_options("keyword")`).
+- Champs : espèce (select), variété (select dépendant de l'espèce, via `store.ref_list("variety", crop_id)`), type (radio : Semis direct / Plant élevé / Plant acheté), sous serre (case), date de plantation (`ui.date`), jours en pépinière (`dtt`, visible seulement si type 2), jours jusqu'à récolte (`dtm`), fenêtre de récolte (`harvest_window`), longueur de planche, rangs, espacement sur le rang, graines par trou, unité, rendement par m, prix moyen, emplacements (multi-sélection depuis `location`).
 - Un aperçu en direct sous le formulaire : dates calculées par `plan_logic.compute_dates` et quantités par `compute_quantities`, recalculées à chaque modification (`on_value_change`).
 - Boutons : Enregistrer, Annuler, et (en édition) Dupliquer, Supprimer (avec `ui_kit.confirm`, en indiquant le nombre de récoltes liées).
 - Section « Notes » (édition seulement) : liste des notes + champ d'ajout.
@@ -406,7 +406,7 @@ Commit : `plan: finitions, impression, README`
 
 Le plan de culture a deux onglets : **Calendrier** (barres de planning) et **Tableur** (les mêmes séries en tableau).
 
-- Mêmes filtres que le calendrier : année, recherche, famille, « séries terminées », tri initial.
+- Mêmes filtres que le calendrier : année, recherche et tri initial.
 - **Dates affichées en `JJ/MM`** (sans l'année, déjà fixée par le filtre) et, juste après chaque date, une colonne **semaine ISO** (`S2`, `S3`…) : « Sem. semis », « Sem. plantation », « Sem. début récolte », « Sem. fin récolte ». Les exports Excel/CSV gardent la date complète `JJ/MM/AAAA` + la semaine.
 - En-têtes cliquables pour trier (dates et semaines triées chronologiquement sur la valeur ISO) ; première colonne et en-tête figés au défilement.
 - **1ʳᵉ colonne : l'illustration du légume** (même catalogue d'images que le calendrier et Récoltes, non triable, absente des exports). Image et culture restent figées à gauche au défilement horizontal.

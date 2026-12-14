@@ -110,6 +110,12 @@
     },
     {
       "espece": "Céleri",
+      "variete": "Inconnue",
+      "image": "celeri.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Céleri",
       "variete": "rave",
       "image": "celeri.webp",
       "source": "automatique"
