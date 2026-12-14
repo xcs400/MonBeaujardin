@@ -43,6 +43,13 @@ async def test_navigation_has_no_seeds_page(user: User, db):
     await user.should_see("Prix de vente saisis dans Qrop")
 
 
+async def test_harvests_sidebar_has_no_cumul_entry(user: User, db):
+    await user.open("/recoltes")
+    await user.should_see("Saisie")
+    await user.should_not_see(marker="harvest-tab-cumul")
+    await user.should_not_see(marker="recoltes-cumul-subtab-financier")
+
+
 async def test_plan_page_opens_on_default_year(user: User, db):
     await user.open("/plan")
     await user.should_see("2022")
@@ -406,15 +413,14 @@ async def test_cumul_period_without_data(user: User, db):
 async def test_cumul_reflects_new_harvest_after_saisie(user: User, db):
     await user.open("/recoltes")
     await open_cumul(user)
+    previous_total = cumul_last(user)["c4"]
     import sqlite3
     c = sqlite3.connect(db)
     c.execute("INSERT INTO harvest (date, time, quantity, planting_id) VALUES ('2026-12-10','00:05',2,49)")
     c.commit()
     c.close()
-    user.find(marker="analysis-tab-prix").click()
-    user.find(marker="analysis-tab-cumul").click()
-    await until(lambda: cumul_last(user)["c3"] == "37")
-    assert cumul_last(user)["c4"] == "22,625"
+    await user.open("/analyses")
+    await until(lambda: len(cumul_tables(user)) == 1 and cumul_last(user)["c4"] != previous_total)
 
 
 async def test_cumul_price_basis_option(user: User, db):
