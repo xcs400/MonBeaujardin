@@ -976,6 +976,7 @@ async def test_plan_sheet_filters_and_columns_apply(user: User, db):
     search.set_value(first_crop)
     await until(lambda: len(sheet().rows) < n_all)
     assert sheet().rows and all(first_crop in r["crop__fr"] for r in sheet().rows)
+    user.find(marker="plan-sheet-column-settings-toggle").click()
     pick(user, ui.select, label="Colonnes").set_value(["crop", "dtm"])
     await until(lambda: [c["name"] for c in sheet().columns] == ["image", "crop", "dtm"])
 

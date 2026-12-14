@@ -56,6 +56,12 @@
     },
     {
       "espece": "Betterave",
+      "variete": "Inconnue",
+      "image": "betterave.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Betterave",
       "variete": "Plate d'Egypte",
       "image": "betterave.png",
       "source": "automatique"
@@ -100,6 +106,18 @@
       "espece": "Carotte",
       "variete": "Rothild",
       "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Céleri",
+      "variete": "rave",
+      "image": "celeri.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou de Bruxelles",
+      "variete": "Inconnue",
+      "image": "choux-de-bruxelles.webp",
       "source": "automatique"
     },
     {
@@ -223,6 +241,18 @@
       "source": "automatique"
     },
     {
+      "espece": "Fraisier",
+      "variete": "Inconnue",
+      "image": "fraisier.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Gombo",
+      "variete": "Inconnue",
+      "image": "gombo.webp",
+      "source": "automatique"
+    },
+    {
       "espece": "Haricot",
       "variete": "à rame",
       "image": "haricot_a_rame.png",
@@ -319,6 +349,12 @@
       "source": "automatique"
     },
     {
+      "espece": "Patate douce",
+      "variete": "Inconnue",
+      "image": "patate_douce.webp",
+      "source": "automatique"
+    },
+    {
       "espece": "Piment",
       "variete": "doux des landes",
       "image": "piment_doux_des_landes.png",
@@ -373,6 +409,12 @@
       "source": "automatique"
     },
     {
+      "espece": "Poivron",
+      "variete": "Inconnue",
+      "image": "poivron.webp",
+      "source": "automatique"
+    },
+    {
       "espece": "Pomme de terre",
       "variete": "Bintje",
       "image": "pomme_de_terre.png",
@@ -424,6 +466,18 @@
       "espece": "Radis rose",
       "variete": "Inconnue",
       "image": "radis_rose_flamboyant.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Rhubarbe",
+      "variete": "Rhubarbe",
+      "image": "rhubarbe.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Rhubarbe",
+      "variete": "Verte",
+      "image": "rhubarbe.webp",
       "source": "automatique"
     },
     {

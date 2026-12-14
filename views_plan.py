@@ -620,6 +620,7 @@ def render() -> None:
             "sort": sort,
             "tab": tab,
             "show_weeks": show_weeks,
+            "column_settings_open": False,
             "columns": columns,
             "order_column": columns[0],
             "copy_mode": False,
@@ -910,15 +911,27 @@ def render() -> None:
             sync_order_control()
             content.refresh()
 
+        def toggle_column_settings() -> None:
+            view["column_settings_open"] = not view["column_settings_open"]
+            visible = view["tab"] == "tableur" and view["column_settings_open"]
+            columns_select.set_visibility(visible)
+            order_controls.set_visibility(visible)
+
         def on_order_column(e) -> None:
             view["order_column"] = e.value
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
             ui.space()
+            settings_button = ui.button(
+                icon="settings", on_click=toggle_column_settings
+            ).props("flat round dense").tooltip(
+                "Afficher ou masquer les réglages des colonnes"
+            ).mark("plan-sheet-column-settings-toggle")
+            settings_button.set_visibility(view["tab"] == "tableur")
             columns_select = ui.select(
                 plan_sheet.LABELS, value=view["columns"], multiple=True, label="Colonnes",
                 on_change=on_columns).props("dense outlined use-chips").classes("w-96 max-w-full")
-            columns_select.set_visibility(view["tab"] == "tableur")
+            columns_select.set_visibility(False)
             with ui.row().classes("items-center gap-1") as order_controls:
                 order_select = ui.select(
                     {key: plan_sheet.LABELS[key] for key in view["columns"]},
@@ -931,7 +944,7 @@ def render() -> None:
                 ui.button(icon="arrow_downward",
                           on_click=lambda: move_column(1)).props("flat round dense").tooltip(
                     "Déplacer vers la fin")
-            order_controls.set_visibility(view["tab"] == "tableur")
+            order_controls.set_visibility(False)
         content()
 
         def open_dialog(planting_id: int | None) -> None:
