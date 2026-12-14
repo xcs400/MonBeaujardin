@@ -1326,6 +1326,34 @@ class Store:
                 con.execute("DELETE FROM task WHERE task_id=?", (row["task_id"],))
             con.execute("DELETE FROM planting WHERE planting_id=?", (planting_id,))
 
+    def shift_planting(self, planting_id: int, days: int) -> str:
+        """Décale toute la série de `days` jours (plantation, semis, récolte et tâches liées).
+
+        Retourne la nouvelle date de plantation (ISO).
+        """
+        import plan_logic
+
+        source = self.get_planting(planting_id)
+        if source is None:
+            raise QropError("Cette série n'existe plus.")
+        days = int(days or 0)
+        if days == 0:
+            return source["planting_date"]
+        values = dict(source)
+        values["planting_date"] = plan_logic.add_days(source["planting_date"], days)
+        values["locations"] = [
+            {"location_id": x["location_id"], "length": x["length"]}
+            for x in source["emplacements"]
+        ]
+        values["variety_id"] = source["variety_id"]
+        values["unit_id"] = source["unit_id"]
+        values["yield_per_bed_meter"] = source["yield_per_bed_meter"]
+        values["average_price"] = source["average_price"]
+        if source.get("finished") is not None:
+            values["finished"] = source["finished"]
+        self.save_planting(values, planting_id=planting_id)
+        return values["planting_date"]
+
     def duplicate_planting(self, planting_id: int, shift_days: int = 0) -> int:
         import plan_logic
         source = self.get_planting(planting_id)

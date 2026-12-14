@@ -192,6 +192,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
         planting = row.get("planting_date")
         beg = row.get("beg_harvest_date")
         end = row.get("end_harvest_date")
+        planting_id = row.get("planting_id")
         title = f"{crop} — {variety}"
         try:
             pd = date.fromisoformat(planting) if planting else None
@@ -202,24 +203,30 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                          f"→ récolte S{bd.isocalendar().week}–S{ed.isocalendar().week}")
         except (TypeError, ValueError):
             pass
+        # Groupe interactif : barres + libellés de semaines (glisser pour décaler la série)
+        planting_attr = html.escape(str(planting or ""), quote=True)
+        pid_attr = html.escape(str(planting_id if planting_id is not None else ""), quote=True)
+        parts.append(
+            f'<g class="plan-series-bar" data-planting-id="{pid_attr}" '
+            f'data-planting-date="{planting_attr}" data-year="{int(year)}" '
+            f'data-chart-width="{chart_width}" style="cursor:grab">'
+            f'<title>{html.escape(title)} — glisser pour décaler</title>')
         for seg in bar_segments(row, year):
             x0 = seg["x0"] * chart_width
             x1 = seg["x1"] * chart_width
             if seg["kind"] == "pepiniere":
                 stroke = html.escape(crop_color, quote=True)
                 parts.append(
-                    f'<g><title>{html.escape(title)}</title>'
                     f'<line x1="{x0:.2f}" y1="{y + 5}" x2="{x0:.2f}" '
                     f'y2="{y + row_height - 5}" stroke="{stroke}" stroke-width="2"/>'
                     f'<line x1="{x0:.2f}" y1="{y + row_height / 2:.2f}" '
                     f'x2="{x1:.2f}" y2="{y + row_height / 2:.2f}" '
-                    f'stroke="{stroke}" stroke-width="2"/></g>')
+                    f'stroke="{stroke}" stroke-width="2"/>')
             else:
                 fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
                 parts.append(
                     f'<rect x="{x0:.2f}" y="{y + 5}" width="{max(1, x1-x0):.2f}" '
-                    f'height="{row_height-10}" fill="{fill}" rx="3">'
-                    f'<title>{html.escape(title)}</title></rect>')
+                    f'height="{row_height-10}" fill="{fill}" rx="3"/>')
             if seg["x0"] == 0.0:
                 parts.append(
                     f'<text x="{x0 + 2:.2f}" y="{y + 16}" font-size="10" fill="#555">◀</text>')
@@ -249,6 +256,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                     f'<text x="{x + 3:.2f}" y="{y + 24}" font-size="14" font-weight="600" '
                     f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
                     f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
+        parts.append("</g>")
         location = html.escape(str(row.get("emplacements") or "—"))
         parts.append(
             f'<text x="{chart_width + 8}" y="{y + row_height // 2 + 4}" '

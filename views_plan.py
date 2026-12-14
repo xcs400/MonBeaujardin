@@ -42,6 +42,110 @@ IMAGE_COLUMN = {"name": "image", "label": "", "field": "image", "align": "center
                 "style": "width:48px;min-width:48px;max-width:48px",
                 "headerStyle": "width:48px;min-width:48px;max-width:48px"}
 
+# Glisser une barre de série sur le calendrier : feedback date/semaine + émission d'événement.
+_PLAN_SERIES_DRAG_JS = r"""
+(() => {
+  if (window.__planSeriesDragBound) return;
+  window.__planSeriesDragBound = true;
+
+  const tip = document.createElement('div');
+  tip.id = 'plan-series-drag-tip';
+  tip.style.cssText = [
+    'position:fixed', 'z-index:10000', 'pointer-events:none', 'display:none',
+    'background:#1b5e20', 'color:#fff', 'padding:6px 10px', 'border-radius:8px',
+    'font:600 13px/1.3 system-ui,sans-serif', 'box-shadow:0 4px 14px rgba(0,0,0,.25)',
+    'white-space:nowrap'
+  ].join(';');
+  document.body.appendChild(tip);
+
+  function daysInYear(y) {
+    return ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? 366 : 365;
+  }
+
+  function addDaysISO(iso, days) {
+    const d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + days);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function isoWeek(iso) {
+    const d = new Date(iso + 'T12:00:00');
+    // ISO week: Thursday of current week
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+    const week1 = new Date(d.getFullYear(), 0, 4);
+    return 1 + Math.round(((d - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+  }
+
+  function formatFR(iso) {
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  let state = null;
+
+  function onPointerDown(e) {
+    const g = e.target.closest && e.target.closest('g.plan-series-bar');
+    if (!g || e.button !== 0) return;
+    const pid = g.getAttribute('data-planting-id');
+    const plantingDate = g.getAttribute('data-planting-date');
+    const year = parseInt(g.getAttribute('data-year') || '0', 10);
+    const chartWidth = parseFloat(g.getAttribute('data-chart-width') || '900');
+    if (!pid || !plantingDate || !year || !chartWidth) return;
+
+    // Ne pas bloquer le scroll horizontal mobile si le geste reste quasi vertical / léger
+    state = {
+      g, pid, plantingDate, year, chartWidth,
+      startX: e.clientX,
+      lastDays: 0,
+      pointerId: e.pointerId,
+      moved: false,
+    };
+    try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    g.style.cursor = 'grabbing';
+    e.preventDefault();
+  }
+
+  function onPointerMove(e) {
+    if (!state) return;
+    const dx = e.clientX - state.startX;
+    if (!state.moved && Math.abs(dx) < 3) return;
+    state.moved = true;
+    const daysYear = daysInYear(state.year);
+    const days = Math.round((dx / state.chartWidth) * daysYear);
+    state.lastDays = days;
+    state.g.setAttribute('transform', `translate(${dx}, 0)`);
+    const target = addDaysISO(state.plantingDate, days);
+    const week = isoWeek(target);
+    tip.textContent = `${formatFR(target)}  ·  S${week}` + (days ? `  (${days > 0 ? '+' : ''}${days} j)` : '');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(window.innerWidth - 160, Math.max(8, e.clientX + 14)) + 'px';
+    tip.style.top = Math.max(8, e.clientY - 36) + 'px';
+  }
+
+  function onPointerUp(e) {
+    if (!state) return;
+    const { g, pid, lastDays, moved, pointerId } = state;
+    try { g.releasePointerCapture(pointerId); } catch (_) {}
+    g.style.cursor = 'grab';
+    g.removeAttribute('transform');
+    tip.style.display = 'none';
+    state = null;
+    if (moved && lastDays !== 0) {
+      emitEvent('plan_series_shift', { planting_id: parseInt(pid, 10), days: lastDays });
+    }
+  }
+
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('pointermove', onPointerMove, true);
+  document.addEventListener('pointerup', onPointerUp, true);
+  document.addEventListener('pointercancel', onPointerUp, true);
+})();
+"""
+
 
 def image_urls(rows: list[dict]) -> dict[tuple[str, str], str | None]:
     """URL de l'illustration de chaque (culture, variété), comme dans Récoltes (None si aucune)."""
@@ -186,110 +290,125 @@ def open_series_dialog(store, planting_id: int | None,
     except ValueError:
         week_year = [date.today().year]
 
-    with ui.dialog() as dlg, ui.card().classes("w-[min(1100px,96vw)] max-w-none"):
+    with ui.dialog() as dlg, ui.card().classes(
+            "w-[min(1180px,98vw)] max-w-none max-h-[92vh] overflow-y-auto gap-2 p-4"):
         ui.label("Modifier la série" if editing else "Nouvelle série").classes(
             "text-xl font-bold")
-        with ui.row().classes("w-full gap-6 items-start"):
-            with ui.column().classes("w-[420px] gap-2"):
-                section("eco", "Culture")
-                crop_select = with_icon(ui.select(crop_options, value=crop_id,
-                                        label="Espèce").props("outlined dense"), "eco")
-                variety_select = with_icon(ui.select(variety_options, value=variety_id,
-                                           label="Variété").props("outlined dense"), "spa")
-                type_select = ui.radio(
-                    {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
-                    value=planting["planting_type"] if planting else 1)
-                greenhouse_cb = ui.checkbox("Sous serre",
-                                            value=bool(planting["in_greenhouse"]) if planting else False)
-                culture_note = ui.label().classes("text-caption text-primary")
 
-                section("event", "Calendrier")
-                planting_date_in = with_icon(ui.input(
-                    "Date de plantation",
-                    value=planting_date_value
-                ).props("outlined dense"), "event")
-                planting_week_out = ui.input("Semaine de la date saisie").props(
-                    "outlined dense readonly").classes("w-full")
-                dtt_in = with_icon(ui.number("Jours en pépinière",
-                                    value=planting["dtt"] if planting else 0,
-                                    min=0).props("outlined dense"), "grass")
-                dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
-                                   value=planting["dtm"] if planting else 0,
-                                   min=0).props("outlined dense"), "schedule")
-                window_in = with_icon(ui.number("Fenêtre de récolte (jours)",
-                                      value=planting["harvest_window"] if planting else 0,
-                                      min=0).props("outlined dense"), "date_range")
-                sowing_date_out = ui.input("Date de semis calculée").props(
-                    "outlined dense readonly").classes("w-full")
-                planting_date_out = ui.input("Date de plantation calculée").props(
-                    "outlined dense readonly").classes("w-full")
-                harvest_start_out = ui.input("Début de récolte calculé").props(
-                    "outlined dense readonly").classes("w-full")
-                harvest_end_out = ui.input("Fin de récolte calculée").props(
-                    "outlined dense readonly").classes("w-full")
-            with ui.column().classes("w-[300px] gap-2"):
+        # --- Culture + type -------------------------------------------------
+        section("eco", "Culture")
+        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+            crop_select = with_icon(ui.select(crop_options, value=crop_id,
+                                    label="Espèce").props("outlined dense").classes("w-44"), "eco")
+            variety_select = with_icon(ui.select(variety_options, value=variety_id,
+                                       label="Variété").props("outlined dense").classes("w-44"), "spa")
+            type_select = ui.radio(
+                {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
+                value=planting["planting_type"] if planting else 1
+            ).props("dense inline")
+            greenhouse_cb = ui.checkbox("Sous serre",
+                                        value=bool(planting["in_greenhouse"]) if planting else False)
+        culture_note = ui.label().classes("text-caption text-primary")
+
+        # --- Calendrier (saisie en ligne + résultats calculés) --------------
+        section("event", "Calendrier")
+        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+            planting_date_in = with_icon(ui.input(
+                "Date de plantation",
+                value=planting_date_value
+            ).props("outlined dense").classes("w-40"), "event")
+            planting_week_out = ui.input("Semaine").props(
+                "outlined dense readonly").classes("w-24 bg-green-1")
+            dtt_in = with_icon(ui.number("Jours pépinière",
+                                value=planting["dtt"] if planting else 0,
+                                min=0).props("outlined dense").classes("w-32"), "grass")
+            dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
+                               value=planting["dtm"] if planting else 0,
+                               min=0).props("outlined dense").classes("w-40"), "schedule")
+            window_in = with_icon(ui.number("Fenêtre récolte (j)",
+                                  value=planting["harvest_window"] if planting else 0,
+                                  min=0).props("outlined dense").classes("w-36"), "date_range")
+        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+            sowing_date_out = ui.input("Semis calculé").props(
+                "outlined dense readonly").classes("w-44 bg-green-1")
+            planting_date_out = ui.input("Plantation calculée").props(
+                "outlined dense readonly").classes("w-44 bg-green-1")
+            harvest_start_out = ui.input("Début récolte").props(
+                "outlined dense readonly").classes("w-44 bg-green-1")
+            harvest_end_out = ui.input("Fin récolte").props(
+                "outlined dense readonly").classes("w-44 bg-green-1")
+
+        # --- Implantation + Vente côte à côte -------------------------------
+        with ui.row().classes("w-full gap-6 items-start flex-wrap"):
+            with ui.column().classes("gap-1 min-w-[280px] grow"):
                 section("straighten", "Implantation")
-                length_in = with_icon(ui.number("Longueur de planche (m)",
-                                      value=planting["length"] if planting else 0,
-                                      min=0).props("outlined dense"), "straighten")
-                rows_in = with_icon(ui.number("Rangs",
-                                    value=planting["rows"] if planting else 1,
-                                    min=1).props("outlined dense"), "view_week")
-                spacing_in = with_icon(ui.number("Espacement sur le rang (cm)",
-                                       value=planting["spacing_plants"] if planting else 0,
-                                       min=0).props("outlined dense"), "swap_horiz")
-                spacing_rows_in = with_icon(ui.number("Espacement entre rangs (cm)",
-                                            value=planting["spacing_rows"] if planting else 0,
-                                            min=0).props("outlined dense"), "swap_vert")
-                seeds_in = with_icon(ui.number("Graines par trou",
-                                     value=planting["seeds_per_hole"] if planting else 1,
-                                     min=1).props("outlined dense"), "grain")
-            with ui.column().classes("grow gap-2"):
+                with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+                    length_in = with_icon(ui.number("Longueur (m)",
+                                          value=planting["length"] if planting else 0,
+                                          min=0).props("outlined dense").classes("w-28"), "straighten")
+                    rows_in = with_icon(ui.number("Rangs",
+                                        value=planting["rows"] if planting else 1,
+                                        min=1).props("outlined dense").classes("w-24"), "view_week")
+                    spacing_in = with_icon(ui.number("Esp. rang (cm)",
+                                           value=planting["spacing_plants"] if planting else 0,
+                                           min=0).props("outlined dense").classes("w-28"), "swap_horiz")
+                    spacing_rows_in = with_icon(ui.number("Esp. entre rangs (cm)",
+                                                value=planting["spacing_rows"] if planting else 0,
+                                                min=0).props("outlined dense").classes("w-36"), "swap_vert")
+                    seeds_in = with_icon(ui.number("Graines / trou",
+                                         value=planting["seeds_per_hole"] if planting else 1,
+                                         min=1).props("outlined dense").classes("w-28"), "grain")
+                plants_preview = ui.label().classes(
+                    "whitespace-pre-line p-2 rounded bg-green-1 text-sm w-full")
+            with ui.column().classes("gap-1 min-w-[260px] grow"):
                 section("sell", "Vente")
-                unit_select = with_icon(ui.select(unit_options,
-                                        value=planting["unit_id"] if planting else None,
-                                        label="Unité").props("outlined dense"), "scale")
-                yield_in = with_icon(ui.number("Rendement par m",
-                                     value=planting["yield_per_bed_meter"] if planting else 0,
-                                     min=0).props("outlined dense"), "agriculture")
-                price_in = with_icon(ui.number("Prix moyen",
-                                     value=planting["average_price"] if planting else 0,
-                                     min=0).props("outlined dense"), "euro")
-                ui.label("Prix par unité choisie ci-dessus (€/kg si l'unité est le kg).").classes(
+                with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+                    unit_select = with_icon(ui.select(unit_options,
+                                            value=planting["unit_id"] if planting else None,
+                                            label="Unité").props("outlined dense").classes("w-36"), "scale")
+                    yield_in = with_icon(ui.number("Rendement / m",
+                                         value=planting["yield_per_bed_meter"] if planting else 0,
+                                         min=0).props("outlined dense").classes("w-28"), "agriculture")
+                    price_in = with_icon(ui.number("Prix moyen",
+                                         value=planting["average_price"] if planting else 0,
+                                         min=0).props("outlined dense").classes("w-28"), "euro")
+                ui.label("Prix par unité choisie (€/kg si l'unité est le kg).").classes(
                     "text-caption text-grey-7")
                 defaults_note = ui.label().classes("text-caption text-primary")
 
-                section("place", "Emplacement")
-                location_select = with_icon(ui.select(
-                    location_options,
-                    value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
-                    label="Emplacements",
-                    multiple=True).props("outlined dense use-chips"), "place")
-                preview = ui.label().classes(
-                    "whitespace-pre-line p-3 rounded bg-green-1 text-sm")
-                alert_preview = ui.label().classes(
-                    "whitespace-pre-line text-orange-9 text-sm")
-                free_preview = ui.label().classes("text-sm text-grey-7")
+        # --- Emplacement (alertes / libre uniquement) ----------------------
+        section("place", "Emplacement")
+        location_select = with_icon(ui.select(
+            location_options,
+            value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
+            label="Emplacements",
+            multiple=True).props("outlined dense use-chips").classes("min-w-[260px] w-full"), "place")
+        alert_preview = ui.label().classes(
+            "whitespace-pre-line text-orange-9 text-sm")
+        free_preview = ui.label().classes("text-sm text-grey-7")
 
+        # --- Notes (compact) ------------------------------------------------
         if editing:
             ui.separator()
-            ui.label("Notes").classes("text-lg font-medium")
-            notes_box = ui.column().classes("gap-1")
-            note_input = ui.input("Ajouter une note").props("outlined dense").classes("w-full")
-            add_note_btn = ui.button("Ajouter", icon="add", on_click=lambda: add_note())
+            with ui.row().classes("w-full items-center gap-2"):
+                ui.label("Notes").classes("text-subtitle1 font-medium")
+                note_input = ui.input("Ajouter une note").props("outlined dense").classes("grow")
+                add_note_btn = ui.button("Ajouter", icon="add", on_click=lambda: add_note()).props(
+                    "dense")
+            notes_box = ui.column().classes("gap-1 max-h-28 overflow-y-auto w-full")
 
-        with ui.row().classes("w-full justify-between"):
-            left_buttons = ui.row()
+        with ui.row().classes("w-full justify-between items-center mt-1"):
+            left_buttons = ui.row().classes("gap-1")
             with left_buttons:
                 if editing:
                     duplicate_btn = ui.button("Dupliquer", icon="content_copy",
-                                              on_click=lambda: duplicate_it())
+                                              on_click=lambda: duplicate_it()).props("dense")
                     ui.button("Supprimer", icon="delete",
-                              on_click=lambda: delete_it()).props("flat color=negative")
-            with ui.row():
-                ui.button("Annuler", on_click=dlg.close).props("flat")
+                              on_click=lambda: delete_it()).props("flat color=negative dense")
+            with ui.row().classes("gap-1"):
+                ui.button("Annuler", on_click=dlg.close).props("flat dense")
                 ui.button("Enregistrer", icon="check",
-                          on_click=lambda: save()).props("color=primary")
+                          on_click=lambda: save()).props("color=primary dense")
     dlg.on("hide", dlg.delete)
 
     def refresh_varieties() -> None:
@@ -321,14 +440,10 @@ def open_series_dialog(store, planting_id: int | None,
                 float(length_in.value or 0), int(rows_in.value or 0),
                 int(spacing_in.value or 0), loss_value,
                 int(seeds_in.value or 1), ptype)
-            text = (
-                f"Semis : {fmt_date(dates['sowing']) if dates['sowing'] else '—'}\n"
-                f"Plantation : {fmt_date(dates['planting'])}\n"
-                f"Récolte : {fmt_date(dates['beg_harvest'])} → {fmt_date(dates['end_harvest'])}\n"
+            plants_preview.set_text(
                 f"Plants nécessaires : {quantities['plants_needed']}  ·  "
                 f"À démarrer : {quantities['plants_to_start']}  ·  "
                 f"Graines : {quantities['seeds_number']}")
-            preview.set_text(text)
             with store.read() as con:
                 family_row = con.execute(
                     "SELECT family_id FROM crop WHERE crop_id=?",
@@ -361,7 +476,7 @@ def open_series_dialog(store, planting_id: int | None,
             else:
                 free_preview.set_text("")
         except (QropError, ValueError, TypeError):
-            preview.set_text("Renseigne une date et des valeurs valides.")
+            plants_preview.set_text("Renseigne une date et des valeurs valides.")
             planting_week_out.set_value("")
             sowing_date_out.set_value("")
             planting_date_out.set_value("")
@@ -635,6 +750,36 @@ def render() -> None:
         def selection_changed(ids: list[int]) -> None:
             view["copy_selected_ids"] = sorted(set(ids))
 
+        def on_series_shift(e) -> None:
+            """Décale une série après glisser-déposer de sa barre colorée."""
+            args = e.args if hasattr(e, "args") else e
+            if not isinstance(args, dict):
+                return
+            try:
+                planting_id = int(args.get("planting_id"))
+                days = int(args.get("days") or 0)
+            except (TypeError, ValueError):
+                return
+            if days == 0:
+                return
+            if not store.writable:
+                ui.notify(store.status or "Écriture impossible.", type="warning")
+                return
+            try:
+                new_date = store.shift_planting(planting_id, days)
+            except QropError as err:
+                notify_error(err)
+                return
+            try:
+                d = date.fromisoformat(str(new_date)[:10])
+                week = d.isocalendar().week
+                label = f"{fmt_date(new_date)} (S{week})"
+            except (TypeError, ValueError):
+                label = str(new_date)
+            sign = f"+{days}" if days > 0 else str(days)
+            ui.notify(f"Série décalée de {sign} j → plantation {label}", type="positive")
+            content.refresh()
+
         def duplicate_selected() -> None:
             selected = sorted(set(view["copy_selected_ids"]))
             if not selected:
@@ -732,8 +877,10 @@ def render() -> None:
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT, show_weeks=view["show_weeks"])
-            ui.label("Fais glisser le planning horizontalement : libellés et barres défilent "
-                     "ensemble.").classes("sm:hidden text-xs text-grey-7")
+            ui.label(
+                "Glisse une barre colorée pour décaler la série (date + semaine affichées pendant "
+                "le glissement). Sur mobile, fais défiler le planning horizontalement."
+            ).classes("text-xs text-grey-7")
             # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
             # couche superposée dont chaque image est « sticky » : elle reste visible, par-dessus
             # les barres, dès que le défilement latéral a commencé.
@@ -767,7 +914,7 @@ def render() -> None:
                                     "min-w-0 flex-1 truncate")
                                 ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
                                     "hidden sm:block text-grey-7 text-xs ml-auto")
-                    ui.html(svg, sanitize=False)
+                    svg_host = ui.html(svg, sanitize=False).classes("plan-svg-host")
                     with ui.element("div").style(
                             f"position:absolute;left:0;top:{plan_logic.HEADER_HEIGHT}px;width:100%;"
                             "pointer-events:none;z-index:3"):
@@ -784,6 +931,8 @@ def render() -> None:
                                     ).mark("plan-floating-image"):
                                         ui.image(f"/illustrations_potager/{quote(image)}").classes(
                                             "w-8 h-8 object-contain")
+            # Interaction : glisser une barre de série pour la décaler (date + semaine en live)
+            ui.run_javascript(_PLAN_SERIES_DRAG_JS)
 
         def set_year(delta: int) -> None:
             view["year"] += delta
@@ -906,6 +1055,8 @@ def render() -> None:
                           on_click=lambda: move_column(1)).props("flat round dense").tooltip(
                     "Déplacer vers la fin")
             order_controls.set_visibility(False)
+
+        ui.on("plan_series_shift", on_series_shift)
         content()
 
         def open_dialog(planting_id: int | None) -> None:
