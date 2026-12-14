@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from nicegui import ui
+from nicegui import app, ui
 
 import appstate
 import cumul
@@ -29,10 +29,13 @@ def fixed(x: float, nd: int = 2) -> str:
     return f"{x:,.{nd}f}".replace(",", "\u202f").replace(".", ",")
 
 
-def new_state(year: int | None) -> dict:
+def new_state(year: int | None, sub_storage_key: str = "cumul_subtab") -> dict:
+    saved_sub = app.storage.user.get(sub_storage_key, "cumul")
+    if saved_sub not in SUBTABS:
+        saved_sub = "cumul"
     return {"category": "famille", "period": year if year is not None else "all",
             "families": [], "crops": [], "basis": "base", "paths": False,
-            "step": "mois", "sub": "cumul"}
+            "step": "mois", "sub": saved_sub, "sub_storage_key": sub_storage_key}
 
 
 def _filters(state: dict) -> cumul.Filters:
@@ -146,10 +149,6 @@ def render(state: dict) -> Callable[[], None]:
 
         with ui.row().classes("w-full items-start gap-4"):
             with ui.column().classes("grow min-w-[22rem] gap-3"):
-                with ui.tabs(value=state["sub"], on_change=lambda e: set_sub(e.value)
-                             ).props("dense align=left no-caps"):
-                    for key, label in SUBTABS.items():
-                        ui.tab(key, label)
                 {"cumul": lambda: sub_cumul(rep), "financier": lambda: sub_financier(f, rep),
                  "rendement": lambda: sub_rendement(f, rep),
                  "evolution": lambda: sub_evolution(f, flt.category)}[state["sub"]]()
@@ -168,11 +167,6 @@ def render(state: dict) -> Callable[[], None]:
                               on_click=lambda: ui.download(cumul.financial_csv(rep),
                                                            "qrop_financier.csv", "text/csv")
                               ).props("flat no-caps dense")
-
-    def set_sub(value: str) -> None:
-        if value != state["sub"]:
-            state["sub"] = value
-            results.refresh()
 
     def sub_cumul(rep: cumul.Reports) -> None:
         _table(rep.report, {"Nb récoltes": 0, "Quantité": 3})

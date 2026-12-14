@@ -291,7 +291,7 @@ def bar_segments(row: dict, year: int) -> list[dict]:
     Les segments vides (x1 <= x0) sont omis."""
 
 def build_plan_svg(rows: list[dict], year: int, today: str, width: int = 900,
-                   row_height: int = 22) -> str:
+                   row_height: int = 22, show_weeks: bool = True) -> str:
     """SVG complet : en-tête des 12 mois (« janv. », « févr. », …), grille verticale, une ligne
     par série avec ses segments, ligne « aujourd'hui » si today est dans l'année."""
 ```
@@ -301,6 +301,7 @@ Contraintes :
 - Couleurs : pépinière `#c5e1a5`, croissance `#66bb6a`, récolte `#2e7d32`, ligne aujourd'hui `#d32f2f`.
 - Position de chaque mois calculée avec le vrai nombre de jours (`calendar.monthrange`), pas `1/12` fixe.
 - Ajouter un `<title>` par barre (infobulle native) : `« Tomate : plantation S20 → récolte S31–S40 »`.
+- Afficher les repères de semaine `Sxx` seulement si `show_weeks` est vrai ; cette option est mémorisée dans les préférences utilisateur.
 - Les séries qui débordent l'année précédente/suivante : la barre s'arrête au bord, avec un petit triangle `◀` / `▶`.
 
 **Tests** : année bissextile (2024), série à cheval sur deux années, série entièrement hors année (aucun segment), échappement de `<script>` dans un nom de variété, présence de 12 libellés de mois, ligne « aujourd'hui » présente seulement si la date est dans l'année.

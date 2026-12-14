@@ -4,6 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     QROP_CONFIG=/data/config.json \
     QROP_BACKUP_DIR=/data/backups \
+    QROP_IMPORT_DIR=/data/imports \
     QROP_IMAGE_DIR=/data/illustrations_potager \
     QROP_VARIETY_MAPPING=/data/variety_images.json \
     QROP_RNM_MAP=/data/rnm_mapping.json \

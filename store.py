@@ -20,6 +20,8 @@ from pathlib import Path
 
 EXPECTED_SCHEMA = 19
 BACKUP_DIR = Path(os.environ.get("QROP_BACKUP_DIR", Path(__file__).with_name("backups")))
+DATABASE_IMPORT_DIR = Path(os.environ.get(
+    "QROP_IMPORT_DIR", Path(__file__).with_name("imports")))
 KEEP_BACKUPS = 15
 
 

@@ -26,8 +26,15 @@ SHEET_CSS = """
 .plan-sheet tbody td:first-child, .plan-sheet thead th:first-child { left: 0; }
 .plan-sheet tbody td:nth-child(2), .plan-sheet thead th:nth-child(2) { left: 48px; }
 .plan-sheet thead th:nth-child(-n+2) { z-index: 3; background: #e8f0e3; }
+.plan-sheet-copy tbody td:nth-child(3), .plan-sheet-copy thead th:nth-child(3) {
+  position: sticky; left: 96px; background: #fff; z-index: 1; }
+.plan-sheet-copy thead th:nth-child(3) { z-index: 3; background: #e8f0e3; }
 .plan-sheet tbody tr:hover td { background: #f1f8e9; }
 .plan-sheet td { white-space: nowrap; }
+.plan-sheet tbody td.plan-date-pair-0 { background-color: #e8f2de; }
+.plan-sheet tbody td.plan-date-pair-1 { background-color: #d5e7c4; }
+.plan-sheet thead th.plan-date-pair-0 { background-color: #dcead2; }
+.plan-sheet thead th.plan-date-pair-1 { background-color: #c9ddb6; }
 .plan-sheet td.plan-sheet-img, .plan-sheet th.plan-sheet-img { padding: 2px 6px; }
 """
 IMAGE_COLUMN = {"name": "image", "label": "", "field": "image", "align": "center", "sortable": False,
@@ -65,7 +72,11 @@ def saved_sheet_columns() -> list[str]:
     return plan_sheet.sanitize_columns(storage.get("plan_sheet_columns") or plan_sheet.DEFAULT_VISIBLE)
 
 
-def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callable[[int], object]) -> None:
+def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callable[[int], object],
+                 copy_mode: bool, selected_ids: list[int],
+                 on_start_copy: Callable[[], object], on_cancel_copy: Callable[[], object],
+                 on_selection_change: Callable[[list[int]], object],
+                 on_copy: Callable[[], object]) -> None:
     """Onglet « Tableur » : les séries filtrées en tableau triable, exportable, éditable au clic."""
     rows = plan_sheet.sheet_rows(shown)
     with ui.row().classes("items-center gap-2 no-print"):
@@ -75,8 +86,16 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
         ui.button("CSV", icon="download", on_click=lambda: ui.download(
             plan_sheet.to_csv(rows, keys), f"plan_de_culture_{year}.csv", "text/csv")
         ).props("flat no-caps dense")
-        ui.label("Clique sur un en-tête pour trier, sur une ligne pour modifier la série."
-                 ).classes("text-xs text-grey-7")
+        if copy_mode:
+            ui.button(f"Valider la copie vers {year + 1}", icon="content_copy",
+                      on_click=on_copy).props("color=primary dense")
+            ui.button("Annuler", on_click=on_cancel_copy).props("flat dense")
+            ui.label("Sélectionne les séries à copier.").classes("text-xs text-grey-7")
+        else:
+            ui.button("Dupliquer vers année n+1", icon="content_copy",
+                      on_click=on_start_copy).props("flat no-caps dense")
+            ui.label("Clique sur un en-tête pour trier, sur une ligne pour modifier la série."
+                     ).classes("text-xs text-grey-7")
     images = image_urls(rows)
     table_rows = plan_sheet.table_rows(rows, keys)
     for source, item in zip(rows, table_rows):
@@ -84,17 +103,39 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
     table = ui.table(
         columns=[IMAGE_COLUMN, *plan_sheet.table_columns(keys)], rows=table_rows,
         row_key="planting_id", pagination={"rowsPerPage": 0},
-    ).props("dense flat bordered hide-pagination").classes("plan-sheet w-full").mark("plan-sheet")
-    table.add_slot("body", """
-      <q-tr :props="props" class="cursor-pointer"
-            @click="$parent.$emit('rowclick', props.row.planting_id)">
+        selection="multiple" if copy_mode else None,
+    ).props("dense flat bordered hide-pagination").classes(
+        "plan-sheet plan-sheet-copy w-full" if copy_mode else "plan-sheet w-full"
+    ).mark("plan-sheet")
+    if copy_mode:
+        table.selected = [row for row in table_rows if row["planting_id"] in selected_ids]
+        table.add_slot("header-selection",
+                       '<q-th auto-width><q-checkbox v-model="props.selected" /></q-th>')
+        selection_cell = ('<q-td auto-width @click.stop>'
+                          '<q-checkbox v-model="props.selected" dense /></q-td>')
+        row_class = ""
+        row_click = ""
+    else:
+        selection_cell = ""
+        row_class = "cursor-pointer"
+        row_click = '@click="$parent.$emit(\'rowclick\', props.row.planting_id)"'
+    template = """
+      <q-tr :props="props" class="ROW_CLASS" ROW_CLICK>
+        SELECTION_CELL
         <q-td v-for="col in props.cols" :key="col.name" :props="props">
           <img v-if="col.name === 'image'" :src="props.row.image || undefined" alt=""
                v-show="props.row.image" style="width:32px;height:32px;object-fit:contain;display:block" />
           <template v-else>{{ props.row[col.name + '__fr'] }}</template>
         </q-td>
-      </q-tr>""")
-    table.on("rowclick", lambda e: on_open(int(e.args)))
+      </q-tr>"""
+    table.add_slot("body", template.replace("ROW_CLASS", row_class)
+                   .replace("ROW_CLICK", row_click)
+                   .replace("SELECTION_CELL", selection_cell))
+    if copy_mode:
+        table.on_select(lambda e: on_selection_change(
+            [int(row["planting_id"]) for row in e.selection]))
+    else:
+        table.on("rowclick", lambda e: on_open(int(e.args)))
 
 
 def with_icon(field, name: str):
@@ -139,6 +180,11 @@ def open_series_dialog(store, planting_id: int | None,
     variety_options = {r["variety_id"]: r["variety"]
                        for r in store.ref_list("variety", crop_id)}
     variety_id = planting["variety_id"] if planting else next(iter(variety_options), None)
+    planting_date_value = planting["planting_date"] if planting else date.today().isoformat()
+    try:
+        week_year = [date.fromisoformat(str(planting_date_value)[:10]).year]
+    except ValueError:
+        week_year = [date.today().year]
 
     with ui.dialog() as dlg, ui.card().classes("w-[min(1100px,96vw)] max-w-none"):
         ui.label("Modifier la série" if editing else "Nouvelle série").classes(
@@ -160,8 +206,10 @@ def open_series_dialog(store, planting_id: int | None,
                 section("event", "Calendrier")
                 planting_date_in = with_icon(ui.input(
                     "Date de plantation",
-                    value=planting["planting_date"] if planting else date.today().isoformat()
+                    value=planting_date_value
                 ).props("outlined dense"), "event")
+                planting_week_out = ui.input("Semaine de la date saisie").props(
+                    "outlined dense readonly").classes("w-full")
                 dtt_in = with_icon(ui.number("Jours en pépinière",
                                     value=planting["dtt"] if planting else 0,
                                     min=0).props("outlined dense"), "grass")
@@ -171,6 +219,14 @@ def open_series_dialog(store, planting_id: int | None,
                 window_in = with_icon(ui.number("Fenêtre de récolte (jours)",
                                       value=planting["harvest_window"] if planting else 0,
                                       min=0).props("outlined dense"), "date_range")
+                sowing_date_out = ui.input("Date de semis calculée").props(
+                    "outlined dense readonly").classes("w-full")
+                planting_date_out = ui.input("Date de plantation calculée").props(
+                    "outlined dense readonly").classes("w-full")
+                harvest_start_out = ui.input("Début de récolte calculé").props(
+                    "outlined dense readonly").classes("w-full")
+                harvest_end_out = ui.input("Fin de récolte calculée").props(
+                    "outlined dense readonly").classes("w-full")
             with ui.column().classes("w-[300px] gap-2"):
                 section("straighten", "Implantation")
                 length_in = with_icon(ui.number("Longueur de planche (m)",
@@ -260,6 +316,15 @@ def open_series_dialog(store, planting_id: int | None,
                 ptype, planting_date_in.value or "1970-01-01",
                 int(dtt_in.value or 0), int(dtm_in.value or 0),
                 int(window_in.value or 0))
+            def date_with_week(iso: str | None) -> str:
+                return (f"{fmt_date(iso)} · {plan_sheet.week_label(iso)}"
+                        if iso else "—")
+
+            planting_week_out.set_value(plan_sheet.week_label(dates["planting"]))
+            sowing_date_out.set_value(date_with_week(dates["sowing"]))
+            planting_date_out.set_value(date_with_week(dates["planting"]))
+            harvest_start_out.set_value(date_with_week(dates["beg_harvest"]))
+            harvest_end_out.set_value(date_with_week(dates["end_harvest"]))
             quantities = plan_logic.compute_quantities(
                 float(length_in.value or 0), int(rows_in.value or 0),
                 int(spacing_in.value or 0), int(loss_in.value or 0),
@@ -305,8 +370,35 @@ def open_series_dialog(store, planting_id: int | None,
                 free_preview.set_text("")
         except (QropError, ValueError, TypeError):
             preview.set_text("Renseigne une date et des valeurs valides.")
+            planting_week_out.set_value("")
+            sowing_date_out.set_value("")
+            planting_date_out.set_value("")
+            harvest_start_out.set_value("")
+            harvest_end_out.set_value("")
             alert_preview.set_text("")
             free_preview.set_text("")
+
+    def on_planting_date_change(event) -> None:
+        value = str(event.value or "").strip()
+        week_value = value.upper().replace(" ", "")
+        if week_value.startswith("S") and week_value[1:].isdigit():
+            week_number = int(week_value[1:])
+            try:
+                monday = date.fromisocalendar(week_year[0], week_number, 1)
+            except ValueError:
+                ui.notify(
+                    f"La semaine S{week_number} n'existe pas en {week_year[0]}.",
+                    type="warning")
+                refresh_preview()
+                return
+            planting_date_in.set_value(monday.isoformat())
+            refresh_preview()
+            return
+        try:
+            week_year[0] = date.fromisoformat(value).year
+        except ValueError:
+            pass
+        refresh_preview()
 
     known_lengths = ({r["location_id"]: r["length"] for r in planting["emplacements"]}
                      if planting else {})
@@ -479,7 +571,8 @@ def open_series_dialog(store, planting_id: int | None,
     price_in.on_value_change(mark("price"))
     variety_select.on_value_change(lambda: (apply_defaults(), apply_culture()))
     crop_select.on_value_change(lambda: refresh_varieties())
-    for element in (type_select, planting_date_in, dtt_in, dtm_in, window_in,
+    planting_date_in.on_value_change(on_planting_date_change)
+    for element in (type_select, dtt_in, dtm_in, window_in,
                     length_in, rows_in, spacing_in, loss_in, seeds_in,
                     location_select, crop_select):
         element.on_value_change(lambda: refresh_preview())
@@ -513,14 +606,24 @@ def render() -> None:
         sort = saved_filters.get("sort")
         if sort not in sort_options:
             sort = "espèce"
+        tab = saved_filters.get("tab")
+        if tab not in ("calendrier", "tableur"):
+            tab = "calendrier"
+        saved_show_weeks = saved_filters.get("show_weeks", True)
+        show_weeks = saved_show_weeks if isinstance(saved_show_weeks, bool) else True
+        columns = saved_sheet_columns()
         view = {
             "year": year,
             "search": "",
             "family": family,
             "finished": False,
             "sort": sort,
-            "tab": "calendrier",
-            "columns": saved_sheet_columns(),
+            "tab": tab,
+            "show_weeks": show_weeks,
+            "columns": columns,
+            "order_column": columns[0],
+            "copy_mode": False,
+            "copy_selected_ids": [],
         }
         ui.add_css(SHEET_CSS)
 
@@ -529,7 +632,71 @@ def render() -> None:
                 "year": view["year"],
                 "family": view["family"],
                 "sort": view["sort"],
+                "tab": view["tab"],
+                "show_weeks": view["show_weeks"],
             }
+
+        def start_copy() -> None:
+            view["copy_mode"] = True
+            view["copy_selected_ids"] = []
+            content.refresh()
+
+        def cancel_copy() -> None:
+            view["copy_mode"] = False
+            view["copy_selected_ids"] = []
+            content.refresh()
+
+        def selection_changed(ids: list[int]) -> None:
+            view["copy_selected_ids"] = sorted(set(ids))
+
+        def duplicate_selected() -> None:
+            selected = sorted(set(view["copy_selected_ids"]))
+            if not selected:
+                ui.notify("Sélectionne au moins une série à copier.", type="warning")
+                return
+            if view["year"] >= 9999:
+                ui.notify("Impossible de copier après l'année 9999.", type="negative")
+                return
+            target_year = view["year"] + 1
+
+            def do_copy() -> None:
+                copied = 0
+                try:
+                    for planting_id in selected:
+                        source = store.get_planting(planting_id)
+                        if source is None:
+                            raise QropError("Une série sélectionnée n'existe plus.")
+                        try:
+                            source_date = date.fromisoformat(
+                                str(source["planting_date"])[:10])
+                        except (TypeError, ValueError) as exc:
+                            raise QropError(
+                                f"Date de plantation invalide pour la série {planting_id}.") from exc
+                        try:
+                            target_date = source_date.replace(year=target_year)
+                        except ValueError:
+                            target_date = date(target_year, source_date.month, 28)
+                        shift_days = (target_date - source_date).days
+                        store.duplicate_planting(planting_id, shift_days)
+                        copied += 1
+                except QropError as exc:
+                    view["copy_mode"] = False
+                    view["copy_selected_ids"] = []
+                    if copied:
+                        ui.notify(f"{copied} série(s) copiée(s), puis erreur : {exc}",
+                                  type="negative")
+                    else:
+                        notify_error(exc)
+                    content.refresh()
+                    return
+                view["copy_mode"] = False
+                view["copy_selected_ids"] = []
+                ui.notify(f"{copied} série(s) copiée(s) vers {target_year}.", type="positive")
+                content.refresh()
+
+            confirm(
+                f"Copier {len(selected)} série(s) vers l'année {target_year} ?",
+                do_copy, yes_label="Valider", danger=False)
 
         @ui.refreshable
         def content():
@@ -561,7 +728,10 @@ def render() -> None:
                 return
 
             if view["tab"] == "tableur":
-                render_sheet(shown, view["columns"], view["year"], lambda pid: open_dialog(pid))
+                render_sheet(
+                    shown, view["columns"], view["year"], lambda pid: open_dialog(pid),
+                    view["copy_mode"], view["copy_selected_ids"], start_copy, cancel_copy,
+                    selection_changed, duplicate_selected)
                 return
 
             catalog = ImageCatalog()
@@ -577,7 +747,7 @@ def render() -> None:
 
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
-                width=900, row_height=ROW_HEIGHT)
+                width=900, row_height=ROW_HEIGHT, show_weeks=view["show_weeks"])
             ui.label("Fais glisser le planning horizontalement : libellés et barres défilent "
                      "ensemble.").classes("sm:hidden text-xs text-grey-7")
             # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
@@ -592,7 +762,7 @@ def render() -> None:
             ).mark("plan-timeline-scroll"):
                 with ui.row().classes("no-wrap items-start gap-3").style(
                         "position:relative;width:max-content;min-width:100%"):
-                    with ui.column().classes("w-[200px] sm:w-[360px] shrink-0 gap-0"):
+                    with ui.column().classes("w-[160px] sm:w-[288px] shrink-0 gap-0"):
                         ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
                         for row in shown:
                             line = ui.row().classes(
@@ -633,12 +803,16 @@ def render() -> None:
 
         def set_year(delta: int) -> None:
             view["year"] += delta
+            view["copy_mode"] = False
+            view["copy_selected_ids"] = []
             save_filters()
             year_label.set_text(str(view["year"]))
             content.refresh()
 
         def on_search(e) -> None:
             view["search"] = e.value or ""
+            view["copy_mode"] = False
+            view["copy_selected_ids"] = []
             content.refresh()
 
         with ui.row().classes("w-full items-center gap-2 no-print"):
@@ -657,6 +831,8 @@ def render() -> None:
 
             def on_family(e) -> None:
                 view["family"] = int(e.value) if e.value not in ("", None) else None
+                view["copy_mode"] = False
+                view["copy_selected_ids"] = []
                 save_filters()
                 content.refresh()
 
@@ -665,9 +841,20 @@ def render() -> None:
 
             def on_finished(e) -> None:
                 view["finished"] = bool(e.value)
+                view["copy_mode"] = False
+                view["copy_selected_ids"] = []
                 content.refresh()
 
             finished_cb.on_value_change(on_finished)
+            weeks_cb = ui.checkbox("Afficher les semaines", value=view["show_weeks"])
+
+            def on_weeks(e) -> None:
+                view["show_weeks"] = bool(e.value)
+                save_filters()
+                content.refresh()
+
+            weeks_cb.on_value_change(on_weeks)
+            weeks_cb.set_visibility(view["tab"] == "calendrier")
             sort_select = ui.select(
                 sort_options, value=view["sort"],
                 label="Trier par").props("dense outlined").classes("w-44")
@@ -685,29 +872,66 @@ def render() -> None:
         if not store.writable:
             new_btn.disable()
 
-        def on_tab(e) -> None:
-            view["tab"] = e.value
-            columns_select.set_visibility(e.value == "tableur")
-            content.refresh()
-
         def on_columns(e) -> None:
-            view["columns"] = plan_sheet.sanitize_columns(e.value)
             if not e.value:                       # jamais un tableau sans colonne
                 columns_select.set_value(view["columns"])
                 return
+            selected = set(e.value)
+            ordered = [key for key in view["columns"] if key in selected]
+            ordered.extend(key for key in plan_sheet.LABELS
+                           if key in selected and key not in ordered)
+            view["columns"] = plan_sheet.sanitize_columns(ordered)
+            sync_order_control()
             app.storage.user["plan_sheet_columns"] = view["columns"]
             app.storage.user["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
             content.refresh()
 
+        def sync_order_control() -> None:
+            order_select.options = {
+                key: plan_sheet.LABELS[key] for key in view["columns"]}
+            if view["order_column"] not in view["columns"]:
+                view["order_column"] = view["columns"][0]
+            order_select.value = view["order_column"]
+            order_select.update()
+
+        def move_column(delta: int) -> None:
+            key = view["order_column"]
+            if key not in view["columns"]:
+                return
+            index = view["columns"].index(key)
+            target = index + delta
+            if not 0 <= target < len(view["columns"]):
+                return
+            columns = view["columns"]
+            columns[index], columns[target] = columns[target], columns[index]
+            app.storage.user["plan_sheet_columns"] = columns
+            app.storage.user["plan_sheet_columns_version"] = plan_sheet.COLUMNS_VERSION
+            columns_select.set_value(columns)
+            sync_order_control()
+            content.refresh()
+
+        def on_order_column(e) -> None:
+            view["order_column"] = e.value
+
         with ui.row().classes("w-full items-center gap-2 no-print"):
-            with ui.tabs(value=view["tab"], on_change=on_tab).props("dense no-caps"):
-                ui.tab("calendrier", "Calendrier", icon="calendar_month").mark("plan-tab-calendrier")
-                ui.tab("tableur", "Tableur", icon="table_chart").mark("plan-tab-tableur")
             ui.space()
             columns_select = ui.select(
                 plan_sheet.LABELS, value=view["columns"], multiple=True, label="Colonnes",
                 on_change=on_columns).props("dense outlined use-chips").classes("w-96 max-w-full")
-            columns_select.set_visibility(False)
+            columns_select.set_visibility(view["tab"] == "tableur")
+            with ui.row().classes("items-center gap-1") as order_controls:
+                order_select = ui.select(
+                    {key: plan_sheet.LABELS[key] for key in view["columns"]},
+                    value=view["order_column"], label="Ordre").props(
+                    "dense outlined").classes("w-48")
+                order_select.on_value_change(on_order_column)
+                ui.button(icon="arrow_upward",
+                          on_click=lambda: move_column(-1)).props("flat round dense").tooltip(
+                    "Déplacer vers le début")
+                ui.button(icon="arrow_downward",
+                          on_click=lambda: move_column(1)).props("flat round dense").tooltip(
+                    "Déplacer vers la fin")
+            order_controls.set_visibility(view["tab"] == "tableur")
         content()
 
         def open_dialog(planting_id: int | None) -> None:

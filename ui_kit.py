@@ -17,6 +17,30 @@ NAV = [  # clé, libellé, icône, route, raccourci
     ("recoltes", "Récoltes", "shopping_basket", "/recoltes", "4"),
     ("analyses", "Analyses", "insights", "/analyses", "5"),
 ]
+NAV_TABS = {
+    "plan": ("plan_filters", "tab", "calendrier",
+             (("calendrier", "Série", "calendar_month"),
+              ("tableur", "Tableur", "table_chart"))),
+    "taches": ("tasks_tab", None, "liste",
+               (("liste", "Liste", "view_list"),
+                ("calendrier", "Calendrier", "calendar_month"))),
+    "parcellaire": ("parcellaire_tab", None, "Parcellaire",
+                    (("Parcellaire", "Parcellaire", "grid_view"),
+                     ("Assolement", "Assolement", "yard"))),
+    "recoltes": ("harvest_tab", None, "saisie",
+                 (("saisie", "Saisie", "edit_note"),)),
+    "analyses": ("analysis_tab", None, "prix",
+                 (("prix", "Prix du marché", "storefront"),
+                  ("cumul", "Cumul", "functions"))),
+}
+NAV_SUBTABS = {
+    "analyses": ("analysis_cumul_subtab", (
+        ("cumul", "Cumul", "summarize"),
+        ("financier", "Financier", "payments"),
+        ("rendement", "Rendement au m²", "square_foot"),
+        ("evolution", "Évolution", "trending_up"),
+    )),
+}
 PASSWORD = os.environ.get("QROP_UI_PASSWORD", "")
 
 CSS = """
@@ -105,6 +129,40 @@ def page_frame(active: str):
     ui.add_css(CSS)
     ui.colors(primary="#2e7d32")
 
+    def selected_tab(page: str) -> str:
+        storage_key, field, default, tabs = NAV_TABS[page]
+        saved = app.storage.user.get(storage_key)
+        if field:
+            saved = saved.get(field, default) if isinstance(saved, dict) else default
+        valid_tabs = {value for value, _, _ in tabs}
+        return saved if isinstance(saved, str) and saved in valid_tabs else default
+
+    def navigate_to_tab(page: str, tab: str, route: str) -> None:
+        storage_key, field, _, _ = NAV_TABS[page]
+        if field:
+            preferences = app.storage.user.get(storage_key, {})
+            if not isinstance(preferences, dict):
+                preferences = {}
+            preferences = dict(preferences)
+            preferences[field] = tab
+            app.storage.user[storage_key] = preferences
+        else:
+            app.storage.user[storage_key] = tab
+        if page == active:
+            ui.navigate.reload()
+        else:
+            ui.navigate.to(route)
+
+    def navigate_to_subtab(page: str, tab: str, route: str) -> None:
+        storage_key, _, _, _ = NAV_TABS[page]
+        app.storage.user[storage_key] = "cumul"
+        sub_storage_key, _ = NAV_SUBTABS[page]
+        app.storage.user[sub_storage_key] = tab
+        if page == active:
+            ui.navigate.reload()
+        else:
+            ui.navigate.to(route)
+
     with ui.left_drawer(value=True, bordered=True).props("width=250 breakpoint=800").classes(
             "no-print p-2") as drawer:
         with ui.column().classes("w-full gap-1"):
@@ -113,6 +171,40 @@ def page_frame(active: str):
                 b.props("flat no-caps align=left").classes("w-full")
                 if key == active:
                     b.classes("bg-green-1 text-green-9")
+                if key in NAV_TABS:
+                    current_tab = selected_tab(key)
+                    for tab, tab_label, tab_icon in NAV_TABS[key][3]:
+                        child = ui.button(
+                            tab_label, icon=tab_icon,
+                            on_click=lambda page=key, value=tab, target=route:
+                            navigate_to_tab(page, value, target))
+                        child.props("flat no-caps align=left dense").classes(
+                            "w-full pl-8 text-sm text-black")
+                        if key == "taches":
+                            child.mark(f"tasks-tab-{tab}")
+                        elif key == "plan":
+                            child.mark(f"plan-tab-{tab}")
+                        elif key == "recoltes":
+                            child.mark(f"harvest-tab-{tab}")
+                        elif key == "analyses":
+                            child.mark(f"analysis-tab-{tab}")
+                        if key == active and tab == current_tab:
+                            child.classes("bg-green-1")
+                    if key in NAV_SUBTABS and current_tab == "cumul":
+                        sub_storage_key, subtabs = NAV_SUBTABS[key]
+                        selected_subtab = app.storage.user.get(sub_storage_key, "cumul")
+                        if selected_subtab not in {value for value, _, _ in subtabs}:
+                            selected_subtab = "cumul"
+                        for subtab, sub_label, sub_icon in subtabs:
+                            child = ui.button(
+                                sub_label, icon=sub_icon,
+                                on_click=lambda page=key, value=subtab, target=route:
+                                navigate_to_subtab(page, value, target))
+                            child.props("flat no-caps align=left dense").classes(
+                                "w-full pl-12 text-xs text-black")
+                            child.mark(f"{key}-cumul-subtab-{subtab}")
+                            if key == active and subtab == selected_subtab:
+                                child.classes("bg-green-1")
         ui.space()
         ui.separator()
         with ui.column().classes("w-full gap-1 pt-2"):
@@ -120,7 +212,7 @@ def page_frame(active: str):
             name = store.path.name if store.path else "— aucune —"
             with ui.row().classes("items-center gap-1"):
                 ui.icon("storage", size="sm")
-                ui.label(name).classes("font-medium break-all").tooltip(str(store.path or ""))
+                ui.label(name).classes("font-medium break-all")
             if store.status:
                 ui.badge("lecture seule" if store.available else "non sélectionnée",
                          color="orange" if store.available else "red")

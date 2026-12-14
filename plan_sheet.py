@@ -94,8 +94,10 @@ def sheet_rows(rows: list[dict]) -> list[dict]:
         item["finished_label"] = "Oui" if r.get("finished") else ""
         item["estimated_yield"] = round(per_meter * length, 3) if per_meter else None
         item["estimated_revenue"] = r.get("bed_revenue") if r.get("bed_revenue") else None
+        if int(r.get("planting_type") or 0) == 3:
+            item["sowing_date"] = None
         for week_key, date_key in WEEK_SOURCE.items():
-            item[week_key] = r.get(date_key)
+            item[week_key] = item.get(date_key)
         out.append(item)
     return out
 
@@ -119,15 +121,30 @@ def display(row: dict, key: str) -> str:
 
 
 def sanitize_columns(keys) -> list[str]:
-    """Garde les colonnes connues, dans l'ordre du tableur ; au moins la culture et la variété."""
-    wanted = set(keys or [])
-    cols = [k for k, *_ in COLUMNS if k in wanted]
+    """Garde les colonnes connues dans l'ordre choisi ; utilise le défaut si la liste est vide."""
+    cols = []
+    for key in keys or []:
+        if key in LABELS and key not in cols:
+            cols.append(key)
     return cols or DEFAULT_VISIBLE
 
 
 def table_columns(keys: list[str]) -> list[dict]:
-    return [{"name": k, "label": LABELS[k], "field": k, "sortable": True,
-             "align": "right" if KINDS[k] in NUMERIC else "left"} for k in keys]
+    date_groups = {}
+    for index, (week_key, date_key) in enumerate(WEEK_SOURCE.items()):
+        group = f"plan-date-pair-{index % 2}"
+        date_groups[week_key] = group
+        date_groups[date_key] = group
+    columns = []
+    for key in keys:
+        column = {"name": key, "label": LABELS[key], "field": key, "sortable": True,
+                  "align": "right" if KINDS[key] in NUMERIC else "left"}
+        group = date_groups.get(key)
+        if group:
+            column["classes"] = group
+            column["headerClasses"] = group
+        columns.append(column)
+    return columns
 
 
 def table_rows(rows: list[dict], keys: list[str]) -> list[dict]:

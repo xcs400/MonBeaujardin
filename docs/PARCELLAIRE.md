@@ -438,7 +438,7 @@ Commit : `parcellaire: alertes de capacité et de rotation`
 ### Étape 6 : page `/parcellaire`, onglet « Parcellaire » (`views_parcellaire.py`)
 
 `render()` calquée sur `views_plan.render()` : `with page_frame("parcellaire")`, `require_db()`, `ui.refreshable`.
-Trois onglets (`ui.tabs`/`ui.tab_panels`) ; **cette étape ne fait que le premier**, les deux autres arrivent à l'étape 8.
+Les vues « Parcellaire » et « Assolement » se choisissent dans les sous-entrées du menu latéral.
 État : `view = {"year", "season", "search", "show_plantings": True, "edit": False, "selected": None, "picked": None}`.
 
 **Barre** (comme Qrop) : case « Séries à placer » ; champ de recherche ; flèches `«` `‹` `›` `»` = année précédente, saison précédente,
