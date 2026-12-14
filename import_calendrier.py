@@ -445,9 +445,15 @@ def _marker(sp: SeriesPlan) -> str:
 
 
 def already_imported(con, sp: SeriesPlan) -> bool:
-    """Une note d'import portant les mêmes numéros de lignes existe déjà : on ne réimporte pas."""
-    return con.execute("SELECT 1 FROM note WHERE content LIKE ? ESCAPE '\\'",
-                       (_marker(sp).replace("%", "\\%") + "%",)).fetchone() is not None
+    """Une note d'import portant les mêmes numéros de lignes existe déjà sur une série de la même culture
+    et de la même année de plantation : on ne réimporte pas (relancer l'import ne duplique rien)."""
+    year = str((sp.plant_date or sp.sow_date).year)
+    crop = sp.existing[0] if sp.existing else sp.crop
+    return con.execute("""SELECT 1 FROM note n JOIN planting_note pn USING (note_id)
+                          JOIN planting_view pv ON pv.planting_id = pn.planting_id
+                          WHERE n.content LIKE ? ESCAPE '\\' AND pv.crop = ?
+                            AND strftime('%Y', pv.planting_date) = ? LIMIT 1""",
+                       (_marker(sp).replace("%", "\\%") + "%", crop, year)).fetchone() is not None
 
 
 def _note(con, planting_id: int, sp: SeriesPlan, extra: list[str]) -> None:

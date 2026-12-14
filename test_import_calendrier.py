@@ -182,14 +182,15 @@ def test_remarks_and_places_are_kept_for_the_note(tmp_path):
 
 # ---------------------------------------------------------------- application à une base
 def test_apply_creates_series_with_tasks_location_note_and_is_idempotent(tmp_path, db):
-    rows = [R(1, "Pois mangetout 1_semis en place", "Semis en place", "T1R1", "2 rangs", done=d26(2, 6), rem="germe bien"),
-            R(2, "Pois mangetout 1_récolte", "Récolte", "T1R1", done=d26(6, 10)),
-            R(3, "Tomate Serre_semis au chaud", "Semis au chaud", "Maison", done=d26(2, 14)),
-            R(4, "Tomate Serre_plantation", "Plantation", "Serre", done=d26(5, 3)),
-            R(5, "Tomate Serre_récolte", "Récolte", "Serre", done=d26(7, 23), rem="fin de la récolte"),
-            R(6, "Basilic_semis au chaud", "Semis au chaud", "multipots", done=d26(2, 14))]
+    rows = [R(9001, "Pois mangetout 1_semis en place", "Semis en place", "T1R1", "2 rangs", done=d26(2, 6), rem="germe bien"),
+            R(9002, "Pois mangetout 1_récolte", "Récolte", "T1R1", done=d26(6, 10)),
+            R(9003, "Tomate Serre_semis au chaud", "Semis au chaud", "Maison", done=d26(2, 14)),
+            R(9004, "Tomate Serre_plantation", "Plantation", "Serre", done=d26(5, 3)),
+            R(9005, "Tomate Serre_récolte", "Récolte", "Serre", done=d26(7, 23), rem="fin de la récolte"),
+            R(9006, "Basilic_semis au chaud", "Semis au chaud", "multipots", done=d26(2, 14))]
     plans, _ = plan(tmp_path, rows)
     before = q(db, "SELECT COUNT(*) FROM planting")[0][0]
+    notes_before = q(db, "SELECT COUNT(*) FROM note")[0][0]
     res = ic.apply_plan(db, plans)
     assert [r.action for r in res] == ["créée"] * 3 and q(db, "SELECT COUNT(*) FROM planting")[0][0] == before + 3
 
@@ -200,7 +201,7 @@ def test_apply_creates_series_with_tasks_location_note_and_is_idempotent(tmp_pat
     assert q(db, "SELECT completed_date FROM task t JOIN planting_task USING (task_id) WHERE planting_id=?", pois) == [("2026-02-06",)]
     assert q(db, "SELECT l.name FROM planting_location pl JOIN location l USING (location_id) WHERE planting_id=?", pois) == [("T1R1",)]
     note = q(db, "SELECT content FROM note JOIN planting_note USING (note_id) WHERE planting_id=?", pois)[0][0]
-    assert note.startswith(ic.NOTE_HEAD) and "lignes n° 1, 2" in note and "germe bien" in note
+    assert note.startswith(ic.NOTE_HEAD) and "lignes n° 9001, 9002" in note and "germe bien" in note
 
     tom = next(r.planting_id for r in res if r.label.startswith("Tomate"))
     v = q(db, "SELECT planting_type, in_greenhouse, dtt, sowing_date, planting_date, end_harvest_date FROM planting_view "
@@ -216,7 +217,8 @@ def test_apply_creates_series_with_tasks_location_note_and_is_idempotent(tmp_pat
 
     again = ic.apply_plan(db, plans)                                                      # 2e passage : rien ne change
     assert [r.action for r in again] == ["déjà importée"] * 3
-    assert q(db, "SELECT COUNT(*) FROM planting")[0][0] == before + 3 and q(db, "SELECT COUNT(*) FROM note")[0][0] == 3
+    assert q(db, "SELECT COUNT(*) FROM planting")[0][0] == before + 3
+    assert q(db, "SELECT COUNT(*) FROM note")[0][0] == notes_before + 3
 
 
 def test_apply_updates_an_existing_2026_series_instead_of_duplicating_it(tmp_path, db, monkeypatch):
@@ -289,3 +291,16 @@ def test_apply_run_writes_and_checkpoints_the_database(tmp_path, db):
     assert q(db, "SELECT COUNT(*) FROM planting")[0][0] == before + 1
     wal = Path(str(db) + "-wal")
     assert not wal.exists() or wal.stat().st_size == 0                          # tout est dans le .db
+
+
+def test_already_imported_needs_same_lines_crop_and_year(tmp_path, db):
+    """Des numéros de lignes identiques d'un autre fichier (autre culture ou autre année) ne bloquent pas l'import."""
+    rows = [R(9101, "Pois mangetout 1_semis en place", "Semis en place", "T1R1", done=d26(2, 6))]
+    plans, _ = plan(tmp_path, rows)
+    ic.apply_plan(db, plans)
+    assert [r.action for r in ic.apply_plan(db, plans)] == ["déjà importée"]
+    other_crop, _ = plan(tmp_path, [R(9101, "Radis_semis en place", "Semis en place", "T1R1", done=d26(2, 6))])
+    assert [r.action for r in ic.apply_plan(db, other_crop)] == ["créée"]                 # mêmes lignes, autre culture
+    next_year, _ = ic.plan_import(ic.parse_liste(make_xlsx(tmp_path, [
+        R(9101, "Pois mangetout 1_semis en place", "Semis en place", "T1R1", done=dt.datetime(2027, 2, 6))])), year=2027)
+    assert [r.action for r in ic.apply_plan(db, next_year, year=2027)] == ["créée"]        # mêmes lignes, autre année
