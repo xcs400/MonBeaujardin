@@ -262,6 +262,38 @@ async def test_settings_pages_render_and_edit_referentials(user: User, db):
     await user.should_see("Espèce pour les images")
 
 
+async def test_database_selector_shows_paths_and_keeps_default_base(
+        user: User, db, tmp_path, monkeypatch):
+    import shutil
+    import appstate
+    import views_parametres
+
+    app_root = tmp_path / "application"
+    app_root.mkdir()
+    default_db = app_root / "qrop.db"
+    shutil.copy(db, default_db)
+    upload_dir = tmp_path / "upload"
+    upload_dir.mkdir()
+    uploaded_db = upload_dir / "xx.db"
+    shutil.copy(db, uploaded_db)
+    monkeypatch.setattr(views_parametres, "APP_ROOT", app_root)
+    monkeypatch.setattr(views_parametres, "DEFAULT_DATABASE_PATH", default_db)
+    monkeypatch.setattr(views_parametres, "DATABASE_IMPORT_DIR", upload_dir)
+    appstate.init()
+
+    await user.open("/parametres")
+
+    selector = next(select for select in user.find(kind=ui.select).elements
+                    if select.props.get("label") == "Base à utiliser")
+    assert "./qrop.db" in selector.options
+    assert str(db.resolve()) in selector.options
+    assert str(uploaded_db.resolve()) in selector.options
+    await user.should_see(f"Base actuelle : {db.resolve()}")
+    selector.set_value("./qrop.db")
+    user.find(kind=ui.button, content="Utiliser cette base").click()
+    assert appstate.STORE.path == default_db
+
+
 async def test_species_selection_syncs_image_list_and_preview_in_variety_editor(
         user: User, db, tmp_path, monkeypatch):
     import io

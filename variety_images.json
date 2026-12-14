@@ -19,6 +19,24 @@
       "source": "automatique"
     },
     {
+      "espece": "Aubergine",
+      "variete": "greffée",
+      "image": "aubergine.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Aubergine",
+      "variete": "mes semis",
+      "image": "aubergine.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Basilic",
+      "variete": "Inconnue",
+      "image": "basilic.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Basilic",
       "variete": "romain",
       "image": "basilic.png",
@@ -32,6 +50,12 @@
     },
     {
       "espece": "Betterave",
+      "variete": "d'automne",
+      "image": "betterave.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Betterave",
       "variete": "Plate d'Egypte",
       "image": "betterave.png",
       "source": "automatique"
@@ -39,6 +63,12 @@
     {
       "espece": "Blette",
       "variete": "bright light",
+      "image": "blette.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Blette",
+      "variete": "Inconnue",
       "image": "blette.png",
       "source": "automatique"
     },
@@ -62,6 +92,12 @@
     },
     {
       "espece": "Carotte",
+      "variete": "Ronde de paris",
+      "image": "carotte.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Carotte",
       "variete": "Rothild",
       "image": "carotte.png",
       "source": "automatique"
@@ -70,6 +106,12 @@
       "espece": "Chou Kale",
       "variete": "Kale",
       "image": "chou_kale.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou pommé",
+      "variete": "Inconnue",
+      "image": "chou_pomme_vert.png",
       "source": "automatique"
     },
     {
@@ -85,8 +127,26 @@
       "source": "automatique"
     },
     {
+      "espece": "Concombre",
+      "variete": "Inconnue",
+      "image": "concombre.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Courge",
       "variete": "Cucurbita pepo",
+      "image": "courge.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courge",
+      "variete": "Inconnue",
+      "image": "courge.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courge",
+      "variete": "Potimarron",
       "image": "courge.png",
       "source": "automatique"
     },
@@ -103,14 +163,50 @@
       "source": "automatique"
     },
     {
+      "espece": "Courgette",
+      "variete": "Verte non coureuse",
+      "image": "courgette_adrielle.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Épinard",
+      "variete": "d'hiver",
+      "image": "epinard.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Épinard",
       "variete": "de printemps",
       "image": "epinard.png",
       "source": "automatique"
     },
     {
+      "espece": "Épinard",
+      "variete": "Inconnue",
+      "image": "epinard.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Épinard",
+      "variete": "Matador",
+      "image": "epinard.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Fenouil",
+      "variete": "d'été",
+      "image": "fenouil.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Fenouil",
       "variete": "Fenouil",
+      "image": "fenouil.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Fenouil",
+      "variete": "Inconnue",
       "image": "fenouil.png",
       "source": "automatique"
     },
@@ -121,9 +217,21 @@
       "source": "automatique"
     },
     {
+      "espece": "Fève",
+      "variete": "Inconnue",
+      "image": "feve_aquadulce.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Haricot",
       "variete": "à rame",
       "image": "haricot_a_rame.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Haricot",
+      "variete": "Inconnue",
+      "image": "haricot_nain.png",
       "source": "automatique"
     },
     {
@@ -145,9 +253,33 @@
       "source": "automatique"
     },
     {
+      "espece": "Laitue",
+      "variete": "Inconnue",
+      "image": "laitue.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Laitue",
+      "variete": "variées",
+      "image": "laitue.png",
+      "source": "automatique"
+    },
+    {
       "espece": "Mâche",
       "variete": "Grosse graine",
       "image": "mache.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Navet",
+      "variete": "d'automne",
+      "image": "navet_violet.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Navet",
+      "variete": "d'été",
+      "image": "navet_violet.png",
       "source": "automatique"
     },
     {
@@ -158,8 +290,26 @@
     },
     {
       "espece": "Oignon",
+      "variete": "Bulbilles",
+      "image": "oignon_jaunes.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Oignon",
       "variete": "Jaunes bulbilles",
       "image": "oignon_jaunes.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Oignon",
+      "variete": "Rocambole",
+      "image": "oignon_jaunes.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Panais",
+      "variete": "Inconnue",
+      "image": "panais.png",
       "source": "automatique"
     },
     {
@@ -176,6 +326,12 @@
     },
     {
       "espece": "Piment",
+      "variete": "Inconnue",
+      "image": "piment_padron.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Piment",
       "variete": "Padron",
       "image": "piment_padron.png",
       "source": "automatique"
@@ -188,8 +344,26 @@
     },
     {
       "espece": "Poireau",
+      "variete": "d'été",
+      "image": "poireau.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Poireau",
+      "variete": "d'hiver",
+      "image": "poireau.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Poireau",
       "variete": "Monstrueux de Carentan",
       "image": "poireau.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Pois",
+      "variete": "Inconnue",
+      "image": "pois_mangetout.png",
       "source": "automatique"
     },
     {
@@ -236,7 +410,19 @@
     },
     {
       "espece": "Radis rose",
+      "variete": "de printemps",
+      "image": "radis_rose_flamboyant.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Radis rose",
       "variete": "flamboyant",
+      "image": "radis_rose_flamboyant.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Radis rose",
+      "variete": "Inconnue",
       "image": "radis_rose_flamboyant.png",
       "source": "automatique"
     },
@@ -245,6 +431,12 @@
       "variete": "Beefsteak",
       "image": "tomate.png",
       "source": "User"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "PC",
+      "image": "tomate.png",
+      "source": "automatique"
     },
     {
       "espece": "Tomate",
@@ -263,6 +455,18 @@
       "variete": "Tomate cerise GH",
       "image": "tomate_cerise.png",
       "source": "User"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Tomate population",
+      "image": "tomate_cerise.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Tomate",
+      "variete": "Tomate Serre",
+      "image": "tomate_cerise.png",
+      "source": "automatique"
     }
   ]
 }

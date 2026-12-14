@@ -24,6 +24,7 @@ MAX_IMAGE_SIZE = 10 * 1024 * 1024
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 IMAGE_EXTENSIONS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp", "GIF": ".gif"}
 MAX_IMAGE_PIXELS = 20_000_000
+GENERIC_VARIETY_NAMES = {"inconnu", "inconnue", "unknown"}
 
 
 class ImageMappingError(Exception):
@@ -92,6 +93,14 @@ class ImageCatalog:
         entry = self._mapping_for(crop, variety)
         available = set(self.images())
         if entry and entry["image"] in available:
+            if (entry["source"] != "automatique"
+                    or normalize(variety) not in GENERIC_VARIETY_NAMES):
+                return entry["image"]
+            suggestion = self.best_match(crop, variety)
+            if suggestion:
+                if entry["image"] != suggestion:
+                    self.set_image(crop, variety, suggestion, source="automatique")
+                return suggestion
             return entry["image"]
 
         suggestion = self.best_match(crop, variety)
@@ -127,8 +136,9 @@ class ImageCatalog:
 
     def best_match(self, crop: str, variety: str) -> str | None:
         crop_tokens = set(normalize(crop).split())
-        variety_tokens = set(normalize(variety).split())
-        target = normalize(f"{crop} {variety}")
+        generic_variety = normalize(variety) in GENERIC_VARIETY_NAMES
+        variety_tokens = set() if generic_variety else set(normalize(variety).split())
+        target = normalize(crop if generic_variety else f"{crop} {variety}")
         candidates: list[tuple[float, str]] = []
         for filename in self.images():
             stem = normalize(Path(filename).stem)

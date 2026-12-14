@@ -23,6 +23,34 @@ def test_suggests_image_from_species_and_variety_names(tmp_path):
     assert catalog.best_match("Tomate", "Cerise") == "tomate.png"
 
 
+def test_generic_variety_name_does_not_match_another_species_image(tmp_path):
+    images = tmp_path / "illustrations"
+    images.mkdir()
+    (images / "tomate-inconnu-abcdef12.png").write_bytes(PNG)
+    (images / "courgette.png").write_bytes(PNG)
+    catalog = ImageCatalog(tmp_path / "mappings.json", images)
+
+    assert catalog.display_image("Courgette", "Inconnu") == "courgette.png"
+
+
+def test_generic_variety_repairs_a_cross_species_automatic_mapping(tmp_path):
+    images = tmp_path / "illustrations"
+    images.mkdir()
+    (images / "tomate-inconnu-abcdef12.png").write_bytes(PNG)
+    (images / "courgette.png").write_bytes(PNG)
+    mapping_file = tmp_path / "mappings.json"
+    mapping_file.write_text(json.dumps({"mappings": [{
+        "espece": "Courgette",
+        "variete": "Inconnu",
+        "image": "tomate-inconnu-abcdef12.png",
+        "source": "automatique",
+    }]}), encoding="utf-8")
+    catalog = ImageCatalog(mapping_file, images)
+
+    assert catalog.display_image("Courgette", "Inconnu") == "courgette.png"
+    assert catalog.image_for("Courgette", "Inconnu") == "courgette.png"
+
+
 def test_manual_mapping_overrides_and_can_restore_automatic_suggestion(tmp_path):
     images = tmp_path / "illustrations"
     images.mkdir()

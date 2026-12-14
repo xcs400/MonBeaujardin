@@ -13,6 +13,9 @@ from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, QropError, Store
 from ui_kit import confirm, notify_error, page_frame
 from variety_images import ImageCatalog, ImageMappingError
 
+APP_ROOT = Path(__file__).resolve().parent
+DEFAULT_DATABASE_PATH = APP_ROOT / "qrop.db"
+
 
 class RefPanel:
     """Liste éditable d'un référentiel ; peut piloter un panneau enfant (famille → espèce…)."""
@@ -408,8 +411,16 @@ def general_tab() -> None:
     cfg = appstate.CFG
     database_suffixes = {".db", ".sqlite", ".sqlite3"}
 
+    def display_database_path(path: Path) -> str:
+        resolved = path.resolve()
+        try:
+            relative = resolved.relative_to(APP_ROOT)
+        except ValueError:
+            return resolved.as_posix()
+        return f"./{relative.as_posix()}"
+
     def database_paths() -> list[Path]:
-        paths = []
+        paths = [DEFAULT_DATABASE_PATH]
         if store.path and store.path.is_file():
             paths.append(store.path)
         if DATABASE_IMPORT_DIR.is_dir():
@@ -428,21 +439,14 @@ def general_tab() -> None:
         return valid
 
     def database_options() -> dict[str, Path]:
-        options = {}
-        for path in database_paths():
-            name = path.name
-            if name in options:
-                stem, suffix = path.stem, path.suffix
-                name = f"{stem} (importée){suffix}"
-                index = 2
-                while name in options:
-                    name = f"{stem} (importée {index}){suffix}"
-                    index += 1
-            options[name] = path
-        return options
+        return {display_database_path(path): path for path in database_paths()}
 
     options = database_options()
-    current_name = next((name for name, path in options.items() if path == store.path), None)
+    current_name = next(
+        (name for name, path in options.items()
+         if store.path and path.resolve() == store.path.resolve()),
+        None,
+    )
 
     def apply_database() -> None:
         path = database_options().get(database_select.value)
@@ -504,7 +508,8 @@ def general_tab() -> None:
 
     with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
         ui.label("Base de données Qrop").classes("text-lg font-medium")
-        ui.label(f"Base actuelle : {store.path.name if store.path else '— aucune —'}")
+        current_path = display_database_path(store.path) if store.path else "— aucune —"
+        ui.label(f"Base actuelle : {current_path}")
         database_select = ui.select(
             {name: name for name in options},
             label="Base à utiliser",
