@@ -13,7 +13,9 @@ pytest_plugins = ["nicegui.testing.user_plugin"]
 def db(tmp_path, monkeypatch):
     """Copie jetable de la base d'exemple + config et sauvegardes isolées."""
     dst = tmp_path / "qrop.db"
-    shutil.copy(ROOT / "qrop.db", dst)
+    # Jeu de test figé (ancienne base d'exemple) : les tests vérifient ses chiffres. La vraie `qrop.db`
+    # évolue avec les saisies : elle ne doit jamais servir de fixture.
+    shutil.copy(ROOT / "tests_data" / "qrop_test.db", dst)
     import config
     import marche
     import rnm
