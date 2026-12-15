@@ -589,6 +589,27 @@ def render() -> None:
                         for a in capacity_alerts for pid in a["planting_ids"])
                     ui.label(f"{len(rotation_alerts) + len(capacity_alerts)} alerte(s)").classes(
                         "text-sm text-grey-7")
+                    rotation_catalog = ImageCatalog()
+                    crop_images: dict[str, str | None] = {}
+                    rotation_image_error = False
+
+                    def crop_image(item: dict) -> str | None:
+                        """Illustration de l'espèce (image de la première variété rencontrée)."""
+                        nonlocal rotation_image_error
+                        crop = str(item.get("crop") or "")
+                        if crop not in crop_images:
+                            try:
+                                image = rotation_catalog.display_image(
+                                    crop, str(item.get("variety") or ""))
+                                crop_images[crop] = (f"/illustrations_potager/{quote(image)}"
+                                                     if image else None)
+                            except ImageMappingError as error:
+                                crop_images[crop] = None
+                                if not rotation_image_error:
+                                    notify_error(error)
+                                    rotation_image_error = True
+                        return crop_images[crop]
+
                     parts = ['<div class="overflow-x-auto"><table class="q-table w-full"><thead><tr>',
                              '<th>Planche</th>']
                     parts.extend(f"<th>{year}</th>" for year in years)
@@ -602,13 +623,15 @@ def render() -> None:
                                               int(item["location_id"]))
                                           and item.get("start")
                                           and str(item["start"])[:4] == str(y)]
-                            labels = []
+                            labels = []                       # une entrée par espèce (sans la variété)
+                            cell_crops: dict[str, str | None] = {}
                             family_color = "#eeeeee"
                             alerted = False
                             for item in year_items:
                                 crop = str(item.get("crop") or "—")
-                                variety = str(item.get("variety") or "")
-                                labels.append(f"{crop} — {variety}" if variety else crop)
+                                labels.append(crop)
+                                if crop not in cell_crops:
+                                    cell_crops[crop] = crop_image(item)
                                 color = str(item.get("family_color") or "")
                                 if re.fullmatch(r"#[0-9a-fA-F]{6}", color):
                                     rgb = [int(color[index:index + 2], 16)
@@ -621,11 +644,16 @@ def render() -> None:
                                                and parcel_logic.linked(
                                                    tree_rows, alert_location, int(bed["location_id"]))
                                                for alert_location, pid in alert_pairs)
-                            tooltip = html.escape("\n".join(labels), quote=True)
+                            tooltip = html.escape("\n".join(dict.fromkeys(labels)), quote=True)
                             style = f"background:{family_color};"
                             if alerted:
                                 style += "border:2px solid #d32f2f;"
-                            content = html.escape(" · ".join(dict.fromkeys(labels)))
+                            content = '<div style="display:flex;flex-wrap:wrap;gap:2px 10px">' + "".join(
+                                '<span style="display:inline-flex;align-items:center;gap:4px">'
+                                + (f'<img src="{html.escape(url, quote=True)}" alt="" '
+                                   'style="width:28px;height:28px;object-fit:contain" />' if url else "")
+                                + f"{html.escape(name)}</span>"
+                                for name, url in cell_crops.items()) + "</div>"
                             parts.append(f'<td style="{style}" title="{tooltip}">{content}</td>')
                         parts.append("</tr>")
                     parts.append("</tbody></table></div>")
