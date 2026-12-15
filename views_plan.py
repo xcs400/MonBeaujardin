@@ -454,8 +454,9 @@ def open_series_dialog(store, planting_id: int | None,
                 int(dtt_in.value or 0), int(dtm_in.value or 0),
                 int(window_in.value or 0))
             def date_with_week(iso: str | None) -> str:
-                return (f"{fmt_date(iso)} · {plan_sheet.week_label(iso)}"
-                        if iso else "—")
+                # date complète + semaine (fmt_date renvoie déjà « S6 » en affichage par semaines)
+                return (f"{date.fromisoformat(str(iso)[:10]).strftime('%d/%m/%Y')} · "
+                        f"{plan_sheet.week_label(iso)}" if iso else "—")
 
             planting_week_out.set_value(plan_sheet.week_label(dates["planting"]))
             sowing_date_out.set_value(date_with_week(dates["sowing"]))
