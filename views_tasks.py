@@ -23,6 +23,20 @@ def fr_day(iso: str) -> str:
     return d.strftime("%d/%m/%Y")
 
 
+
+def date_input(label: str, value, clearable: bool = False):
+    """Champ date : saisie directe (AAAA-MM-JJ) + calendrier flottant (icône à droite)."""
+    field = ui.input(label, value=value).props("outlined dense" + (" clearable" if clearable else ""))
+    with field:
+        with ui.menu().props("no-parent-event") as menu:
+            with ui.date().props("first-day-of-week=1").bind_value(field):
+                with ui.row().classes("justify-end"):
+                    ui.button("OK", on_click=menu.close).props("flat")
+    with field.add_slot("append"):
+        ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
+    return field
+
+
 def render() -> None:
     store = appstate.STORE
     with page_frame("taches"):
@@ -661,6 +675,7 @@ def render() -> None:
             editing = task is not None
             kind = task["kind"] if task else "planting"
             chosen = set(task["planting_ids"]) if task else set()
+            chosen_loc = set(task["location_ids"]) if task else set()
             type_options = store.ref_options("task_type")
             type_id = task["task_type_id"] if task else next(iter(type_options), None)
 
@@ -675,11 +690,10 @@ def render() -> None:
                         type_sel = ui.select(type_options, value=type_id, label="Type").props("outlined dense")
                         method_sel = ui.select(methods(type_id), value=task["task_method_id"] if task else None,
                                                label="Méthode").props("outlined dense clearable")
-                        date_in = ui.input("Date prévue", value=task["assigned_date"] if task
-                                           else default_date()).props("outlined dense")
-                        done_in = ui.input("Date de réalisation (vide = à faire)",
-                                           value=task["completed_date"] if task else "").props(
-                            "outlined dense clearable")
+                        date_in = date_input("Date prévue", task["assigned_date"] if task
+                                             else default_date())
+                        done_in = date_input("Date de réalisation (vide = à faire)",
+                                             task["completed_date"] if task else "", clearable=True)
                         with ui.row().classes("w-full no-wrap gap-2"):
                             dur_in = ui.number("Durée (jours)", value=task["duration"] if task else None,
                                                min=0, format="%d").props("outlined dense").classes("w-1/2")
@@ -689,28 +703,52 @@ def render() -> None:
                         desc_in = ui.textarea("Description", value=task["description"] or "" if task else "").props(
                             "outlined dense autogrow")
                     with ui.column().classes("grow gap-2"):
-                        with ui.column().classes("w-full gap-1") as box_series:
-                            with ui.row().classes("w-full items-center no-wrap gap-2"):
-                                s_search = ui.input(placeholder="Filtrer les séries…").props(
-                                    "dense outlined clearable").classes("grow")
-                                active_cb = ui.checkbox("Séries actives à la date prévue")
-                            table = ui.table(
-                                columns=[{"name": "serie", "label": "Série", "field": "serie", "align": "left"},
-                                         {"name": "emp", "label": "Emplacements", "field": "emp", "align": "left"}],
-                                rows=[], row_key="planting_id", selection="multiple",
-                            ).props("dense flat bordered").classes("w-full max-h-[340px] overflow-auto")
-                            table.bind_filter_from(s_search, "value")
-                            with ui.row().classes("gap-1"):
-                                ui.button("Tout sélectionner", on_click=lambda: select_all(True)).props(
-                                    "flat dense no-caps")
-                                ui.button("Aucune", on_click=lambda: select_all(False)).props(
-                                    "flat dense no-caps")
-                        with ui.column().classes("w-full") as box_loc:
-                            loc_options = {r["location_id"]: r["path"] for r in store.list_locations()
-                                           if r["is_leaf"] or (task and r["location_id"] in task["location_ids"])}
-                            loc_sel = ui.select(loc_options, value=task["location_ids"] if task else [],
-                                                label="Emplacements", multiple=True).props(
-                                "outlined dense use-chips").classes("w-full")
+                        # Une tâche vise des séries OU des emplacements (jamais les deux) : en
+                        # modification, l'onglet de l'autre sorte est désactivé.
+                        with ui.tabs(value="location" if kind == "location" else "series").props(
+                                "dense align=left no-caps").classes("w-full") as target_tabs:
+                            tab_series = ui.tab("series", label="Séries", icon="spa")
+                            tab_loc = ui.tab("location", label="Emplacements", icon="place")
+                        if editing:
+                            (tab_series if kind == "location" else tab_loc).props("disable")
+                        with ui.tab_panels(target_tabs, value=target_tabs.value).props(
+                                "animated=false").classes("w-full").style("background:transparent"):
+                            with ui.tab_panel("series").classes("p-0 gap-1"):
+                                with ui.row().classes("w-full items-center no-wrap gap-2"):
+                                    s_search = ui.input(placeholder="Filtrer les séries…").props(
+                                        "dense outlined clearable").classes("grow")
+                                    active_cb = ui.checkbox("Séries actives à la date prévue")
+                                table = ui.table(
+                                    columns=[{"name": "serie", "label": "Série", "field": "serie", "align": "left"},
+                                             {"name": "emp", "label": "Emplacements", "field": "emp", "align": "left"}],
+                                    rows=[], row_key="planting_id", selection="multiple",
+                                ).props("dense flat bordered").classes("w-full max-h-[340px] overflow-auto")
+                                table.bind_filter_from(s_search, "value")
+                                with ui.row().classes("gap-1"):
+                                    ui.button("Tout sélectionner", on_click=lambda: select_all(True)).props(
+                                        "flat dense no-caps")
+                                    ui.button("Aucune", on_click=lambda: select_all(False)).props(
+                                        "flat dense no-caps")
+                            with ui.tab_panel("location").classes("p-0 gap-1"):
+                                ui.label("La tâche s'applique à l'emplacement, quel que soit le légume "
+                                         "(ex. bâcher une parcelle).").classes("text-caption text-grey-7")
+                                loc_search = ui.input(placeholder="Filtrer les emplacements…").props(
+                                    "dense outlined clearable").classes("w-full")
+                                loc_table = ui.table(
+                                    columns=[{"name": "path", "label": "Emplacement", "field": "path",
+                                              "align": "left"}],
+                                    rows=[{"location_id": r["location_id"], "path": r["path"]}
+                                          for r in store.list_locations()],
+                                    row_key="location_id", selection="multiple",
+                                ).props("dense flat bordered").classes("w-full max-h-[340px] overflow-auto")
+                                loc_table.bind_filter_from(loc_search, "value")
+                                loc_table.selected = [r for r in loc_table.rows
+                                                      if r["location_id"] in chosen_loc]
+                                with ui.row().classes("gap-1"):
+                                    ui.button("Tout sélectionner",
+                                              on_click=lambda: select_all_loc(True)).props("flat dense no-caps")
+                                    ui.button("Aucun", on_click=lambda: select_all_loc(False)).props(
+                                        "flat dense no-caps")
                 with ui.row().classes("w-full justify-between"):
                     if editing:
                         def after_delete() -> None:
@@ -758,6 +796,19 @@ def render() -> None:
                 table.selected = [r for r in table.rows if r["planting_id"] in chosen]
                 table.update()
 
+            def on_select_loc(e) -> None:
+                visible = {r["location_id"] for r in loc_table.rows}
+                chosen_loc.difference_update(visible)
+                chosen_loc.update(r["location_id"] for r in e.selection)
+
+            def select_all_loc(flag_: bool) -> None:
+                if flag_:
+                    chosen_loc.update(r["location_id"] for r in loc_table.rows)
+                else:
+                    chosen_loc.clear()
+                loc_table.selected = [r for r in loc_table.rows if r["location_id"] in chosen_loc]
+                loc_table.update()
+
             def on_type(e) -> None:
                 opts = methods(e.value)
                 method_sel.options = opts
@@ -774,8 +825,8 @@ def render() -> None:
                     ), "assigned_date": date_in.value,
                     "completed_date": done_in.value, "duration": dur_in.value,
                     "labor_time": labor_in.value, "description": desc_in.value,
-                    "planting_ids": sorted(chosen) if kind == "planting" else [],
-                    "location_ids": list(loc_sel.value or []) if kind == "location" else [],
+                    "planting_ids": sorted(chosen) if target_tabs.value == "series" else [],
+                    "location_ids": sorted(chosen_loc) if target_tabs.value == "location" else [],
                 }
                 try:
                     store.save_task(values, task_id)
@@ -787,9 +838,9 @@ def render() -> None:
 
             type_sel.on_value_change(on_type)
             active_cb.on_value_change(lambda e: load_rows())
+            date_in.on_value_change(lambda e: load_rows() if active_cb.value else None)
             table.on_select(on_select)
-            box_series.set_visibility(kind == "planting")
-            box_loc.set_visibility(kind == "location")
+            loc_table.on_select(on_select_loc)
             if kind == "planting":
                 load_rows()
             dlg.open()

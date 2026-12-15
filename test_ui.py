@@ -1190,3 +1190,72 @@ async def test_tasks_calendar_drop_is_refused_when_read_only(user: User, db):
     await user.should_see("Légende")
     user.find(marker=f"task-cal-day-{other}").trigger("drop", str(tid))
     assert q(db, "SELECT assigned_date FROM task WHERE task_id=?", tid)[0][0] == today
+
+
+# ---------------------------------------------------------------- boîte des tâches : onglets Séries / Emplacements
+def location_table(user: User):
+    return next(t for t in user.find(kind=ui.table).elements if t.props.get("row-key") == "location_id")
+
+
+def select_locations(user: User, *location_ids: int):
+    from nicegui import events
+    t = location_table(user)
+    for lid in location_ids:
+        t.selected.append(next(r for r in t.rows if r["location_id"] == lid))
+    for h in t._selection_handlers:
+        events.handle_event(h, events.TableSelectionEventArguments(
+            sender=t, client=t.client, selection=t.selected))
+
+
+async def test_task_dialog_lists_every_location_and_saves_a_location_task(user: User, db):
+    from store import Store
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_see("Enregistrer")
+    # onglets Séries / Emplacements, et calendrier flottant sur les deux dates
+    assert {t.props["name"] for t in user.find(kind=ui.tab).elements} == {"series", "location"}
+    assert len(user.find(kind=ui.date).elements) == 2
+    # toutes les parcelles, y compris celles qui contiennent d'autres emplacements
+    all_ids = {r["location_id"] for r in Store(db).list_locations()}
+    assert {r["location_id"] for r in location_table(user).rows} == all_ids
+    assert any(not r["is_leaf"] for r in Store(db).list_locations())
+
+    next(iter(user.find(kind=ui.tabs).elements)).set_value("location")
+    parent = next(r["location_id"] for r in Store(db).list_locations() if not r["is_leaf"])
+    select_locations(user, parent)
+    before = q(db, "SELECT COUNT(*) FROM task")[0][0]
+    user.find(content="Enregistrer").click()
+    assert q(db, "SELECT COUNT(*) FROM task")[0][0] == before + 1
+    new_task = q(db, "SELECT MAX(task_id) FROM task")[0][0]
+    assert q(db, "SELECT location_id FROM location_task WHERE task_id=?", new_task) == [(parent,)]
+    assert q(db, "SELECT COUNT(*) FROM planting_task WHERE task_id=?", new_task)[0][0] == 0
+
+
+async def test_task_dialog_location_tab_requires_a_location(user: User, db):
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_see("Enregistrer")
+    next(iter(user.find(kind=ui.tabs).elements)).set_value("location")
+    before = q(db, "SELECT COUNT(*) FROM task")[0][0]
+    user.find(content="Enregistrer").click()
+    await user.should_see("au moins une série")
+    assert q(db, "SELECT COUNT(*) FROM task")[0][0] == before
+
+
+async def test_editing_a_location_task_keeps_its_location_and_locks_the_other_tab(user: User, db):
+    from datetime import date as _d
+    from store import Store
+    lid = Store(db).list_locations()[0]["location_id"]
+    tid = Store(db).save_task({"task_type_id": 10, "assigned_date": _d.today().isoformat(),
+                               "location_ids": [lid]})
+    await user.open("/taches")
+    user.find(marker="tasks-tab-calendrier").click()
+    await until(lambda: user.find(marker="task-cal-entry").elements)
+    user.find(marker="task-cal-entry").trigger("dblclick")
+    await user.should_see("Modifier la tâche")
+    assert next(iter(user.find(kind=ui.tabs).elements)).value == "location"
+    series_tab = next(t for t in user.find(kind=ui.tab).elements if t.props["name"] == "series")
+    assert "disable" in series_tab.props
+    assert [r["location_id"] for r in location_table(user).selected] == [lid]
+    user.find(content="Enregistrer").click()
+    assert q(db, "SELECT location_id FROM location_task WHERE task_id=?", tid) == [(lid,)]
