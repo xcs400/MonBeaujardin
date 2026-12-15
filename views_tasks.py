@@ -12,7 +12,7 @@ import appstate
 import task_logic
 from store import QropError
 from ui_kit import confirm, notes_panel, notify_error, page_frame, require_db, serie_label
-from views_plan import image_urls
+from views_plan import image_urls, open_series_dialog
 
 STATUS_ICON = {task_logic.DONE: ("check_circle", "positive", "Faite — cliquer pour annuler"),
                task_logic.TODO: ("radio_button_unchecked", "grey-7", "À faire — cliquer pour marquer faite aujourd'hui"),
@@ -725,6 +725,16 @@ def render() -> None:
 
             with ui.dialog() as dlg, ui.card().classes("w-[min(900px,96vw)] max-w-none"):
                 ui.label("Modifier la tâche" if editing else "Ajouter une tâche").classes("text-xl font-bold")
+                if editing and task["series"]:                  # raccourci vers la boîte de la série
+                    with ui.row().classes("w-full items-center gap-1 flex-wrap"):
+                        ui.label("Série :").classes("text-sm text-grey-7")
+                        for serie in task["series"]:
+                            ui.button(
+                                f"{serie['crop']} — {serie['variety']}", icon="open_in_new",
+                                on_click=lambda _e, pid=serie["planting_id"]: open_series_dialog(
+                                    store, pid, refresh_views)).props(
+                                "flat dense no-caps size=sm color=primary").tooltip(
+                                "Ouvrir la boîte de la série")
                 with ui.row().classes("w-full gap-6 items-start no-wrap"):
                     with ui.column().classes("w-[360px] gap-2"):
                         type_sel = ui.select(type_options, value=type_id, label="Type").props("outlined dense")
