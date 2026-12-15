@@ -77,7 +77,7 @@ def test_bar_segments_clipped_and_outside_year():
 def test_svg_uses_crop_color_and_appends_location():
     svg = plan_logic.build_plan_svg(
         [_row(crop_color="#804020", emplacements="P1 & P2")], 2022, "2022-01-01")
-    assert 'fill="#c6a99b"' in svg
+    assert 'stroke="#804020"' in svg                # pépinière : trait fin à la couleur de la culture
     assert 'fill="#804020"' in svg
     assert 'fill="#462312"' in svg
     assert f'width="{900 + plan_logic.LOCATION_LABEL_WIDTH}"' in svg
@@ -124,3 +124,39 @@ def test_culture_defaults_note():
         "harvest_window": src, "dtm": other}}) == (
         "Calendrier et implantation préremplis d'après Grelot, même espèce. Complété : "
         "fenêtre de récolte d'après Rothild (2022) · jours jusqu'à récolte d'après Grelot, même espèce.")
+
+
+# ---------------------------------------------------------------- repiquage optionnel
+def _valid_values(**kw):
+    base = {"crop_id": 29, "variety_id": 34, "unit_id": 1, "planting_type": 2, "dtt": 40,
+            "dtm": 60, "harvest_window": 30, "length": 4, "rows": 1, "spacing_plants": 80,
+            "planting_date": "2022-06-01"}
+    return {**base, **kw}
+
+
+@pytest.mark.parametrize("repot", [None, "", 0, 1, 20, 40, "15"])
+def test_validate_accepts_optional_repotting(repot):
+    plan_logic.validate_planting(_valid_values(repot_days=repot))
+
+
+@pytest.mark.parametrize("repot", [-3, 41, "abc"])
+def test_validate_refuses_bad_repotting(repot):
+    with pytest.raises(QropError):
+        plan_logic.validate_planting(_valid_values(repot_days=repot))
+
+
+def test_validate_ignores_repotting_for_other_types():
+    plan_logic.validate_planting(_valid_values(planting_type=1, dtt=0, repot_days=99))
+
+
+def test_svg_draws_a_dot_on_the_nursery_line_at_repotting_date():
+    svg = plan_logic.build_plan_svg([_row(repot_date="2022-04-10")], 2022, "2022-01-01")
+    assert svg.count("<circle") == 1
+    assert "Repiquage S14 : 2022-04-10" in svg
+    assert "<circle" not in plan_logic.build_plan_svg([_row()], 2022, "2022-01-01")
+
+
+@pytest.mark.parametrize("repot_date", ["2022-02-01", "2022-06-30", "2023-04-10", "n'importe quoi"])
+def test_svg_ignores_repotting_outside_the_nursery_phase(repot_date):
+    svg = plan_logic.build_plan_svg([_row(repot_date=repot_date)], 2022, "2022-01-01")
+    assert "<circle" not in svg

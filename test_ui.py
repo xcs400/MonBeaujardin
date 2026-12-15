@@ -74,7 +74,7 @@ async def test_plan_sort_persists_after_navigation(user: User, db):
 
 async def test_plan_timeline_supports_horizontal_touch_scrolling(user: User, db):
     await user.open("/plan")
-    await user.should_see("Fais glisser le planning horizontalement")
+    await user.should_see("fais défiler le planning")
     timeline = next(iter(user.find(marker="plan-timeline-scroll").elements))
     assert timeline.style["touch-action"] == "pan-x pan-y"
     assert timeline.props["role"] == "region"
@@ -678,7 +678,7 @@ async def test_series_dialog_has_icons_and_a_visible_sales_group(user: User, db)
     await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
     labels = {e.text for e in user.find(kind=ui.label).elements}
     assert {"Culture", "Calendrier", "Implantation", "Vente", "Emplacement"} <= labels
-    for name in ("Prix moyen", "Rendement par m", "Longueur de planche (m)", "Jours en pépinière"):
+    for name in ("Prix moyen", "Rendement / m", "Longueur (m)", "Jours pépinière"):
         field = num(user, name)
         assert any(getattr(c, "props", {}).get("name") for slot in field.slots.values() for c in slot.children), name
 
@@ -705,11 +705,11 @@ async def test_new_series_is_prefilled_from_the_last_known_series(user: User, db
     await until(lambda: 58 in pick(user, ui.select, label="Variété").options)
     pick(user, ui.select, label="Variété").set_value(58)                    # Rothild : 1,9 € et 1,5 par m, en kg
     await until(lambda: num(user, "Prix moyen").value == 1.9)
-    assert num(user, "Rendement par m").value == 1.5 and unit_value(user) == 1
+    assert num(user, "Rendement / m").value == 1.5 and unit_value(user) == 1
     assert note_text(user) == "Prérempli d'après Rothild (2022)."
     pick(user, ui.select, label="Variété").set_value(86)                    # Géantes : 3 €/g, pas de rendement
     await until(lambda: num(user, "Prix moyen").value == 3.0)
-    assert num(user, "Rendement par m").value == 0 and unit_value(user) == 4
+    assert num(user, "Rendement / m").value == 0 and unit_value(user) == 4
     assert note_text(user) == "Prérempli : prix d'après Géantes de Tilques (2026)."
 
 
@@ -723,7 +723,7 @@ async def test_prefill_never_overwrites_what_the_user_typed(user: User, db):
     pick(user, ui.select, label="Variété").set_value(85)                    # Grelot : 1,9 € / 1,5
     await until(lambda: "Grelot" in note_text(user))
     assert num(user, "Prix moyen").value == 5                               # conservé
-    assert num(user, "Rendement par m").value == 1.5
+    assert num(user, "Rendement / m").value == 1.5
     assert note_text(user) == "Prérempli : rendement d'après Grelot \"Marché de Paris\" (2022)."
 
 
@@ -735,7 +735,7 @@ async def test_prefill_resets_untouched_fields_when_nothing_is_known(user: User,
     await until(lambda: num(user, "Prix moyen").value == 1.9)
     pick(user, ui.select, label="Espèce").set_value(5)                      # Céleri : aucune série
     await until(lambda: num(user, "Prix moyen").value == 0)
-    assert num(user, "Rendement par m").value == 0 and unit_value(user) is None and note_text(user) == ""
+    assert num(user, "Rendement / m").value == 0 and unit_value(user) is None and note_text(user) == ""
 
 
 def click_plan_line(user: User, text: str):
@@ -756,7 +756,7 @@ async def test_editing_a_series_keeps_its_own_values(user: User, db):
     await user.open("/plan")                                                # année 2022 : Rio Grande (3 € / 5)
     click_plan_line(user, "Tomate — Rio Grande")
     await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
-    assert num(user, "Prix moyen").value == 3 and num(user, "Rendement par m").value == 5
+    assert num(user, "Prix moyen").value == 3 and num(user, "Rendement / m").value == 5
     pick(user, ui.select, label="Variété").set_value(32)                    # Tomate cerise GH : 10 € ailleurs
     await until(lambda: pick(user, ui.select, label="Variété").value == 32)
     assert num(user, "Prix moyen").value == 3                               # en modification : aucun préremplissage
@@ -770,9 +770,9 @@ def type_select_el(user: User):
 
 def culture_values(user: User) -> dict:
     return {"type": type_select_el(user).value,
-            "dtt": num(user, "Jours en pépinière").value, "dtm": num(user, "Jours jusqu'à récolte").value,
-            "window": num(user, "Fenêtre de récolte (jours)").value, "rows": num(user, "Rangs").value,
-            "spacing": num(user, "Espacement sur le rang (cm)").value, "seeds": num(user, "Graines par trou").value}
+            "dtt": num(user, "Jours pépinière").value, "dtm": num(user, "Jours jusqu'à récolte").value,
+            "window": num(user, "Fenêtre récolte (j)").value, "rows": num(user, "Rangs").value,
+            "spacing": num(user, "Esp. rang (cm)").value, "seeds": num(user, "Graines / trou").value}
 
 
 async def pick_variety(user: User, crop_id: int, variety_id: int):
@@ -804,9 +804,9 @@ async def test_choosing_the_type_restricts_the_prefill_and_keeps_typed_values(us
     assert culture_values(user)["type"] == 1 and culture_values(user)["spacing"] == 0
     num(user, "Jours jusqu'à récolte").set_value(70)                        # saisi à la main
     type_select_el(user).set_value(2)                                       # retour au plant : le reste revient
-    await until(lambda: num(user, "Espacement sur le rang (cm)").value == 80)
+    await until(lambda: num(user, "Esp. rang (cm)").value == 80)
     assert num(user, "Jours jusqu'à récolte").value == 70                   # la saisie est conservée
-    assert num(user, "Jours en pépinière").value == 75
+    assert num(user, "Jours pépinière").value == 75
 
 
 async def test_editing_keeps_calendar_and_layout(user: User, db):
@@ -957,7 +957,7 @@ async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, 
     names = [c["name"] for c in table.columns]
     assert names.index("planting_week") == names.index("planting_date") + 1
     user.find(marker="plan-tab-calendrier").click()
-    await user.should_see("Fais glisser le planning")
+    await user.should_see("fais défiler le planning")
 
 
 async def test_plan_sheet_filters_and_columns_apply(user: User, db):
@@ -1099,6 +1099,7 @@ async def test_tasks_calendar_position_persists_after_navigation_and_refresh(use
     await user.open("/taches")
     app.storage.user.pop("tasks_calendar", None)
     user.find(marker="tasks-tab-calendrier").click()
+    await until(lambda: user.find(marker="task-cal-mode").elements)
     toggle = next(iter(user.find(marker="task-cal-mode").elements))
     toggle.set_value("month")
     await until(lambda: len(user.find(marker="task-cal-day").elements) >= 28)
@@ -1116,6 +1117,7 @@ async def test_tasks_calendar_position_persists_after_navigation_and_refresh(use
     await user.open("/recoltes")
     await user.open("/taches")
     user.find(marker="tasks-tab-calendrier").click()
+    await until(lambda: user.find(marker="task-cal-mode").elements)
     await until(lambda: len(user.find(marker="task-cal-day").elements) >= 28)
     actual_days = {
         element.props["data-day"] for element in user.find(marker="task-cal-day").elements

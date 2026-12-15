@@ -88,6 +88,8 @@ _PLAN_SERIES_DRAG_JS = r"""
   let state = null;
 
   function onPointerDown(e) {
+    // Tactile / stylet : pas de glissement (le défilement latéral décalerait les séries).
+    if (e.pointerType && e.pointerType !== 'mouse') return;
     const g = e.target.closest && e.target.closest('g.plan-series-bar');
     if (!g || e.button !== 0) return;
     const pid = g.getAttribute('data-planting-id');
@@ -96,7 +98,6 @@ _PLAN_SERIES_DRAG_JS = r"""
     const chartWidth = parseFloat(g.getAttribute('data-chart-width') || '900');
     if (!pid || !plantingDate || !year || !chartWidth) return;
 
-    // Ne pas bloquer le scroll horizontal mobile si le geste reste quasi vertical / léger
     state = {
       g, pid, plantingDate, year, chartWidth,
       startX: e.clientX,
@@ -141,8 +142,18 @@ _PLAN_SERIES_DRAG_JS = r"""
 
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('pointermove', onPointerMove, true);
+  function onPointerCancel(e) {
+    if (!state) return;
+    const { g, pointerId } = state;
+    try { g.releasePointerCapture(pointerId); } catch (_) {}
+    g.style.cursor = 'grab';
+    g.removeAttribute('transform');
+    tip.style.display = 'none';
+    state = null;  // geste annulé : aucun décalage n'est envoyé
+  }
+
   document.addEventListener('pointerup', onPointerUp, true);
-  document.addEventListener('pointercancel', onPointerUp, true);
+  document.addEventListener('pointercancel', onPointerCancel, true);
 })();
 """
 
@@ -316,12 +327,28 @@ def open_series_dialog(store, planting_id: int | None,
             planting_date_in = with_icon(ui.input(
                 "Date de plantation",
                 value=planting_date_value
-            ).props("outlined dense").classes("w-40"), "event")
+            ).props("outlined dense").classes("w-48"), "event")
+            with planting_date_in:
+                with ui.menu().props("no-parent-event") as planting_date_menu:
+                    with ui.date().props("first-day-of-week=1").bind_value(planting_date_in):
+                        with ui.row().classes("justify-end"):
+                            ui.button("OK", on_click=planting_date_menu.close).props("flat")
+            with planting_date_in.add_slot("append"):
+                ui.icon("edit_calendar").on("click", planting_date_menu.open).classes(
+                    "cursor-pointer")
             planting_week_out = ui.input("Semaine").props(
                 "outlined dense readonly").classes("w-24 bg-green-1")
             dtt_in = with_icon(ui.number("Jours pépinière",
                                 value=planting["dtt"] if planting else 0,
                                 min=0).props("outlined dense").classes("w-32"), "grass")
+            repot_in = with_icon(ui.number(
+                "Repiquage après (j)",
+                value=(planting.get("repot_days") or None) if planting else None,
+                min=0, placeholder="optionnel").props("outlined dense clearable").classes("w-40"),
+                "swap_vert")
+            repot_in.tooltip("Étape optionnelle de repiquage, X jours après le semis "
+                             "(doit précéder la plantation).")
+            repot_in.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
             dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
                                value=planting["dtm"] if planting else 0,
                                min=0).props("outlined dense").classes("w-40"), "schedule")
@@ -527,6 +554,7 @@ def open_series_dialog(store, planting_id: int | None,
             "in_greenhouse": greenhouse_cb.value,
             "planting_date": planting_date_in.value,
             "dtt": dtt_in.value,
+            "repot_days": repot_in.value if type_select.value == 2 else 0,
             "dtm": dtm_in.value,
             "harvest_window": window_in.value,
             "length": length_in.value,
@@ -878,8 +906,9 @@ def render() -> None:
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT, show_weeks=view["show_weeks"])
             ui.label(
-                "Glisse une barre colorée pour décaler la série (date + semaine affichées pendant "
-                "le glissement). Sur mobile, fais défiler le planning horizontalement."
+                "Avec la souris, glisse une barre colorée pour décaler la série (date + semaine "
+                "affichées pendant le glissement). Sur mobile, le glissement est désactivé : "
+                "fais défiler le planning et ouvre la série pour changer sa date."
             ).classes("text-xs text-grey-7")
             # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
             # couche superposée dont chaque image est « sticky » : elle reste visible, par-dessus
