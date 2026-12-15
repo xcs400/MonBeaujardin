@@ -833,7 +833,7 @@ async def test_tasks_page_lists_week_and_marks_done(user: User, db):
     await user.open("/taches")
     await user.should_see("Calendrier des tâches")
     open_week(user, 2022, 19)
-    await user.should_see("Plantation")
+    await user.should_see("Planter")
     assert q(db, "SELECT COUNT(*) FROM task WHERE completed_date IS NOT NULL")[0][0] == 0
     user.find(kind=ui.button, content="error").click()      # tâche passée = en retard
     assert q(db, "SELECT COUNT(*) FROM task WHERE completed_date IS NOT NULL")[0][0] == 1
@@ -890,10 +890,10 @@ async def test_tasks_read_only_blocks_the_dialog(user: User, db):
 async def test_tasks_are_grouped_by_nature(user: User, db):
     await user.open("/taches")
     open_week(user, 2022, 19)          # semaine avec semis direct, semis en pépinière et plantation
-    await user.should_see("Plantation")
+    await user.should_see("Planter")
     labels = sorted(user.find(kind=ui.label).elements, key=lambda e: e.id)   # ordre de création = d'affichage
     heads = [l.text for l in labels if "text-green-9" in l.classes]
-    assert heads == ["Semis direct", "Semis en pépinière", "Plantation"]
+    assert heads == ["Semis direct", "Semis en pépinière", "Planter"]
 
 
 # ---------------------------------------------------------------- analyses : sous-page Cumul

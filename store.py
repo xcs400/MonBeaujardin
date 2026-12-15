@@ -181,6 +181,42 @@ REFS: dict[str, Ref] = {r.table: r for r in (
 
 
 # ---------------------------------------------------------------- le magasin
+
+def fix_plantation_task_type(con: sqlite3.Connection) -> list[str]:
+    """Le type de tâche « Plantation » devient « Planter » (un verbe, comme les autres types).
+
+    Le type n°3 reste celui des tâches qui portent la date de plantation des séries : on le
+    renomme. Un éventuel doublon « Planter » (type n°22, saisi à la main) est fusionné dedans.
+    Idempotent : sans effet une fois la base corrigée. À appeler dans une transaction d'écriture
+    (clés étrangères activées). Retourne les messages décrivant ce qui a été fait ou refusé.
+    """
+    row = con.execute("SELECT task_type_id FROM task_type WHERE type = 'Plantation' "
+                      "COLLATE NOCASE").fetchone()
+    if row is None:
+        return []
+    keep = row[0]
+    dup = con.execute("SELECT task_type_id FROM task_type WHERE type = 'Planter' COLLATE NOCASE "
+                      "AND task_type_id <> ?", (keep,)).fetchone()
+    done = []
+    if dup is not None:
+        old = dup[0]
+        linked = con.execute("SELECT COUNT(*) FROM task t JOIN planting_task pt USING (task_id) "
+                             "WHERE t.task_type_id = ?", (old,)).fetchone()[0]
+        if linked:
+            # Fusionner fausserait les dates des séries : on ne touche à rien.
+            return [f"« Plantation » non renommé : {linked} tâche(s) « Planter » sont liées à des "
+                    "séries (fusion à faire à la main)."]
+        con.execute("UPDATE task SET task_type_id = ? WHERE task_type_id = ?", (keep, old))
+        con.execute("UPDATE template_task SET task_type_id = ? WHERE task_type_id = ?", (keep, old))
+        con.execute("UPDATE OR IGNORE task_method SET task_type_id = ? WHERE task_type_id = ?",
+                    (keep, old))
+        con.execute("DELETE FROM task_type WHERE task_type_id = ?", (old,))   # méthodes en double : cascade
+        done.append("type « Planter » en double fusionné")
+    con.execute("UPDATE task_type SET type = 'Planter' WHERE task_type_id = ?", (keep,))
+    done.append("type de tâche « Plantation » renommé « Planter »")
+    return done
+
+
 class Store:
     def __init__(self, path: str | Path = "", read_only: bool = False):
         self.path = Path(path).expanduser() if path else None
@@ -284,6 +320,22 @@ class Store:
             raise
         finally:
             con.close()
+
+    # -- corrections de données ---------------------------------------------
+    def apply_data_fixes(self) -> list[str]:
+        """Corrections de données idempotentes, appliquées au démarrage sur la base ouverte.
+
+        Ne fait rien (ni sauvegarde, ni écriture) quand la base est déjà à jour, en lecture seule
+        ou d'un autre schéma. Retourne les messages des corrections effectuées."""
+        if not self.writable:
+            return []
+        with self.read() as con:
+            todo = con.execute("SELECT 1 FROM task_type WHERE type = 'Plantation' "
+                               "COLLATE NOCASE").fetchone()
+        if todo is None:
+            return []
+        with self.write() as con:
+            return fix_plantation_task_type(con)
 
     # -- sauvegardes --------------------------------------------------------
     def backup(self, tag: str = "manuelle") -> Path:
