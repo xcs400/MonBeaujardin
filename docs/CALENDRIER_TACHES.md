@@ -20,13 +20,13 @@ Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (ra
 Deux onglets sous le titre : **Liste** (vue ci-dessus) et **Calendrier**.
 
 - Vues **Semaine** (7 jours ; empilés en portrait) **Mois** (grille de semaines complètes) et **Année**, navigation ‹ › et « Aujourd'hui ».
-- Vue **Année** : une **semaine par ligne** (numéro ISO et dates à gauche), **uniquement les semaines qui contiennent au moins une tâche**, regroupées sous un intitulé de mois. Dans chaque semaine, seuls les **jours qui ont une tâche** sont affichés, en cases plus grandes, avec le **nom du jour** et la date (« lundi 16 », « jeudi 2 avr. » si le mois change) ; ‹ › change d'année. Double-clic pour modifier ; le glisser-déposer se fait vers un jour affiché (pour viser un autre jour, passe en vue Semaine ou Mois).
+- Vue **Année** : une **semaine par ligne** (numéro ISO et dates à gauche), **uniquement les semaines qui contiennent au moins une tâche**, regroupées sous un intitulé de mois. Dans chaque semaine, seuls les **jours qui ont une tâche** sont affichés, en cases plus grandes, avec le **nom du jour** et la date (« lundi 16 », « jeudi 2 avr. » si le mois change) ; ‹ › change d'année. Clic pour modifier ; le glisser-déposer se fait vers un jour affiché (pour viser un autre jour, passe en vue Semaine ou Mois).
 - Seules les tâches **planifiées** (non faites) y figurent, à leur date prévue ; celles en retard ont un contour rouge.
 - Chaque tâche : **icône du type** (arroser, semis, plantation, récolte… couleur par type), **photo du légume** (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue semaine le nom des cultures. Info-bulle : type, méthode, séries, description.
 - **Légende** sous le calendrier : icône ↔ type de tâche, pour les types présents sur la période.
-- **Glisser-déposer** : on glisse une tâche sur un autre jour (vues semaine et mois) pour changer sa date prévue ; la case cible s'entoure en pointillés vert. Les tâches liées de Qrop suivent grâce aux déclencheurs SQL.
-- **Double-clic** sur une tâche : formulaire d'édition (le simple clic est réservé au glissement). Clic sur un numéro de jour (ou « +N autres ») : vue semaine de ce jour.
-- Sur écran tactile, le glisser-déposer HTML5 n'est pas fourni par les navigateurs mobiles : utiliser le double-tap pour modifier la date dans le formulaire.
+- **Glisser-déposer** (souris uniquement) : on glisse une tâche sur un autre jour (vues semaine, mois et année) pour changer sa date prévue ; la case cible s'entoure en pointillés vert. Les tâches liées de Qrop suivent grâce aux déclencheurs SQL. **Désactivé sur écran tactile** (le défilement ne doit pas décaler les tâches).
+- **Simple clic** sur une tâche : formulaire d'édition. Clic sur un numéro de jour (ou « +N autres ») : vue semaine de ce jour.
+- Sur écran tactile : pas de glisser ; touche la tâche pour ouvrir le formulaire et change sa date avec le calendrier flottant.
 - Dans la **Liste**, le type de tâche n'est plus répété sur chaque ligne (il figure déjà dans l'en-tête du groupe) : on voit la méthode/l'outil, sinon directement la série.
 
 ## Raccourcis (hors champs de saisie)

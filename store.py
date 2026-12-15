@@ -1501,6 +1501,30 @@ class Store:
                         (planting_id, note_id))
         return note_id
 
+    def update_planting_note(self, planting_id: int, note_id: int, content: str) -> None:
+        content = (content or "").strip()
+        if not content:
+            raise QropError("La note ne peut pas être vide.")
+        with self.write() as con:
+            linked = con.execute("SELECT 1 FROM planting_note WHERE planting_id=? AND note_id=?",
+                                 (planting_id, note_id)).fetchone()
+            if linked is None:
+                raise QropError("Note introuvable.")
+            con.execute("UPDATE note SET content=? WHERE note_id=?", (content, note_id))
+
+    def delete_planting_note(self, planting_id: int, note_id: int) -> None:
+        """Détache la note de la série ; elle est supprimée si plus rien d'autre ne l'utilise."""
+        with self.write() as con:
+            cur = con.execute("DELETE FROM planting_note WHERE planting_id=? AND note_id=?",
+                              (planting_id, note_id))
+            if cur.rowcount == 0:
+                raise QropError("Note introuvable.")
+            still_used = con.execute(
+                "SELECT 1 FROM planting_note WHERE note_id=? UNION ALL "
+                "SELECT 1 FROM location_note WHERE note_id=?", (note_id, note_id)).fetchone()
+            if still_used is None:
+                con.execute("DELETE FROM note WHERE note_id=?", (note_id,))
+
     # -- récoltes -----------------------------------------------------------
     # -- tâches (calendrier des tâches) -------------------------------------
     _TASK_SQL = """

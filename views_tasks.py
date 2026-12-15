@@ -397,7 +397,7 @@ def render() -> None:
             tip += ("\n" + t["description"] if t["description"] else "")
             tip += "\n(en retard)" if late else ""
             tip += f"\n(faite le {fr_day(t['completed_date'])})" if done else ""
-            tip += "\n\nGlisser sur un autre jour pour changer la date · double-clic pour modifier"
+            tip += "\n\nClic pour modifier · avec la souris, glisser sur un autre jour pour changer la date"
             status_outline = ("outline:2px solid #2e7d32;outline-offset:1px" if done else
                               "outline:3px solid #e53935" if late else "")
             box = ui.row().classes("items-center no-wrap gap-1 rounded cursor-pointer").style(
@@ -406,9 +406,13 @@ def render() -> None:
             box.props(
                 f'data-task-id={t["task_id"]} draggable={"false" if done else "true"}'
             ).mark("task-cal-entry")
-            box.on("dblclick", lambda tid=t["task_id"]: open_dialog(tid))
+            box.on("click", lambda tid=t["task_id"]: open_dialog(tid))      # simple clic = ouvrir la boîte
             if not done:
-                box.on("dragstart", js_handler=f"(e) => {{ e.dataTransfer.setData('text/plain', '{t['task_id']}'); "
+                # Glisser-déposer réservé à la souris : au tactile le geste est annulé (le défilement
+                # ne doit pas décaler les tâches).
+                box.on("dragstart", js_handler=f"(e) => {{ if (!window.matchMedia('(pointer: fine)').matches) "
+                                               f"{{ e.preventDefault(); return; }} "
+                                               f"e.dataTransfer.setData('text/plain', '{t['task_id']}'); "
                                                "e.dataTransfer.effectAllowed = 'move'; }")
             with box:
                 ui.icon(icon).style(f"color:{color};font-size:{16 if compact else 22}px;flex:none")

@@ -1142,14 +1142,12 @@ async def test_tasks_calendar_position_persists_after_navigation_and_refresh(use
     app.storage.user.pop("tasks_calendar", None)
 
 
-async def test_tasks_calendar_entry_opens_the_dialog_on_double_click_only(user: User, db):
+async def test_tasks_calendar_entry_opens_the_dialog_on_single_click(user: User, db):
     (tid,) = planned_today(db, (6, [0]))
     await user.open("/taches")
     user.find(marker="tasks-tab-calendrier").click()
     await user.should_see("Légende")
-    user.find(marker="task-cal-entry").click()                       # simple clic : rien (réservé au glissement)
-    await user.should_not_see("Modifier la tâche")
-    user.find(marker="task-cal-entry").trigger("dblclick")
+    user.find(marker="task-cal-entry").click()                       # simple clic = ouvrir la boîte
     await user.should_see("Modifier la tâche")
 
 
@@ -1265,7 +1263,7 @@ async def test_editing_a_location_task_keeps_its_location_and_locks_the_other_ta
     await user.open("/taches")
     user.find(marker="tasks-tab-calendrier").click()
     await until(lambda: user.find(marker="task-cal-entry").elements)
-    user.find(marker="task-cal-entry").trigger("dblclick")
+    user.find(marker="task-cal-entry").click()
     await user.should_see("Modifier la tâche")
     assert next(iter(user.find(kind=ui.tabs).elements)).value == "location"
     series_tab = next(t for t in user.find(kind=ui.tab).elements if t.props["name"] == "series")
