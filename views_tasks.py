@@ -11,7 +11,7 @@ from nicegui import app, ui
 import appstate
 import task_logic
 from store import QropError
-from ui_kit import confirm, notify_error, page_frame, require_db, serie_label
+from ui_kit import confirm, notes_panel, notify_error, page_frame, require_db, serie_label
 from views_plan import image_urls
 
 STATUS_ICON = {task_logic.DONE: ("check_circle", "positive", "Faite — cliquer pour annuler"),
@@ -742,6 +742,15 @@ def render() -> None:
                                 "outlined dense").classes("w-1/2")
                         desc_in = ui.textarea("Description", value=task["description"] or "" if task else "").props(
                             "outlined dense autogrow")
+                        ui.separator()
+                        if editing:
+                            notes_panel(lambda: store.list_task_notes(task_id),
+                                        lambda text: store.add_task_note(task_id, text),
+                                        lambda nid, text: store.update_task_note(task_id, nid, text),
+                                        lambda nid: store.delete_task_note(task_id, nid))
+                        else:
+                            ui.label("Enregistre la tâche pour pouvoir lui ajouter des notes."
+                                     ).classes("text-caption text-grey-7")
                     with ui.column().classes("grow gap-2"):
                         # Une tâche vise des séries OU des emplacements (jamais les deux) : en
                         # modification, l'onglet de l'autre sorte est désactivé.

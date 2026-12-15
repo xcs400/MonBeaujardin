@@ -1519,11 +1519,58 @@ class Store:
                               (planting_id, note_id))
             if cur.rowcount == 0:
                 raise QropError("Note introuvable.")
-            still_used = con.execute(
-                "SELECT 1 FROM planting_note WHERE note_id=? UNION ALL "
-                "SELECT 1 FROM location_note WHERE note_id=?", (note_id, note_id)).fetchone()
-            if still_used is None:
-                con.execute("DELETE FROM note WHERE note_id=?", (note_id,))
+            self._drop_note_if_unused(con, note_id)
+
+    # -- notes des tâches (table task_note de Qrop) -------------------------
+    def list_task_notes(self, task_id: int) -> list[dict]:
+        with self.read() as con:
+            return [dict(r) for r in con.execute("""
+                SELECT n.note_id, n.content, n.date
+                FROM task_note tn JOIN note n USING (note_id)
+                WHERE tn.task_id=? ORDER BY n.date, n.note_id""", (task_id,))]
+
+    def add_task_note(self, task_id: int, content: str, day: str | None = None) -> int:
+        content = (content or "").strip()
+        if not content:
+            raise QropError("La note ne peut pas être vide.")
+        day = day or datetime.now().strftime("%Y-%m-%d")
+        parse_date(day)
+        with self.write() as con:
+            if con.execute("SELECT 1 FROM task WHERE task_id=?", (task_id,)).fetchone() is None:
+                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+            cur = con.execute("INSERT INTO note (content, date) VALUES (?,?)", (content, day))
+            con.execute("INSERT INTO task_note (task_id, note_id) VALUES (?,?)",
+                        (task_id, cur.lastrowid))
+            return cur.lastrowid
+
+    def update_task_note(self, task_id: int, note_id: int, content: str) -> None:
+        content = (content or "").strip()
+        if not content:
+            raise QropError("La note ne peut pas être vide.")
+        with self.write() as con:
+            linked = con.execute("SELECT 1 FROM task_note WHERE task_id=? AND note_id=?",
+                                 (task_id, note_id)).fetchone()
+            if linked is None:
+                raise QropError("Note introuvable.")
+            con.execute("UPDATE note SET content=? WHERE note_id=?", (content, note_id))
+
+    @staticmethod
+    def _drop_note_if_unused(con, note_id: int) -> None:
+        still_used = con.execute(
+            "SELECT 1 FROM planting_note WHERE note_id=? UNION ALL "
+            "SELECT 1 FROM location_note WHERE note_id=? UNION ALL "
+            "SELECT 1 FROM task_note WHERE note_id=?", (note_id, note_id, note_id)).fetchone()
+        if still_used is None:
+            con.execute("DELETE FROM note WHERE note_id=?", (note_id,))
+
+    def delete_task_note(self, task_id: int, note_id: int) -> None:
+        """Détache la note de la tâche ; elle est supprimée si plus rien ne l'utilise."""
+        with self.write() as con:
+            cur = con.execute("DELETE FROM task_note WHERE task_id=? AND note_id=?",
+                              (task_id, note_id))
+            if cur.rowcount == 0:
+                raise QropError("Note introuvable.")
+            self._drop_note_if_unused(con, note_id)
 
     # -- récoltes -----------------------------------------------------------
     # -- tâches (calendrier des tâches) -------------------------------------
@@ -1680,7 +1727,11 @@ class Store:
         if reason:
             raise QropError(reason)
         with self.write() as con:
+            note_ids = [r[0] for r in con.execute(
+                "SELECT note_id FROM task_note WHERE task_id=?", (task_id,))]
             con.execute("DELETE FROM task WHERE task_id=?", (task_id,))
+            for nid in note_ids:                          # notes devenues orphelines
+                self._drop_note_if_unused(con, nid)
 
     def harvest_years(self) -> list[int]:
         with self.read() as con:
@@ -1704,28 +1755,29 @@ class Store:
             return [dict(r) for r in con.execute(
                 sql + " ORDER BY h.date DESC, h.harvest_id DESC", args)]
 
-    def add_harvests(self, date: str, quantity: float, time: str, planting_ids: list[int]) -> int:
-        """Une récolte par série ; quantité et temps sont répartis équitablement."""
+    def add_harvests(self, date: str, quantity: float, planting_ids: list[int]) -> int:
+        """Une récolte par série ; la quantité est répartie équitablement.
+        Le temps de travail n'est plus suivi : la colonne `time` (NOT NULL, format Qrop) reçoit « 00:00 »."""
         if not planting_ids:
             raise QropError("Sélectionne au moins une série.")
-        date, time = parse_date(date), norm_time(time)
+        date = parse_date(date)
         if quantity <= 0:
             raise QropError("La quantité doit être supérieure à 0.")
-        parts = split_equally(quantity, time_to_min(time), len(planting_ids))
+        parts = split_equally(quantity, 0, len(planting_ids))
         with self.write() as con:
-            for pid, (q, m) in zip(planting_ids, parts):
+            for pid, (q, _m) in zip(planting_ids, parts):
                 con.execute("INSERT INTO harvest (date, time, quantity, planting_id) VALUES (?,?,?,?)",
-                            (date, min_to_time(m), q, pid))
+                            (date, "00:00", q, pid))
         return len(planting_ids)
 
-    def update_harvest(self, harvest_id: int, date: str, quantity: float, time: str,
-                       planting_id: int) -> None:
-        date, time = parse_date(date), norm_time(time)
+    def update_harvest(self, harvest_id: int, date: str, quantity: float, planting_id: int) -> None:
+        """Modifie une récolte ; la colonne `time` existante est conservée telle quelle."""
+        date = parse_date(date)
         if quantity <= 0:
             raise QropError("La quantité doit être supérieure à 0.")
         with self.write() as con:
-            cur = con.execute("UPDATE harvest SET date=?, time=?, quantity=?, planting_id=? "
-                              "WHERE harvest_id=?", (date, time, quantity, planting_id, harvest_id))
+            cur = con.execute("UPDATE harvest SET date=?, quantity=?, planting_id=? "
+                              "WHERE harvest_id=?", (date, quantity, planting_id, harvest_id))
             if cur.rowcount == 0:
                 raise QropError("Cette récolte n'existe plus (supprimée dans Qrop ?).")
 

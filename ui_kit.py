@@ -90,6 +90,88 @@ def confirm(message: str, on_yes, yes_label: str = "Supprimer", danger: bool = T
     dlg.open()
 
 
+def notes_panel(load, add, update, delete) -> None:
+    """Liste de notes avec petits boutons ajouter / modifier / supprimer (à placer dans un conteneur).
+
+    `load()` renvoie les notes (dicts note_id, content, date) ; `add(texte)`, `update(note_id, texte)`
+    et `delete(note_id)` écrivent en base et peuvent lever QropError."""
+    from store import QropError
+
+    state = {"editing": None}
+
+    def run(fn, *args, ok: str) -> bool:
+        try:
+            fn(*args)
+        except QropError as e:
+            notify_error(e)
+            return False
+        ui.notify(ok, type="positive")
+        return True
+
+    def start_edit(nid: int) -> None:
+        state["editing"] = nid
+        render.refresh()
+
+    def stop_edit() -> None:
+        state["editing"] = None
+        render.refresh()
+
+    def save(nid: int, text: str) -> None:
+        if run(update, nid, text, ok="Note modifiée."):
+            state["editing"] = None
+            render.refresh()
+
+    def ask_delete(nid: int) -> None:
+        def go() -> None:
+            if run(delete, nid, ok="Note supprimée."):
+                if state["editing"] == nid:
+                    state["editing"] = None
+                render.refresh()
+        confirm("Supprimer cette note ?", go)
+
+    def add_note() -> None:
+        if run(add, new_input.value, ok="Note ajoutée."):
+            new_input.value = ""
+            render.refresh()
+
+    with ui.column().classes("w-full gap-1"):
+        with ui.row().classes("w-full items-center no-wrap gap-2"):
+            ui.label("Notes").classes("text-subtitle1 font-medium")
+            new_input = ui.input("Ajouter une note").props("outlined dense").classes("grow")
+            new_input.on("keydown.enter", add_note)
+            ui.button(icon="add", on_click=add_note).props("dense round color=primary").tooltip(
+                "Ajouter la note")
+
+        @ui.refreshable
+        def render() -> None:
+            notes = load()
+            with ui.column().classes("gap-1 max-h-48 overflow-y-auto w-full"):
+                if not notes:
+                    ui.label("Aucune note").classes("text-grey-7 text-sm")
+                for note in notes:
+                    nid = note["note_id"]
+                    with ui.row().classes("w-full items-center no-wrap gap-1"):
+                        if state["editing"] == nid:
+                            ui.label(fmt_date(note["date"]) + " —").classes("text-sm shrink-0")
+                            field = ui.input(value=note["content"]).props(
+                                "outlined dense autofocus").classes("grow")
+                            field.on("keydown.enter", lambda _e, nid=nid, f=field: save(nid, f.value))
+                            field.on("keydown.escape", lambda _e: stop_edit())
+                            ui.button(icon="check", on_click=lambda nid=nid, f=field: save(nid, f.value)
+                                      ).props("flat dense round size=sm color=primary").tooltip("Enregistrer")
+                            ui.button(icon="close", on_click=stop_edit).props(
+                                "flat dense round size=sm").tooltip("Annuler")
+                        else:
+                            ui.label(f"{fmt_date(note['date'])} — {note['content']}").classes(
+                                "text-sm grow min-w-0 whitespace-pre-line")
+                            ui.button(icon="edit", on_click=lambda nid=nid: start_edit(nid)).props(
+                                "flat dense round size=sm").tooltip("Modifier la note")
+                            ui.button(icon="delete", on_click=lambda nid=nid: ask_delete(nid)).props(
+                                "flat dense round size=sm color=negative").tooltip("Supprimer la note")
+
+        render()
+
+
 # ---------------------------------------------------------------- sécurité
 def secured(fn):
     """Protège une page par mot de passe (Paramètres → User ; désactivable)."""

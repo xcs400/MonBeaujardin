@@ -12,7 +12,8 @@ import parcel_logic
 import plan_logic
 import plan_sheet
 from store import QropError
-from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
+from ui_kit import (confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
+                    require_db)
 from variety_images import ImageCatalog, ImageMappingError
 
 
@@ -414,15 +415,13 @@ def open_series_dialog(store, planting_id: int | None,
             "whitespace-pre-line text-orange-9 text-sm")
         free_preview = ui.label().classes("text-sm text-grey-7")
 
-        # --- Notes (compact) ------------------------------------------------
+        # --- Notes ----------------------------------------------------------
         if editing:
             ui.separator()
-            with ui.row().classes("w-full items-center gap-2"):
-                ui.label("Notes").classes("text-subtitle1 font-medium")
-                note_input = ui.input("Ajouter une note").props("outlined dense").classes("grow")
-                add_note_btn = ui.button("Ajouter", icon="add", on_click=lambda: add_note()).props(
-                    "dense")
-            notes_box = ui.column().classes("gap-1 max-h-40 overflow-y-auto w-full")
+            notes_panel(lambda: store.get_planting(planting_id)["notes"],
+                        lambda text: store.add_planting_note(planting_id, text),
+                        lambda nid, text: store.update_planting_note(planting_id, nid, text),
+                        lambda nid: store.delete_planting_note(planting_id, nid))
 
         with ui.row().classes("w-full justify-between items-center mt-1"):
             left_buttons = ui.row().classes("gap-1")
@@ -612,78 +611,6 @@ def open_series_dialog(store, planting_id: int | None,
         ui.notify("Série dupliquée.", type="positive")
         refresh_page()
 
-    editing_note = {"id": None}
-
-    def refresh_notes() -> None:
-        if not editing:
-            return
-        current = store.get_planting(planting_id)
-        notes_box.clear()
-        with notes_box:
-            if not current["notes"]:
-                ui.label("Aucune note").classes("text-grey-7 text-sm")
-            for note in current["notes"]:
-                nid = note["note_id"]
-                with ui.row().classes("w-full items-center no-wrap gap-1"):
-                    if editing_note["id"] == nid:                       # édition sur place
-                        ui.label(fmt_date(note["date"]) + " —").classes("text-sm shrink-0")
-                        field = ui.input(value=note["content"]).props(
-                            "outlined dense autofocus").classes("grow")
-                        field.on("keydown.enter", lambda _e, nid=nid, f=field: save_note(nid, f.value))
-                        field.on("keydown.escape", lambda _e: stop_edit())
-                        ui.button(icon="check", on_click=lambda nid=nid, f=field: save_note(nid, f.value)
-                                  ).props("flat dense round size=sm color=primary").tooltip("Enregistrer")
-                        ui.button(icon="close", on_click=stop_edit).props(
-                            "flat dense round size=sm").tooltip("Annuler")
-                    else:
-                        ui.label(f"{fmt_date(note['date'])} — {note['content']}").classes(
-                            "text-sm grow min-w-0 whitespace-pre-line")
-                        ui.button(icon="edit", on_click=lambda nid=nid: start_edit(nid)).props(
-                            "flat dense round size=sm").tooltip("Modifier la note")
-                        ui.button(icon="delete", on_click=lambda nid=nid: ask_delete_note(nid)).props(
-                            "flat dense round size=sm color=negative").tooltip("Supprimer la note")
-
-    def start_edit(note_id: int) -> None:
-        editing_note["id"] = note_id
-        refresh_notes()
-
-    def stop_edit() -> None:
-        editing_note["id"] = None
-        refresh_notes()
-
-    def save_note(note_id: int, content: str) -> None:
-        try:
-            store.update_planting_note(planting_id, note_id, content)
-        except QropError as e:
-            notify_error(e)
-            return
-        editing_note["id"] = None
-        refresh_notes()
-        ui.notify("Note modifiée.", type="positive")
-
-    def ask_delete_note(note_id: int) -> None:
-        def delete() -> None:
-            try:
-                store.delete_planting_note(planting_id, note_id)
-            except QropError as e:
-                notify_error(e)
-                return
-            if editing_note["id"] == note_id:
-                editing_note["id"] = None
-            refresh_notes()
-            ui.notify("Note supprimée.", type="positive")
-        confirm("Supprimer cette note ?", delete)
-
-    def add_note() -> None:
-        try:
-            store.add_planting_note(planting_id, note_input.value)
-        except QropError as e:
-            notify_error(e)
-            return
-        note_input.value = ""
-        refresh_notes()
-        ui.notify("Note ajoutée.", type="positive")
-
     # Nouvelle série : unité, prix et rendement repris de la dernière série connue de la variété
     # (sinon de l'espèce). Un champ modifié à la main n'est plus jamais écrasé.
     touched: set[str] = set()
@@ -768,7 +695,6 @@ def open_series_dialog(store, planting_id: int | None,
     refresh_preview()
     apply_defaults()
     apply_culture()
-    refresh_notes()
     dlg.open()
 def render() -> None:
     store = appstate.STORE

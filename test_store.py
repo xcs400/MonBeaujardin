@@ -38,7 +38,7 @@ def test_read_only_and_schema(db):
     assert s.writable and s.schema_version == 19
     s.read_only = True
     with pytest.raises(QropError):
-        s.add_harvests("2026-10-01", 1, "00:00", [49])
+        s.add_harvests("2026-10-01", 1, [49])
     assert Store("/nexiste/pas.db").status == "Aucune base sélectionnée."
     assert Store.check_file(db) == "" and "introuvable" in Store.check_file("/x.db")
 
@@ -48,31 +48,31 @@ def test_schema_mismatch_blocks_writes(db):
     s = Store(db)
     assert not s.writable and "20" in s.status
     with pytest.raises(QropError):
-        s.add_harvests("2026-10-01", 1, "00:00", [49])
+        s.add_harvests("2026-10-01", 1, [49])
 
 
 def test_add_split_update_delete_harvest(db):
     s = Store(db)
     before = rows(db, "select count(*) from harvest")[0][0]
-    assert s.add_harvests("2026-11-01", 3.0, "00:10", [48, 49]) == 2
+    assert s.add_harvests("2026-11-01", 3.0, [48, 49]) == 2
     new = rows(db, "select date,time,quantity,planting_id from harvest order by harvest_id desc limit 2")
     assert {r[3] for r in new} == {48, 49} and round(sum(r[2] for r in new), 3) == 3.0
-    assert all(r[1] == "00:05" for r in new)
+    assert all(r[1] == "00:00" for r in new)               # le temps n'est plus suivi
     hid = rows(db, "select max(harvest_id) from harvest")[0][0]
-    s.update_harvest(hid, "2026-11-02", 9.5, "0:20", 49)
+    s.update_harvest(hid, "2026-11-02", 9.5, 49)
     assert rows(db, "select date,time,quantity,planting_id from harvest where harvest_id=?", hid) \
-        == [("2026-11-02", "00:20", 9.5, 49)]
+        == [("2026-11-02", "00:00", 9.5, 49)]
     s.delete_harvest(hid)
     assert rows(db, "select count(*) from harvest")[0][0] == before + 1
     with pytest.raises(QropError):
-        s.update_harvest(999999, "2026-11-02", 1, "00:00", 49)
+        s.update_harvest(999999, "2026-11-02", 1, 49)
 
 
 def test_backup_made_once_before_first_write_and_valid(db):
     s = Store(db)
     assert s.list_backups() == []
-    s.add_harvests("2026-11-01", 1, "00:00", [49])
-    s.add_harvests("2026-11-01", 1, "00:00", [49])
+    s.add_harvests("2026-11-01", 1, [49])
+    s.add_harvests("2026-11-01", 1, [49])
     b = s.list_backups()
     assert len(b) == 1                                    # une seule sauvegarde par session
     copy = store.BACKUP_DIR / b[0]["nom"]
@@ -86,7 +86,7 @@ def test_no_connection_left_open(db):
     def opened():
         return sum("qrop.db" in os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd"))
     for _ in range(3):
-        s.list_harvests(2026); s.add_harvests("2026-11-01", 1, "0", [49]); s.ref_list("family")
+        s.list_harvests(2026); s.add_harvests("2026-11-01", 1, [49]); s.ref_list("family")
     assert opened() == 0
 
 
@@ -762,3 +762,4 @@ def test_current_databases_already_use_planter(db):
     names = list(_type_names(db).values())
     assert "Plantation" not in names and names.count("Planter") == 1
     assert Store(db).apply_data_fixes() == []
+

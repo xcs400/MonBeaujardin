@@ -8,8 +8,7 @@ from nicegui import app, ui
 
 import appstate
 from qrop_db import UNIT_TO_BASE
-from store import (QropError, norm_time, parse_date, parse_qty, min_to_time, split_equally,
-                   time_to_min)
+from store import QropError, parse_date, parse_qty
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
 from variety_images import ImageCatalog, ImageMappingError
 
@@ -31,7 +30,6 @@ HARVEST_COLUMNS = [
     {"name": "serie", "label": "Série", "field": "serie", "align": "left", "sortable": True},
     {"name": "emp", "label": "Emplacements", "field": "emplacements", "align": "left"},
     {"name": "qte", "label": "Quantité", "field": "qty_txt", "align": "right"},
-    {"name": "temps", "label": "Temps", "field": "time", "align": "right"},
 ]
 
 
@@ -85,16 +83,13 @@ def render() -> None:
                     shown.append(row)
 
             totals: dict[str, float] = {}
-            minutes = 0
             for r in shown:
                 factor, unit = UNIT_TO_BASE.get(r["unit"] or "?", (1.0, r["unit"] or "?"))
                 totals[unit] = totals.get(unit, 0) + r["quantity"] * factor
-                minutes += time_to_min(r["time"])
             with ui.row().classes("gap-6 items-baseline"):
                 ui.label(f"{len(shown)} récolte(s)").classes("text-lg font-medium")
                 for unit, v in totals.items():
                     ui.label(f"{fr_num(v, 2)} {unit}").classes("text-lg")
-                ui.label(f"{min_to_time(minutes)} de travail").classes("text-grey-7")
             if not shown:
                 ui.label("Aucune récolte pour cette sélection.").classes("text-grey-7 p-4")
                 return
@@ -161,8 +156,6 @@ def render() -> None:
                                 ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
                         qty_in = ui.input("Quantité", value=fr_num(h["quantity"], 3) if h else ""
                                           ).props("outlined dense inputmode=decimal autofocus")
-                        time_in = ui.input("Temps de travail (HH:MM)", value=h["time"] if h else ""
-                                           ).props("outlined dense")
                         preview = ui.label().classes("text-sm text-grey-8 whitespace-pre-line")
                     with ui.column().classes("grow gap-2 min-w-0"):
                         with ui.row().classes("w-full items-center gap-3"):
@@ -245,31 +238,29 @@ def render() -> None:
                     return
                 save_btn.enable()
                 try:
-                    q, minutes = parse_qty(qty_in.value), time_to_min(norm_time(time_in.value))
+                    q = parse_qty(qty_in.value)
                 except QropError:
                     preview.set_text(f"{n} série(s) sélectionnée(s)" if n else "Aucune série sélectionnée")
                     return
                 if n > 1:
-                    q1, m1 = split_equally(q, minutes, n)[0]
                     preview.set_text(f"{n} récoltes seront créées, d'environ\n"
-                                     f"{fr_num(q1, 3)} {unit} et {min_to_time(m1)} chacune.")
+                                     f"{fr_num(q / n, 3)} {unit} chacune.")
                 else:
-                    preview.set_text(f"{fr_num(q, 3)} {unit} · {min_to_time(minutes)}" if n else "")
+                    preview.set_text(f"{fr_num(q, 3)} {unit}" if n else "")
 
             def save() -> None:
                 try:
                     d, q = parse_date(date_in.value), parse_qty(qty_in.value)
-                    t = norm_time(time_in.value)
                     if not st["selected"]:
                         raise QropError("Sélectionne au moins une série.")
                     ok, _ = current_unit_ok()
                     if not ok:
                         raise QropError("Les séries choisies n'ont pas la même unité.")
                     if editing:
-                        store.update_harvest(harvest_id, d, q, t, st["selected"][0])
+                        store.update_harvest(harvest_id, d, q, st["selected"][0])
                         msg = "Récolte modifiée."
                     else:
-                        n = store.add_harvests(d, q, t, st["selected"])
+                        n = store.add_harvests(d, q, st["selected"])
                         msg = f"{n} récolte(s) ajoutée(s)."
                 except QropError as e:
                     notify_error(e)
@@ -293,6 +284,5 @@ def render() -> None:
             active_cb.on_value_change(lambda: reload())
             date_in.on_value_change(lambda: reload() if active_cb.value else None)
             qty_in.on_value_change(update_preview)
-            time_in.on_value_change(update_preview)
             reload()
             dlg.open()

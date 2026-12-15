@@ -213,13 +213,13 @@ async def test_add_harvest_for_two_series_splits_quantity(user: User, db):
     t = series_table(user)
     assert {r["planting_id"] for r in t.rows} == {48, 49}
     inputs["Quantité"].set_value("3,5")
-    inputs["Temps de travail (HH:MM)"].set_value("0:10")
+    assert "Temps de travail (HH:MM)" not in inputs      # le temps n'est plus saisi
     select_series(user, 49)
     # la liste se limite à l'espèce de la première série cochée
     assert {r["planting_id"] for r in series_table(user).rows} == {49}
     user.find("Enregistrer").click()
     last = q(db, "select date,time,quantity,planting_id from harvest order by harvest_id desc limit 1")[0]
-    assert last == ("2026-10-12", "00:10", 3.5, 49)
+    assert last == ("2026-10-12", "00:00", 3.5, 49)
     await user.should_see("37 récolte(s)")
     assert all_rows  # la liste « toutes séries » existait avant filtrage
 
