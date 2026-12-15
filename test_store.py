@@ -702,3 +702,63 @@ def test_deleting_a_series_removes_its_repotting_task(db):
     s.delete_planting(pid)
     assert rows(db, "SELECT COUNT(*) FROM task WHERE task_id=?", tid)[0][0] == 0
     _assert_db_ok(db)
+
+
+# ---------------------------------------------------------------- type de tâche « Plantation » -> « Planter »
+def _type_names(db):
+    return dict(rows(db, "SELECT task_type_id, type FROM task_type"))
+
+
+def _legacy_task_types(db):
+    """Ancien état : type n°3 « Plantation » et doublon « Planter » (n°22) saisi à la main."""
+    run(db, "UPDATE task_type SET type='Plantation' WHERE task_type_id=3")
+    if 22 not in _type_names(db):
+        run(db, "INSERT INTO task_type (task_type_id, type) VALUES (22, 'Planter')")
+
+
+def test_plantation_task_type_becomes_planter_and_duplicate_is_merged(db):
+    _legacy_task_types(db)
+    assert _type_names(db)[3] == "Plantation" and _type_names(db)[22] == "Planter"
+    before = rows(db, "SELECT COUNT(*) FROM task WHERE task_type_id=3")[0][0]
+    manual = run(db, "INSERT INTO task (assigned_date, task_type_id) VALUES ('2022-05-05', 22)")
+    s = Store(db)
+    messages = s.apply_data_fixes()
+    assert messages and "Planter" in messages[-1]
+    names = _type_names(db)
+    assert names[3] == "Planter" and 22 not in names
+    assert "Plantation" not in names.values() and list(names.values()).count("Planter") == 1
+    assert rows(db, "SELECT task_type_id FROM task WHERE task_id=?", manual) == [(3,)]
+    assert rows(db, "SELECT COUNT(*) FROM task WHERE task_type_id=3")[0][0] == before + 1
+    assert s.apply_data_fixes() == []                       # idempotent
+    _assert_db_ok(db)
+
+
+def test_plantation_task_type_is_renamed_without_duplicate(db):
+    _legacy_task_types(db)
+    run(db, "DELETE FROM task_type WHERE task_type_id=22")
+    assert Store(db).apply_data_fixes() == ["type de tâche « Plantation » renommé « Planter »"]
+    assert _type_names(db)[3] == "Planter"
+    _assert_db_ok(db)
+
+
+def test_plantation_fix_refuses_to_merge_planter_tasks_linked_to_series(db):
+    _legacy_task_types(db)
+    pid = Store(db).save_planting(_plan_values())
+    tid = run(db, "INSERT INTO task (assigned_date, task_type_id) VALUES ('2022-05-05', 22)")
+    run(db, "INSERT INTO planting_task (planting_id, task_id) VALUES (?,?)", pid, tid)
+    messages = Store(db).apply_data_fixes()
+    assert len(messages) == 1 and "non renommé" in messages[0]
+    assert _type_names(db)[3] == "Plantation" and _type_names(db)[22] == "Planter"
+    assert rows(db, "SELECT task_type_id FROM task WHERE task_id=?", tid) == [(22,)]
+
+
+def test_plantation_fix_is_skipped_when_read_only(db):
+    _legacy_task_types(db)
+    assert Store(db, read_only=True).apply_data_fixes() == []
+    assert _type_names(db)[3] == "Plantation"
+
+
+def test_current_databases_already_use_planter(db):
+    names = list(_type_names(db).values())
+    assert "Plantation" not in names and names.count("Planter") == 1
+    assert Store(db).apply_data_fixes() == []

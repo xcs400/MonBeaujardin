@@ -67,11 +67,11 @@ def test_filter_and_sort():
 
 def test_group_by_type_follows_type_order_and_keeps_inner_order():
     tasks = [T(task_id=1, task_type_id=6, type="Irrigation"),
-             T(task_id=2, task_type_id=3, type="Plantation"),
+             T(task_id=2, task_type_id=3, type="Planter"),
              T(task_id=3, task_type_id=1, type="Semis direct"),
              T(task_id=4, task_type_id=6, type="Irrigation")]
     groups = task_logic.group_by_type(tasks)
-    assert [h["type"] for h, _ in groups] == ["Semis direct", "Plantation", "Irrigation"]
+    assert [h["type"] for h, _ in groups] == ["Semis direct", "Planter", "Irrigation"]
     assert [t["task_id"] for t in groups[2][1]] == [1, 4]
     assert task_logic.group_by_type([]) == []
 
@@ -88,7 +88,7 @@ def test_list_tasks_week_and_late(store, db):
     week = store.list_tasks("2022-05-09", "2022-05-15")
     assert [t["task_id"] for t in week if t["task_id"] == 1]            # semis/plantation du 15/05
     t1 = next(t for t in week if t["task_id"] == 1)
-    assert t1["type"] == "Plantation" and t1["target_labels"] and t1["kind"] == "planting"
+    assert t1["type"] == "Planter" and t1["target_labels"] and t1["kind"] == "planting"
     later = store.list_tasks("2022-05-16", "2022-05-22", include_late=True)
     assert any(t["assigned_date"] < "2022-05-16" for t in later)
     assert not any(t["assigned_date"] < "2022-05-16" for t in store.list_tasks("2022-05-16", "2022-05-22"))

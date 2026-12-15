@@ -81,7 +81,7 @@ def filter_tasks(tasks: list[dict], monday: str, sunday: str, *, show_done: bool
 
 
 def group_by_type(tasks: list[dict]) -> list[tuple[dict, list[dict]]]:
-    """Regroupe par nature de tâche (Semis direct, Plantation…), dans l'ordre des types de la base ;
+    """Regroupe par nature de tâche (Semis direct, Planter…), dans l'ordre des types de la base ;
     l'ordre interne de chaque groupe est celui de `tasks` (déjà trié par filter_tasks)."""
     groups: dict[int, tuple[dict, list[dict]]] = {}
     for t in tasks:
@@ -104,7 +104,7 @@ def can_delete(task: dict) -> str:
 TASK_ICONS: dict[int, tuple[str, str]] = {
     1: ("grain", "#8d6e63"), 21: ("grain", "#8d6e63"),                    # semis direct, semer
     2: ("spa", "#7cb342"),                                               # semis en pépinière
-    3: ("eco", "#2e7d32"), 22: ("eco", "#2e7d32"),                       # plantation, planter
+    3: ("eco", "#2e7d32"), 22: ("eco", "#2e7d32"),                       # planter
     27: ("swap_vert", "#00897b"),                                        # repiquer
     6: ("water_drop", "#1e88e5"),                                        # arroser
     9: ("content_cut", "#8e24aa"),                                       # tailler

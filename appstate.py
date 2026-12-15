@@ -1,6 +1,7 @@
 """État partagé de l'application (base ouverte + réglages)."""
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -20,6 +21,11 @@ def init() -> None:
         sample = Path(__file__).with_name("qrop.db")
         path = str(sample) if sample.is_file() else ""
     STORE = Store(path, CFG["read_only"])
+    try:
+        for message in STORE.apply_data_fixes():
+            logging.getLogger(__name__).info("Correction de la base : %s", message)
+    except Exception:       # une correction ratée ne doit jamais empêcher l'ouverture de la base
+        logging.getLogger(__name__).exception("Correction de données impossible")
 
 
 def set_option(**changes) -> None:
