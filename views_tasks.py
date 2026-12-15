@@ -744,12 +744,6 @@ def render() -> None:
                                              else default_date())
                         done_in = date_input("Date de réalisation (vide = à faire)",
                                              task["completed_date"] if task else "", clearable=True)
-                        with ui.row().classes("w-full no-wrap gap-2"):
-                            dur_in = ui.number("Durée (jours)", value=task["duration"] if task else None,
-                                               min=0, format="%d").props("outlined dense").classes("w-1/2")
-                            labor_in = ui.input("Temps de travail (HH:MM)",
-                                                value=task["labor_time"] if task else "00:00").props(
-                                "outlined dense").classes("w-1/2")
                         desc_in = ui.textarea("Description", value=task["description"] or "" if task else "").props(
                             "outlined dense autogrow")
                         ui.separator()
@@ -882,8 +876,11 @@ def render() -> None:
                         task["task_implement_id"]
                         if task and task["task_method_id"] == method_sel.value else None
                     ), "assigned_date": date_in.value,
-                    "completed_date": done_in.value, "duration": dur_in.value,
-                    "labor_time": labor_in.value, "description": desc_in.value,
+                    "completed_date": done_in.value,
+                    # durée et temps de travail ne sont plus saisis : on garde les valeurs existantes
+                    "duration": task["duration"] if task else None,
+                    "labor_time": task["labor_time"] if task else "00:00",
+                    "description": desc_in.value,
                     "planting_ids": sorted(chosen) if target_tabs.value == "series" else [],
                     "location_ids": sorted(chosen_loc) if target_tabs.value == "location" else [],
                 }
