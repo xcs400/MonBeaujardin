@@ -360,9 +360,8 @@ def open_series_dialog(store, planting_id: int | None,
         with ui.row().classes("w-full gap-3 items-end flex-wrap"):
             sowing_date_out = ui.input("Semis calculé").props(
                 "outlined dense readonly").classes("w-44 bg-green-1")
-            sowing_date_out.bind_visibility_from(type_select, "value", backward=lambda v: v != 3)
-            planting_date_out = ui.input("Plantation calculée").props(
-                "outlined dense readonly").classes("w-44 bg-green-1")
+            # semis direct : semis = date de plantation ; plant acheté : pas de semis
+            sowing_date_out.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
             harvest_start_out = ui.input("Début récolte").props(
                 "outlined dense readonly").classes("w-44 bg-green-1")
             harvest_end_out = ui.input("Fin récolte").props(
@@ -462,7 +461,6 @@ def open_series_dialog(store, planting_id: int | None,
 
             planting_week_out.set_value(plan_sheet.week_label(dates["planting"]))
             sowing_date_out.set_value(date_with_week(dates["sowing"]))
-            planting_date_out.set_value(date_with_week(dates["planting"]))
             harvest_start_out.set_value(date_with_week(dates["beg_harvest"]))
             harvest_end_out.set_value(date_with_week(dates["end_harvest"]))
             quantities = plan_logic.compute_quantities(
@@ -510,7 +508,6 @@ def open_series_dialog(store, planting_id: int | None,
             plants_preview.set_text("Renseigne une date et des valeurs valides.")
             planting_week_out.set_value("")
             sowing_date_out.set_value("")
-            planting_date_out.set_value("")
             harvest_start_out.set_value("")
             harvest_end_out.set_value("")
             alert_preview.set_text("")
