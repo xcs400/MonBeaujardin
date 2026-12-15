@@ -9,6 +9,7 @@ from urllib.parse import quote
 from nicegui import app, ui
 
 import appstate
+import auth
 from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, QropError, Store
 from ui_kit import confirm, notify_error, page_frame
 from variety_images import ImageCatalog, ImageMappingError
@@ -224,7 +225,7 @@ def render() -> None:
     with page_frame("parametres"):
         ui.label("Paramètres").classes("text-2xl font-bold")
         tab_values = ("Général", "Familles, espèces, variétés", "Tâches",
-                      "Unités", "Sauvegardes")
+                      "Unités", "Sauvegardes", "User")
         selected_tab = app.storage.user.get("settings_tab", "Général")
         if selected_tab not in tab_values:
             selected_tab = "Général"
@@ -239,12 +240,14 @@ def render() -> None:
             t_task = ui.tab("Tâches", icon="task_alt")
             t_unit = ui.tab("Unités", icon="straighten")
             t_bak = ui.tab("Sauvegardes", icon="backup")
+            t_user = ui.tab("User", icon="person")
         tab_objects = {
             "Général": t_gen,
             "Familles, espèces, variétés": t_plant,
             "Tâches": t_task,
             "Unités": t_unit,
             "Sauvegardes": t_bak,
+            "User": t_user,
         }
         with ui.tab_panels(tabs, value=tab_objects[selected_tab]).classes("w-full bg-transparent"):
             with ui.tab_panel(t_gen):
@@ -271,6 +274,80 @@ def render() -> None:
                             "text-xs text-grey-7")
             with ui.tab_panel(t_bak):
                 backups_tab()
+            with ui.tab_panel(t_user):
+                user_tab()
+
+
+
+def user_tab() -> None:
+    """Mot de passe de l'application (mono-utilisateur : pas de nom d'utilisateur)."""
+    with ui.column().classes("w-full max-w-xl gap-3"):
+        ui.label("L'application est mono-utilisateur : il n'y a pas de nom d'utilisateur, "
+                 "seulement un mot de passe.").classes("text-grey-8")
+
+        with ui.card().classes("w-full gap-2"):
+            ui.label("Protection").classes("text-subtitle1 font-medium")
+            protect_cb = ui.checkbox("Protéger l'application par un mot de passe",
+                                     value=auth.enabled())
+            warning = ui.label("Mot de passe désactivé : l'application démarre directement, sans "
+                               "page de connexion.").classes("text-warning")
+            warning.set_visibility(not protect_cb.value)
+            if not auth.has_password():
+                ui.label("Aucun mot de passe n'est encore défini : choisis-en un ci-dessous pour "
+                         "activer la protection.").classes("text-xs text-grey-7")
+
+            reverting = {"on": False}
+
+            def on_protect(event) -> None:
+                if reverting["on"]:
+                    return
+                try:
+                    auth.set_enabled(bool(event.value))
+                except ValueError as exc:
+                    reverting["on"] = True
+                    protect_cb.set_value(False)
+                    reverting["on"] = False
+                    ui.notify(str(exc), type="warning")
+                    return
+                if event.value:
+                    app.storage.user["auth"] = auth.fingerprint()    # cette session reste ouverte
+                warning.set_visibility(not event.value)
+                ui.notify("Mot de passe activé." if event.value
+                          else "Mot de passe désactivé : l'application démarrera directement.",
+                          type="positive")
+
+            protect_cb.on_value_change(on_protect)
+
+        with ui.card().classes("w-full gap-2"):
+            ui.label("Changer le mot de passe" if auth.has_password() else "Choisir un mot de passe"
+                     ).classes("text-subtitle1 font-medium")
+            fields = dict(password=True, password_toggle_button=True)
+            current_in = None
+            if auth.has_password():
+                current_in = ui.input("Mot de passe actuel", **fields).props(
+                    "outlined dense").classes("w-full")
+            new_in = ui.input("Nouveau mot de passe", **fields).props("outlined dense").classes("w-full")
+            confirm_in = ui.input("Confirmer le nouveau mot de passe", **fields).props(
+                "outlined dense").classes("w-full")
+            ui.label(f"{auth.MIN_LENGTH} caractères au minimum.").classes("text-xs text-grey-7")
+
+            def save() -> None:
+                if current_in is not None and not auth.check(current_in.value or ""):
+                    ui.notify("Le mot de passe actuel est incorrect.", type="negative")
+                    return
+                if (new_in.value or "") != (confirm_in.value or ""):
+                    ui.notify("Les deux mots de passe ne sont pas identiques.", type="negative")
+                    return
+                try:
+                    auth.set_password(new_in.value or "")
+                except ValueError as exc:
+                    ui.notify(str(exc), type="negative")
+                    return
+                app.storage.user["auth"] = auth.fingerprint()       # cette session reste ouverte
+                ui.notify("Mot de passe modifié.", type="positive")
+                ui.navigate.reload()
+
+            ui.button("Enregistrer", icon="check", on_click=save).props("color=primary")
 
 
 def variety_images_tab() -> Callable[[int], None] | None:

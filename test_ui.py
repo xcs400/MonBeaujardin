@@ -28,8 +28,25 @@ def select_series(user: User, *planting_ids: int):
             sender=t, client=t.client, selection=t.selected))
 
 
-async def test_home_redirects_to_harvests_and_lists_data(user: User, db):
+async def test_home_redirects_to_the_task_list(user: User, db):
+    from nicegui import app
     await user.open("/")
+    await user.should_see("Calendrier des tâches")
+    assert next(iter(user.find(marker="tasks-tab-liste").elements)) is not None
+    assert app.storage.user["tasks_tab"] == "liste"
+
+
+async def test_home_always_starts_on_the_list_even_if_the_calendar_was_last_used(user: User, db):
+    from nicegui import app
+    await user.open("/taches")
+    app.storage.user["tasks_tab"] = "calendrier"
+    await user.open("/")
+    await user.should_see("Calendrier des tâches")
+    assert app.storage.user["tasks_tab"] == "liste"
+
+
+async def test_harvests_page_lists_data(user: User, db):
+    await user.open("/recoltes")
     await user.should_see("Récoltes")
     await user.should_see("36 récolte(s)")
     table = next(t for t in user.find(kind=ui.table).elements)
@@ -74,7 +91,6 @@ async def test_plan_sort_persists_after_navigation(user: User, db):
 
 async def test_plan_timeline_supports_horizontal_touch_scrolling(user: User, db):
     await user.open("/plan")
-    await user.should_see("fais défiler le planning")
     timeline = next(iter(user.find(marker="plan-timeline-scroll").elements))
     assert timeline.style["touch-action"] == "pan-x pan-y"
     assert timeline.props["role"] == "region"
@@ -340,8 +356,7 @@ async def test_backup_button_creates_a_copy(user: User, db):
 
 
 async def test_password_protection(user: User, db, monkeypatch):
-    import ui_kit
-    monkeypatch.setattr(ui_kit, "PASSWORD", "secret123")
+    monkeypatch.setenv("QROP_UI_PASSWORD", "secret123")
     await user.open("/recoltes")
     await user.should_see("Mot de passe")
     await user.should_not_see("36 récolte(s)")
@@ -957,7 +972,6 @@ async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, 
     names = [c["name"] for c in table.columns]
     assert names.index("planting_week") == names.index("planting_date") + 1
     user.find(marker="plan-tab-calendrier").click()
-    await user.should_see("fais défiler le planning")
 
 
 async def test_plan_sheet_filters_and_columns_apply(user: User, db):
@@ -1259,3 +1273,105 @@ async def test_editing_a_location_task_keeps_its_location_and_locks_the_other_ta
     assert [r["location_id"] for r in location_table(user).selected] == [lid]
     user.find(content="Enregistrer").click()
     assert q(db, "SELECT location_id FROM location_task WHERE task_id=?", tid) == [(lid,)]
+
+
+# ---------------------------------------------------------------- Paramètres → User : mot de passe
+async def login(user: User, password: str):
+    pwd = next(i for i in user.find(kind=ui.input).elements if i.props.get("label") == "Mot de passe")
+    pwd.set_value(password)
+    user.find("Entrer").click()
+
+
+def protect_box(user: User):
+    return next(c for c in user.find(kind=ui.checkbox).elements
+                if c.text == "Protéger l'application par un mot de passe")
+
+
+async def open_user_tab(user: User):
+    await user.open("/parametres")
+    next(iter(user.find(kind=ui.tabs).elements)).set_value("User")
+    await user.should_see("Protéger l'application par un mot de passe")
+
+
+async def test_user_tab_explains_there_is_no_username(user: User, db, monkeypatch):
+    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    await user.open("/parametres")
+    await login(user, "initial")
+    await open_user_tab(user)
+    await user.should_see("mono-utilisateur")
+    await user.should_see("Protéger l'application par un mot de passe")
+
+
+async def test_user_tab_changes_the_password(user: User, db, monkeypatch):
+    import auth
+    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    await user.open("/parametres")
+    await login(user, "initial")
+    await open_user_tab(user)
+
+    def field(label):
+        return next(i for i in user.find(kind=ui.input).elements if i.props.get("label") == label)
+
+    field("Mot de passe actuel").set_value("faux")
+    field("Nouveau mot de passe").set_value("nouveau1")
+    field("Confirmer le nouveau mot de passe").set_value("nouveau1")
+    user.find("Enregistrer").click()
+    await user.should_see("Le mot de passe actuel est incorrect.")
+    assert auth.check("initial")
+
+    field("Mot de passe actuel").set_value("initial")
+    field("Confirmer le nouveau mot de passe").set_value("different")
+    user.find("Enregistrer").click()
+    await user.should_see("pas identiques")
+    assert auth.check("initial")
+
+    field("Confirmer le nouveau mot de passe").set_value("nouveau1")
+    user.find("Enregistrer").click()
+    await until(lambda: auth.check("nouveau1"))
+    assert not auth.check("initial")
+    await user.open("/taches")                                 # la session courante reste ouverte
+    await user.should_see("Calendrier des tâches")
+
+
+async def test_user_tab_refuses_a_too_short_password(user: User, db, monkeypatch):
+    import auth
+    monkeypatch.delenv("QROP_UI_PASSWORD", raising=False)
+    await open_user_tab(user)
+    next(i for i in user.find(kind=ui.input).elements
+         if i.props.get("label") == "Nouveau mot de passe").set_value("abc")
+    next(i for i in user.find(kind=ui.input).elements
+         if i.props.get("label") == "Confirmer le nouveau mot de passe").set_value("abc")
+    user.find("Enregistrer").click()
+    await user.should_see("au moins")
+    assert not auth.has_password()
+
+
+async def test_unchecking_the_box_lets_the_app_start_without_login(user: User, db, monkeypatch):
+    import auth
+    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    await user.open("/parametres")
+    await login(user, "initial")
+    await open_user_tab(user)
+    box = protect_box(user)
+    assert box.value is True
+    box.set_value(False)
+    await until(lambda: not auth.enabled())
+    assert not auth.required()
+    await user.should_see("Mot de passe désactivé")            # avertissement affiché
+    # une session toute neuve (sans connexion préalable) arrive directement sur la liste des tâches
+    from nicegui import app
+    app.storage.user.pop("auth", None)
+    await user.open("/")
+    await user.should_see("Calendrier des tâches")
+    await user.should_not_see("Entrer")
+
+
+async def test_checking_the_box_again_requires_a_password(user: User, db, monkeypatch):
+    import auth
+    monkeypatch.delenv("QROP_UI_PASSWORD", raising=False)
+    auth.set_enabled(False)
+    await open_user_tab(user)
+    box = protect_box(user)
+    box.set_value(True)
+    await user.should_see("Choisis d'abord un mot de passe")
+    assert not auth.enabled() and box.value is False

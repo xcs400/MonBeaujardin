@@ -1,14 +1,13 @@
 """Éléments d'interface partagés : cadre de page, navigation, raccourcis, formats."""
 from __future__ import annotations
 
-import hmac
-import os
 from contextlib import contextmanager
 from datetime import date, datetime
 
 from nicegui import app, events, ui
 
 import appstate
+import auth
 
 NAV = [  # clé, libellé, icône, route, raccourci
     ("plan", "Plan de culture", "view_timeline", "/plan", "1"),
@@ -41,7 +40,6 @@ NAV_SUBTABS = {
         ("evolution", "Évolution", "trending_up"),
     )),
 }
-PASSWORD = os.environ.get("QROP_UI_PASSWORD", "")
 
 CSS = """
 .q-table tbody tr { cursor: pointer; }
@@ -94,9 +92,9 @@ def confirm(message: str, on_yes, yes_label: str = "Supprimer", danger: bool = T
 
 # ---------------------------------------------------------------- sécurité
 def secured(fn):
-    """Protège une page par mot de passe si QROP_UI_PASSWORD est défini."""
+    """Protège une page par mot de passe (Paramètres → User ; désactivable)."""
     def wrapper():
-        if PASSWORD and not app.storage.user.get("auth"):
+        if auth.required() and app.storage.user.get("auth") != auth.fingerprint():
             return login_page()
         return fn()
     wrapper.__name__ = fn.__name__
@@ -105,8 +103,8 @@ def secured(fn):
 
 def login_page() -> None:
     def attempt():
-        if hmac.compare_digest(pwd.value, PASSWORD):
-            app.storage.user["auth"] = True
+        if auth.check(pwd.value or ""):
+            app.storage.user["auth"] = auth.fingerprint()
             ui.navigate.reload()
         else:
             ui.notify("Mot de passe incorrect.", type="negative")

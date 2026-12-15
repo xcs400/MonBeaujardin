@@ -53,6 +53,17 @@ docker compose up --build -d
 
 Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur un réseau. L'interface est disponible sur <http://localhost:9090>. 
 
+### Mot de passe et démarrage
+
+- L'application est **mono-utilisateur** : il n'y a pas de nom d'utilisateur, seulement un mot de passe.
+- Le mot de passe initial est `QROP_UI_PASSWORD` (`1234` par défaut avec Docker). Dans **Paramètres → User**, tu peux le changer ;
+  le nouveau mot de passe est enregistré **haché** dans `config.json` (donc conservé dans le volume `qrop_data`) et remplace
+  celui de l'environnement. Les sessions ouvertes avec l'ancien mot de passe doivent se reconnecter.
+- La case **« Protéger l'application par un mot de passe »** (même onglet) permet de le désactiver : l'application démarre alors
+  directement, sans page de connexion. Pour la réactiver il faut qu'un mot de passe existe.
+- Au lancement (adresse `/`), l'application s'ouvre sur la **liste des tâches**.
+
+
 Un serveur SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
 Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.

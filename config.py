@@ -13,6 +13,8 @@ DEFAULTS = {
     "show_supplier": False,    # afficher le fournisseur à côté de la variété
     "read_only": False,        # verrou d'écriture manuel
     "secret": "",              # secret de session (généré)
+    "password_enabled": True,  # protéger l'application par un mot de passe (Paramètres → User)
+    "password_hash": "",       # mot de passe choisi (haché) ; vide = mot de passe initial de l'environnement
 }
 
 

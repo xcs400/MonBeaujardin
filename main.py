@@ -3,7 +3,7 @@
     python main.py                 # navigateur local, http://localhost:8080
     python main.py --native        # fenêtre dédiée (nécessite pywebview)
     python main.py --lan           # accessible depuis une tablette du réseau local
-                                   # (exige QROP_UI_PASSWORD)
+                                   # (exige un mot de passe : Paramètres → User, ou QROP_UI_PASSWORD)
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import sys
 from nicegui import app, ui
 
 import appstate
+import auth
 import config
 import views_analyses
 import views_parametres
@@ -22,7 +23,7 @@ import views_tasks
 import views_recoltes
 import views_plan
 import views_parcellaire
-from ui_kit import PASSWORD, secured
+from ui_kit import secured
 
 from variety_images import IMAGE_DIR
 
@@ -32,7 +33,9 @@ app.add_static_files("/illustrations_potager", str(IMAGE_DIR))
 
 @ui.page("/")
 def index() -> None:
-    ui.navigate.to("/recoltes")
+    """Au lancement, l'application s'ouvre sur la liste des tâches."""
+    app.storage.user["tasks_tab"] = "liste"
+    ui.navigate.to("/taches")
 
 
 @ui.page("/recoltes")
@@ -78,10 +81,14 @@ def main() -> None:
     ap.add_argument("--native", action="store_true", help="fenêtre dédiée (pywebview)")
     ap.add_argument("--no-browser", action="store_true")
     args, _ = ap.parse_known_args()
-    if args.lan and not PASSWORD:
+    if args.lan and auth.enabled() and not auth.has_password():
         sys.exit("Refus : --lan donne accès en écriture à ta base. Définis d'abord un mot de passe :\n"
                  "  Linux/macOS :  QROP_UI_PASSWORD=monmotdepasse python main.py --lan\n"
-                 "  Windows     :  set QROP_UI_PASSWORD=monmotdepasse  puis  python main.py --lan")
+                 "  Windows     :  set QROP_UI_PASSWORD=monmotdepasse  puis  python main.py --lan\n"
+                 "(ou décoche la protection dans Paramètres → User si tu veux vraiment t'en passer)")
+    if args.lan and not auth.enabled():
+        print("Attention : le mot de passe est désactivé (Paramètres → User) et l'application est "
+              "accessible depuis le réseau local.", file=sys.stderr)
     cfg = config.load()
     if not cfg["secret"]:
         cfg = config.update(secret=secrets.token_hex(24))
