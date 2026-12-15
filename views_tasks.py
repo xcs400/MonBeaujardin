@@ -260,7 +260,7 @@ def render() -> None:
         if not isinstance(saved_calendar, dict):
             saved_calendar = {}
         saved_mode = saved_calendar.get("mode")
-        mode = saved_mode if saved_mode in ("week", "month") else "week"
+        mode = saved_mode if saved_mode in ("week", "month", "year") else "week"
         saved_show_done = saved_calendar.get("show_done", False)
         show_done = saved_show_done if isinstance(saved_show_done, bool) else False
         saved_anchor = saved_calendar.get("anchor")
@@ -518,31 +518,49 @@ def render() -> None:
             images = image_urls([s for t in planned for s in t["series"]]) if planned else {}
             parcel_paths_by_planting, location_paths = parcel_data(planned)
             today = date.today().isoformat()
-            compact = mode == "month"
-            weeks = task_logic.month_weeks(anchor) if compact else [task_logic.week_days(anchor)]
-            month = anchor[:7]
-            if compact:
-                with ui.element("div").classes("w-full").style("display:grid;gap:4px;min-width:0;"
-                                                              "grid-template-columns:32px repeat(7,minmax(0,1fr))"):
+            compact = mode in ("month", "year")
+            if mode == "month":
+                weeks = task_logic.month_weeks(anchor)
+            elif mode == "year":                                        # seulement les semaines avec une tâche
+                weeks = task_logic.weeks_with_tasks(by_day.keys())
+            else:
+                weeks = [task_logic.week_days(anchor)]
+            period_prefix = anchor[:4] if mode == "year" else anchor[:7]   # jours hors période : estompés
+            columns = f"{'64px' if mode == 'year' else '32px'} repeat(7,minmax(0,1fr))"
+            if compact and weeks:
+                with ui.element("div").classes("w-full").style(
+                        f"display:grid;gap:4px;min-width:0;grid-template-columns:{columns}"):
                     ui.label("")
                     for name in task_logic.WEEKDAYS_FR:
                         ui.label(name).classes("text-xs text-grey-7 text-center font-medium")
+            last_month = None
             for days in weeks:
+                if mode == "year":                                      # intitulé du mois, une fois
+                    ref = next(day for day in days if day in by_day)     # mois de la 1re tâche de la semaine
+                    if ref[:7] != last_month:
+                        last_month = ref[:7]
+                        ui.label(task_logic.MONTHS_FR[int(ref[5:7]) - 1].capitalize()).classes(
+                            "text-subtitle2 font-bold text-green-9 pt-2")
                 grid = ui.element("div").classes("w-full" if compact else "w-full grid grid-cols-1 sm:grid-cols-7 gap-1")
                 if compact:
-                    grid.style(
-                        "display:grid;gap:4px;grid-template-columns:32px repeat(7,minmax(0,1fr))")
+                    grid.style(f"display:grid;gap:4px;grid-template-columns:{columns}")
                 with grid:
                     if compact:
                         week = date.fromisoformat(days[0]).isocalendar().week
-                        ui.label(f"S{week}").classes(
-                            "text-xs text-grey-7 text-center font-medium pt-2").tooltip(
-                            "Semaine ISO")
+                        if mode == "year":
+                            with ui.column().classes("gap-0 items-center pt-1").tooltip("Semaine ISO"):
+                                ui.label(f"S{week}").classes("text-xs text-grey-8 text-center font-bold")
+                                ui.label(task_logic.week_span_label(days)).classes(
+                                    "text-center text-grey-6 leading-tight").style("font-size:10px")
+                        else:
+                            ui.label(f"S{week}").classes(
+                                "text-xs text-grey-7 text-center font-medium pt-2").tooltip(
+                                "Semaine ISO")
                     for i, day in enumerate(days):
                         items = by_day.get(day, [])
-                        faded = compact and not day.startswith(month)
+                        faded = compact and not day.startswith(period_prefix)
                         cell = ui.column().classes("gap-1 p-1 rounded border border-grey-4 w-full").style(
-                            f"min-height:{86 if compact else 120}px;min-width:0"
+                            f"min-height:{(70 if mode == 'year' else 86) if compact else 120}px;min-width:0"
                             + (";opacity:.45" if faded else ""))
                         cell.mark("task-cal-day", f"task-cal-day-{day}").props(f"data-day={day}")
                         cell.on("dragover", js_handler="(e) => { e.preventDefault(); "
@@ -597,7 +615,7 @@ def render() -> None:
 
         with cal_box:
             with ui.row().classes("w-full items-center gap-2 no-print"):
-                mode_tg = ui.toggle({"week": "Semaine", "month": "Mois"}, value=cal["mode"],
+                mode_tg = ui.toggle({"week": "Semaine", "month": "Mois", "year": "Année"}, value=cal["mode"],
                                     on_change=lambda e: cal_go(e.value)).mark("task-cal-mode")
                 ui.checkbox("Faites", value=cal["show_done"],
                             on_change=show_done_changed).props("dense")

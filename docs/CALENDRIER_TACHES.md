@@ -19,7 +19,8 @@ Inspiré de <https://qrop.frama.io/fr/use/task-calendar/>. Route : `/taches` (ra
 
 Deux onglets sous le titre : **Liste** (vue ci-dessus) et **Calendrier**.
 
-- Vues **Semaine** (7 jours ; empilés en portrait) et **Mois** (grille de semaines complètes), navigation ‹ › et « Aujourd'hui ».
+- Vues **Semaine** (7 jours ; empilés en portrait) **Mois** (grille de semaines complètes) et **Année**, navigation ‹ › et « Aujourd'hui ».
+- Vue **Année** : une **semaine par ligne** (lundi → dimanche, numéro ISO et dates à gauche), **uniquement les semaines qui contiennent au moins une tâche**, regroupées sous un intitulé de mois ; ‹ › change d'année. Le glisser-déposer d'une tâche sur un autre jour fonctionne comme en vue Mois.
 - Seules les tâches **planifiées** (non faites) y figurent, à leur date prévue ; celles en retard ont un contour rouge.
 - Chaque tâche : **icône du type** (arroser, semis, plantation, récolte… couleur par type), **photo du légume** (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue semaine le nom des cultures. Info-bulle : type, méthode, séries, description.
 - **Légende** sous le calendrier : icône ↔ type de tâche, pour les types présents sur la période.

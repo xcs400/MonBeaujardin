@@ -147,7 +147,11 @@ def month_weeks(anchor: str) -> list[list[str]]:
 
 
 def calendar_range(mode: str, anchor: str) -> tuple[str, str]:
-    """Première et dernière date affichées (le mois inclut les jours voisins qui complètent ses semaines)."""
+    """Première et dernière date affichées (le mois inclut les jours voisins qui complètent ses semaines ;
+    l'année va du 1er janvier au 31 décembre)."""
+    if mode == "year":
+        year = date.fromisoformat(str(anchor)[:10]).year
+        return f"{year}-01-01", f"{year}-12-31"
     days = week_days(anchor) if mode == "week" else [d for w in month_weeks(anchor) for d in w]
     return days[0], days[-1]
 
@@ -156,6 +160,9 @@ def shift_anchor(mode: str, anchor: str, delta: int) -> str:
     d = date.fromisoformat(str(anchor)[:10])
     if mode == "week":
         return (d + timedelta(weeks=delta)).isoformat()
+    if mode == "year":
+        year = d.year + delta
+        return date(year, d.month, min(d.day, calendar.monthrange(year, d.month)[1])).isoformat()
     month0 = d.year * 12 + d.month - 1 + delta
     year, month = divmod(month0, 12)
     return date(year, month + 1, min(d.day, calendar.monthrange(year, month + 1)[1])).isoformat()
@@ -163,6 +170,8 @@ def shift_anchor(mode: str, anchor: str, delta: int) -> str:
 
 def period_label(mode: str, anchor: str) -> str:
     d = date.fromisoformat(str(anchor)[:10])
+    if mode == "year":
+        return str(d.year)
     if mode == "month":
         return f"{MONTHS_FR[d.month - 1].capitalize()} {d.year}"
     days = week_days(anchor)
@@ -173,6 +182,24 @@ def period_label(mode: str, anchor: str) -> str:
     else:
         span = f"{first.day} {MONTHS_FR[first.month - 1]} – {last.day} {MONTHS_FR[last.month - 1]} {last.year}"
     return f"S{week} · {span}"
+
+
+MONTHS_ABBR_FR = ("janv.", "févr.", "mars", "avr.", "mai", "juin",
+                  "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+
+
+def weeks_with_tasks(days) -> list[list[str]]:
+    """Vue année : les semaines (lundi → dimanche, dans l'ordre) qui contiennent au moins un des `days`."""
+    mondays = sorted({monday_of(day) for day in days})
+    return [week_days(monday) for monday in mondays]
+
+
+def week_span_label(days: list[str]) -> str:
+    """« 16–22 mars » ou, à cheval sur deux mois, « 30 mars – 5 avr. »."""
+    first, last = date.fromisoformat(days[0]), date.fromisoformat(days[-1])
+    if first.month == last.month:
+        return f"{first.day}–{last.day} {MONTHS_FR[last.month - 1]}"
+    return f"{first.day} {MONTHS_ABBR_FR[first.month - 1]} – {last.day} {MONTHS_ABBR_FR[last.month - 1]}"
 
 
 def planned_by_day(tasks: list[dict], start: str, end: str, *,
