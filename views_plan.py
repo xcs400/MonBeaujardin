@@ -322,6 +322,14 @@ def open_series_dialog(store, planting_id: int | None,
             dtt_in = with_icon(ui.number("Jours pépinière",
                                 value=planting["dtt"] if planting else 0,
                                 min=0).props("outlined dense").classes("w-32"), "grass")
+            repot_in = with_icon(ui.number(
+                "Repiquage après (j)",
+                value=(planting.get("repot_days") or None) if planting else None,
+                min=0, placeholder="optionnel").props("outlined dense clearable").classes("w-40"),
+                "swap_vert")
+            repot_in.tooltip("Étape optionnelle de repiquage, X jours après le semis "
+                             "(doit précéder la plantation).")
+            repot_in.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
             dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
                                value=planting["dtm"] if planting else 0,
                                min=0).props("outlined dense").classes("w-40"), "schedule")
@@ -527,6 +535,7 @@ def open_series_dialog(store, planting_id: int | None,
             "in_greenhouse": greenhouse_cb.value,
             "planting_date": planting_date_in.value,
             "dtt": dtt_in.value,
+            "repot_days": repot_in.value if type_select.value == 2 else 0,
             "dtm": dtm_in.value,
             "harvest_window": window_in.value,
             "length": length_in.value,

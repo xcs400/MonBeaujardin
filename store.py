@@ -475,7 +475,11 @@ class Store:
                pv.spacing_rows, pv.spacing_plants, pv.plants_needed, pv.plants_to_start,
                pv.yield_per_bed_meter, pv.unit, pv.average_price, pv.bed_revenue,
                (SELECT group_concat(l.name, ', ') FROM planting_location pl
-                  JOIN location l USING (location_id) WHERE pl.planting_id = pv.planting_id) AS emplacements
+                  JOIN location l USING (location_id) WHERE pl.planting_id = pv.planting_id) AS emplacements,
+               (SELECT COALESCE(t.completed_date, t.assigned_date) FROM planting_task ptr
+                  JOIN task t USING (task_id)
+                  WHERE ptr.planting_id = pv.planting_id AND t.task_type_id = 27
+                  ORDER BY t.task_id LIMIT 1) AS repot_date
         FROM planting_view pv
         WHERE pv.end_harvest_date >= :debut AND pv.sowing_date <= :fin
         ORDER BY pv.crop COLLATE NOCASE, pv.planting_date
@@ -512,6 +516,24 @@ class Store:
             # Alias explicites pratiques pour l'interface.
             out["semis_task_id"] = out["sowing_task_id"]
             out["plantation_task_id"] = out["planting_task_id"]
+
+            # Repiquage optionnel : tâche « Repiquer » (type 27) rattachée à la série.
+            # Le délai n'est pas stocké : c'est l'écart entre le semis et cette tâche.
+            repot = con.execute("""
+                SELECT t.task_id, COALESCE(t.completed_date, t.assigned_date) AS d
+                FROM planting_task pt JOIN task t USING (task_id)
+                WHERE pt.planting_id=? AND t.task_type_id=27
+                ORDER BY t.task_id LIMIT 1""", (planting_id,)).fetchone()
+            out["repot_task_id"] = repot["task_id"] if repot else None
+            out["repot_date"] = repot["d"] if repot else None
+            out["repot_days"] = 0
+            if repot and out.get("sowing_date") and out["planting_type"] == 2:
+                try:
+                    out["repot_days"] = max(0, (
+                        datetime.strptime(str(repot["d"])[:10], "%Y-%m-%d")
+                        - datetime.strptime(str(out["sowing_date"])[:10], "%Y-%m-%d")).days)
+                except ValueError:
+                    pass
 
             out["emplacements"] = [dict(r) for r in con.execute("""
                 SELECT pl.location_id, l.name, pl.length
@@ -1143,6 +1165,7 @@ class Store:
         data["seeds_per_hole"] = int(data.get("seeds_per_hole", 0) or 0)
         data["planting_type"] = int(data["planting_type"])
         data["in_greenhouse"] = 1 if data.get("in_greenhouse") else 0
+        data["repot_days"] = int(float(data.get("repot_days") or 0)) if data["planting_type"] == 2 else 0
         plan_logic.validate_planting(data)
         quantities = plan_logic.compute_quantities(
             data["length"], data["rows"], data["spacing_plants"],
@@ -1200,6 +1223,44 @@ class Store:
                 cur = con.execute(
                     "INSERT INTO task (assigned_date, task_type_id, labor_time) VALUES (?,?,?)",
                     (planting_date, 3, "00:00"))
+                con.execute("INSERT INTO planting_task (planting_id, task_id) VALUES (?,?)",
+                            (pid, cur.lastrowid))
+
+        def sync_repotting(con, pid: int) -> None:
+            """Crée / décale / supprime la tâche optionnelle « Repiquer » (type 27)."""
+            existing = con.execute("""
+                SELECT t.task_id, t.completed_date FROM planting_task pt JOIN task t USING (task_id)
+                WHERE pt.planting_id=? AND t.task_type_id=27 ORDER BY t.task_id""",
+                                   (pid,)).fetchall()
+            days = data["repot_days"] if data["planting_type"] == 2 else 0
+            if days <= 0:
+                for row in existing:
+                    shared = con.execute(
+                        "SELECT 1 FROM planting_task WHERE task_id=? AND planting_id<>? LIMIT 1",
+                        (row["task_id"], pid)).fetchone()
+                    if shared is None:
+                        con.execute("DELETE FROM task WHERE task_id=?", (row["task_id"],))
+                return
+            sowing = con.execute("""
+                SELECT t.task_id, t.assigned_date FROM planting_task pt JOIN task t USING (task_id)
+                WHERE pt.planting_id=? AND t.task_type_id=2 ORDER BY t.task_id LIMIT 1""",
+                                 (pid,)).fetchone()
+            if sowing is None:
+                return
+            repot_date = plan_logic.add_days(sowing["assigned_date"], days)
+            if existing:
+                # Un repiquage déjà réalisé garde sa date réelle.
+                if existing[0]["completed_date"] is None:
+                    con.execute("UPDATE task SET assigned_date=?, link_task_id=?, link_days=? "
+                                "WHERE task_id=?",
+                                (repot_date, sowing["task_id"], days, existing[0]["task_id"]))
+                for extra in existing[1:]:
+                    con.execute("DELETE FROM task WHERE task_id=?", (extra["task_id"],))
+            else:
+                cur = con.execute(
+                    "INSERT INTO task (assigned_date, task_type_id, link_task_id, link_days, "
+                    "labor_time) VALUES (?,?,?,?,?)",
+                    (repot_date, 27, sowing["task_id"], days, "00:00"))
                 con.execute("INSERT INTO planting_task (planting_id, task_id) VALUES (?,?)",
                             (pid, cur.lastrowid))
 
@@ -1276,6 +1337,8 @@ class Store:
                                 WHERE pt.planting_id=? AND t.task_type_id=3 LIMIT 1)
                         """, (data["planting_date"], data["planting_date"],
                               data["dtt"], pid))
+
+            sync_repotting(con, pid)
 
             locations = data.get("locations")
             if locations is None:

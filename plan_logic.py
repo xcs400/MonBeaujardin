@@ -119,6 +119,17 @@ def validate_planting(values: dict) -> None:
         date.fromisoformat(str(planting_date).strip())
     except (TypeError, ValueError):
         raise QropError("Date de plantation invalide.") from None
+    # Repiquage optionnel (plant élevé uniquement) : entre 1 jour et la durée de pépinière.
+    try:
+        repot = int(float(values.get("repot_days") or 0))
+    except (TypeError, ValueError):
+        raise QropError("Délai de repiquage invalide.") from None
+    if repot < 0:
+        raise QropError("Le délai de repiquage ne peut pas être négatif.")
+    if planting_type == 2 and repot > 0:
+        if repot > int(float(values.get("dtt", 0) or 0)):
+            raise QropError("Le repiquage doit avoir lieu avant la plantation "
+                            "(délai ≤ jours en pépinière).")
 
 
 def day_of_year_fraction(iso: str, year: int) -> float:
@@ -222,6 +233,20 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                     f'<line x1="{x0:.2f}" y1="{y + row_height / 2:.2f}" '
                     f'x2="{x1:.2f}" y2="{y + row_height / 2:.2f}" '
                     f'stroke="{stroke}" stroke-width="2"/>')
+                repot = row.get("repot_date")
+                if repot:
+                    try:
+                        repot_date = date.fromisoformat(str(repot)[:10])
+                    except (TypeError, ValueError):
+                        repot_date = None
+                    if repot_date and repot_date.year == int(year):
+                        rx = day_of_year_fraction(repot, year) * chart_width
+                        if x0 <= rx <= x1:
+                            parts.append(
+                                f'<circle cx="{rx:.2f}" cy="{y + row_height / 2:.2f}" r="4.5" '
+                                f'fill="{stroke}" stroke="#fff" stroke-width="1.5">'
+                                f'<title>Repiquage S{repot_date.isocalendar().week} : '
+                                f'{repot_date.isoformat()}</title></circle>')
             else:
                 fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
                 parts.append(
