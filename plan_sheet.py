@@ -11,7 +11,6 @@ COLUMNS: list[tuple[str, str, str, bool]] = [
     ("variety", "Variété", "text", True),
     ("family", "Famille", "text", False),
     ("type_label", "Type", "text", True),
-    ("greenhouse", "Serre", "text", False),
     ("sowing_date", "Semis", "date", True),
     ("sowing_week", "Sem. semis", "week", True),
     ("planting_date", "Plantation", "date", True),
@@ -83,14 +82,13 @@ def fr_number(value, decimals: int) -> str:
 
 
 def sheet_rows(rows: list[dict]) -> list[dict]:
-    """Ajoute les colonnes calculées (type, serre, terminée, récolte et CA estimés)."""
+    """Ajoute les colonnes calculées (type, terminée, récolte et CA estimés)."""
     out = []
     for r in rows:
         length = r.get("length") or 0
         per_meter = r.get("yield_per_bed_meter")
         item = dict(r)
         item["type_label"] = PLANTING_TYPES.get(r.get("planting_type"), "")
-        item["greenhouse"] = "Oui" if r.get("in_greenhouse") else ""
         item["finished_label"] = "Oui" if r.get("finished") else ""
         item["estimated_yield"] = round(per_meter * length, 3) if per_meter else None
         item["estimated_revenue"] = r.get("bed_revenue") if r.get("bed_revenue") else None

@@ -28,9 +28,9 @@ def test_sheet_rows_adds_derived_columns():
     r = plan_sheet.sheet_rows([row(), row(planting_type=1, in_greenhouse=0, finished=1,
                                            yield_per_bed_meter=0, bed_revenue=0)])
     a, b = r
-    assert a["type_label"] == "Plant acheté" and a["greenhouse"] == "Oui" and a["finished_label"] == ""
+    assert a["type_label"] == "Plant acheté" and "greenhouse" not in a and a["finished_label"] == ""
     assert a["estimated_yield"] == 1.0 and a["estimated_revenue"] == 7.0
-    assert b["type_label"] == "Semis direct" and b["greenhouse"] == "" and b["finished_label"] == "Oui"
+    assert b["type_label"] == "Semis direct" and b["finished_label"] == "Oui"
     assert b["estimated_yield"] is None and b["estimated_revenue"] is None
 
 

@@ -318,8 +318,6 @@ def open_series_dialog(store, planting_id: int | None,
                 {1: "Semis direct", 2: "Mes plants", 3: "Plant acheté"},
                 value=planting["planting_type"] if planting else 1
             ).props("dense inline")
-            greenhouse_cb = ui.checkbox("Sous serre",
-                                        value=bool(planting["in_greenhouse"]) if planting else False)
         culture_note = ui.label().classes("text-caption text-primary")
 
         # --- Calendrier (saisie en ligne + résultats calculés) --------------
@@ -552,7 +550,7 @@ def open_series_dialog(store, planting_id: int | None,
             "variety_id": variety_select.value,
             "crop_id": crop_select.value,
             "planting_type": type_select.value,
-            "in_greenhouse": greenhouse_cb.value,
+            "in_greenhouse": bool(planting["in_greenhouse"]) if planting else False,   # plus saisi : valeur conservée
             "planting_date": planting_date_in.value,
             "dtt": dtt_in.value,
             "repot_days": repot_in.value if type_select.value == 2 else 0,
@@ -646,7 +644,7 @@ def open_series_dialog(store, planting_id: int | None,
     # Calendrier et implantation : repris de la dernière série connue (même variété, sinon espèce).
     # Le type et le mode (serre) choisis à la main restreignent la recherche aux séries de même type.
     culture_fields = {
-        "type": (type_select, "planting_type", 1), "gh": (greenhouse_cb, "in_greenhouse", False),
+        "type": (type_select, "planting_type", 1),
         "dtt": (dtt_in, "dtt", 0), "dtm": (dtm_in, "dtm", 0), "window": (window_in, "harvest_window", 0),
         "rows": (rows_in, "rows", 1), "spacing": (spacing_in, "spacing_plants", 0),
         "spacing_rows": (spacing_rows_in, "spacing_rows", 0), "seeds": (seeds_in, "seeds_per_hole", 1)}
@@ -657,8 +655,7 @@ def open_series_dialog(store, planting_id: int | None,
             return
         found = store.last_culture_defaults(
             variety_select.value, crop_select.value,
-            int(type_select.value) if "type" in touched else None,
-            bool(greenhouse_cb.value) if "gh" in touched else None)
+            int(type_select.value) if "type" in touched else None)
         applying["on"] = True
         try:
             for key, (element, field, default) in culture_fields.items():
@@ -680,7 +677,7 @@ def open_series_dialog(store, planting_id: int | None,
         return handler
 
     for key, (element, _, _) in culture_fields.items():
-        if key in ("type", "gh"):
+        if key == "type":
             element.on_value_change(on_mode_change(key))
         else:
             element.on_value_change(mark(key))
