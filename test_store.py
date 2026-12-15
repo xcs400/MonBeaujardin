@@ -615,3 +615,90 @@ def test_last_culture_defaults_fall_back_to_the_crop_or_nothing(db):
     assert d["dtm"] == 78 and d["source"]["same_variety"] is False
     assert s.last_culture_defaults(999999, 5) is None and s.last_culture_defaults(None, None) is None
     assert Store(db, read_only=True).last_culture_defaults(34, 29) is not None
+
+
+# ---------------------------------------------------------------- repiquage optionnel (tâche type 27)
+def _repot_tasks(db, pid):
+    return rows(db, """SELECT t.task_id, t.assigned_date, t.completed_date, t.link_days
+                       FROM planting_task pt JOIN task t USING (task_id)
+                       WHERE pt.planting_id=? AND t.task_type_id=27""", pid)
+
+
+def test_repotting_is_optional_and_stored_as_a_task(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    assert s.get_planting(pid)["repot_days"] == 0 and _repot_tasks(db, pid) == []
+    assert s.list_plan(2022)[0]["repot_date"] is None
+
+    s.save_planting(_plan_values(repot_days=15), planting_id=pid)       # ajout
+    p = s.get_planting(pid)
+    assert (p["sowing_date"], p["repot_days"], p["repot_date"]) == ("2022-04-22", 15, "2022-05-07")
+    assert [(t[1], t[3]) for t in _repot_tasks(db, pid)] == [("2022-05-07", 15)]
+    assert [r["repot_date"] for r in s.list_plan(2022) if r["planting_id"] == pid] == ["2022-05-07"]
+
+    s.save_planting(_plan_values(repot_days=25), planting_id=pid)       # modification, sans doublon
+    assert s.get_planting(pid)["repot_date"] == "2022-05-17"
+    assert len(_repot_tasks(db, pid)) == 1
+
+    s.save_planting(_plan_values(repot_days=0), planting_id=pid)        # retrait
+    assert s.get_planting(pid)["repot_days"] == 0 and _repot_tasks(db, pid) == []
+    _assert_db_ok(db)
+
+
+def test_repotting_follows_series_shift_and_duplicate(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(repot_days=15))
+    s.shift_planting(pid, 7)
+    p = s.get_planting(pid)
+    assert (p["sowing_date"], p["repot_days"], p["repot_date"]) == ("2022-04-29", 15, "2022-05-14")
+
+    s.save_planting(_plan_values(planting_date="2022-07-01", repot_days=15), planting_id=pid)
+    assert s.get_planting(pid)["repot_date"] == "2022-06-06"            # semis 22/05 + 15 j
+
+    new = s.duplicate_planting(pid, 365)
+    d = s.get_planting(new)
+    assert d["repot_days"] == 15 and d["repot_date"] == "2023-06-06"
+    assert len(_repot_tasks(db, pid)) == 1 and len(_repot_tasks(db, new)) == 1
+    _assert_db_ok(db)
+
+
+def test_repotting_already_done_keeps_its_real_date(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(repot_days=15))
+    tid = _repot_tasks(db, pid)[0][0]
+    run(db, "UPDATE task SET completed_date='2022-05-09' WHERE task_id=?", tid)
+    s.save_planting(_plan_values(planting_date="2022-07-01", repot_days=15), planting_id=pid)
+    assert rows(db, "SELECT assigned_date, completed_date FROM task WHERE task_id=?", tid) == [
+        ("2022-05-07", "2022-05-09")]
+    assert s.get_planting(pid)["repot_date"] == "2022-05-09"            # la date réelle est affichée
+
+
+def test_repotting_only_for_transplanted_series(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(repot_days=15))
+    s.save_planting(_plan_values(planting_type=3, dtt=0, repot_days=15), planting_id=pid)
+    assert s.get_planting(pid)["repot_days"] == 0 and _repot_tasks(db, pid) == []
+    direct = s.save_planting(_plan_values(planting_type=1, dtt=0, repot_days=10))
+    assert _repot_tasks(db, direct) == []
+    s.save_planting(_plan_values(repot_days=10), planting_id=direct)    # redevient plant élevé
+    assert s.get_planting(direct)["repot_days"] == 10
+    s.save_planting(_plan_values(planting_type=1, dtt=0), planting_id=direct)
+    assert _repot_tasks(db, direct) == []
+    _assert_db_ok(db)
+
+
+def test_repotting_must_precede_planting(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values())
+    with pytest.raises(QropError, match="repiquage"):
+        s.save_planting(_plan_values(repot_days=41), planting_id=pid)
+    assert _repot_tasks(db, pid) == []
+
+
+def test_deleting_a_series_removes_its_repotting_task(db):
+    s = Store(db)
+    pid = s.save_planting(_plan_values(repot_days=15))
+    tid = _repot_tasks(db, pid)[0][0]
+    s.delete_planting(pid)
+    assert rows(db, "SELECT COUNT(*) FROM task WHERE task_id=?", tid)[0][0] == 0
+    _assert_db_ok(db)
