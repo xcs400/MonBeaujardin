@@ -342,6 +342,7 @@ def open_series_dialog(store, planting_id: int | None,
             dtt_in = with_icon(ui.number("Jours pépinière",
                                 value=planting["dtt"] if planting else 0,
                                 min=0).props("outlined dense").classes("w-32"), "grass")
+            dtt_in.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)  # pépinière : mes plants seulement
             repot_in = with_icon(ui.number(
                 "Repiquage après (j)",
                 value=(planting.get("repot_days") or None) if planting else None,
@@ -359,6 +360,7 @@ def open_series_dialog(store, planting_id: int | None,
         with ui.row().classes("w-full gap-3 items-end flex-wrap"):
             sowing_date_out = ui.input("Semis calculé").props(
                 "outlined dense readonly").classes("w-44 bg-green-1")
+            sowing_date_out.bind_visibility_from(type_select, "value", backward=lambda v: v != 3)
             planting_date_out = ui.input("Plantation calculée").props(
                 "outlined dense readonly").classes("w-44 bg-green-1")
             harvest_start_out = ui.input("Début récolte").props(
@@ -386,6 +388,7 @@ def open_series_dialog(store, planting_id: int | None,
                     seeds_in = with_icon(ui.number("Graines / trou",
                                          value=planting["seeds_per_hole"] if planting else 1,
                                          min=1).props("outlined dense").classes("w-28"), "grain")
+                    seeds_in.bind_visibility_from(type_select, "value", backward=lambda v: v != 3)
                 plants_preview = ui.label().classes(
                     "whitespace-pre-line p-2 rounded bg-green-1 text-sm w-full")
             with ui.column().classes("gap-1 min-w-[260px] grow"):
@@ -466,10 +469,12 @@ def open_series_dialog(store, planting_id: int | None,
                 float(length_in.value or 0), int(rows_in.value or 0),
                 int(spacing_in.value or 0), loss_value,
                 int(seeds_in.value or 1), ptype)
-            plants_preview.set_text(
-                f"Plants nécessaires : {quantities['plants_needed']}  ·  "
-                f"À démarrer : {quantities['plants_to_start']}  ·  "
-                f"Graines : {quantities['seeds_number']}")
+            parts = [f"Plants nécessaires : {quantities['plants_needed']}"]
+            if ptype == 2:                                   # pépinière : plants à démarrer
+                parts.append(f"À démarrer : {quantities['plants_to_start']}")
+            if ptype != 3:                                   # plant acheté : pas de graines
+                parts.append(f"Graines : {quantities['seeds_number']}")
+            plants_preview.set_text("  ·  ".join(parts))
             with store.read() as con:
                 family_row = con.execute(
                     "SELECT family_id FROM crop WHERE crop_id=?",

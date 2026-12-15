@@ -693,7 +693,7 @@ async def test_series_dialog_has_icons_and_a_visible_sales_group(user: User, db)
     await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
     labels = {e.text for e in user.find(kind=ui.label).elements}
     assert {"Culture", "Calendrier", "Implantation", "Vente", "Emplacement"} <= labels
-    for name in ("Prix moyen", "Rendement / m", "Longueur (m)", "Jours pépinière"):
+    for name in ("Prix moyen", "Rendement / m", "Longueur (m)"):
         field = num(user, name)
         assert any(getattr(c, "props", {}).get("name") for slot in field.slots.values() for c in slot.children), name
 
@@ -784,8 +784,12 @@ def type_select_el(user: User):
 
 
 def culture_values(user: User) -> dict:
+    try:
+        dtt = num(user, "Jours pépinière").value          # visible seulement pour « Mes plants »
+    except Exception:
+        dtt = None
     return {"type": type_select_el(user).value,
-            "dtt": num(user, "Jours pépinière").value, "dtm": num(user, "Jours jusqu'à récolte").value,
+            "dtt": dtt, "dtm": num(user, "Jours jusqu'à récolte").value,
             "window": num(user, "Fenêtre récolte (j)").value, "rows": num(user, "Rangs").value,
             "spacing": num(user, "Esp. rang (cm)").value, "seeds": num(user, "Graines / trou").value}
 
@@ -800,7 +804,7 @@ async def test_new_series_calendar_and_layout_are_prefilled(user: User, db):
     await open_new_series(user)
     await pick_variety(user, 4, 58)                                         # Rothild : semis direct
     await until(lambda: num(user, "Jours jusqu'à récolte").value == 89)
-    assert culture_values(user) == {"type": 1, "dtt": 0, "dtm": 89, "window": 31, "rows": 2,
+    assert culture_values(user) == {"type": 1, "dtt": None, "dtm": 89, "window": 31, "rows": 2,
                                     "spacing": 5, "seeds": 1}
     assert any(e.text == "Calendrier et implantation préremplis d'après Rothild (2022)."
                for e in user.find(kind=ui.label).elements)
