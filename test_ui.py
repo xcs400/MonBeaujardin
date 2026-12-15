@@ -789,7 +789,7 @@ async def test_new_series_calendar_and_layout_are_prefilled(user: User, db):
                                     "spacing": 5, "seeds": 1}
     assert any(e.text == "Calendrier et implantation préremplis d'après Rothild (2022)."
                for e in user.find(kind=ui.label).elements)
-    await pick_variety(user, 29, 34)                                        # Black beauty : plant élevé
+    await pick_variety(user, 29, 34)                                        # Black beauty : Mes plants
     await until(lambda: type_select_el(user).value == 2)
     assert culture_values(user) == {"type": 2, "dtt": 75, "dtm": 78, "window": 60, "rows": 1,
                                     "spacing": 80, "seeds": 3}
@@ -811,7 +811,7 @@ async def test_choosing_the_type_restricts_the_prefill_and_keeps_typed_values(us
 
 async def test_editing_keeps_calendar_and_layout(user: User, db):
     await user.open("/plan")
-    click_plan_line(user, "Tomate — Rio Grande")                            # plant élevé : 76 j, fenêtre 107
+    click_plan_line(user, "Tomate — Rio Grande")                            # Mes plants : 76 j, fenêtre 107
     await until(lambda: any(n.props.get("label") == "Prix moyen" for n in user.find(kind=ui.number).elements))
     before = culture_values(user)
     assert before["dtm"] == 76 and before["window"] == 107 and before["rows"] == 2

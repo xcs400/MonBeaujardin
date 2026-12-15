@@ -314,7 +314,7 @@ def open_series_dialog(store, planting_id: int | None,
             variety_select = with_icon(ui.select(variety_options, value=variety_id,
                                        label="Variété").props("outlined dense").classes("w-44"), "spa")
             type_select = ui.radio(
-                {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"},
+                {1: "Semis direct", 2: "Mes plants", 3: "Plant acheté"},
                 value=planting["planting_type"] if planting else 1
             ).props("dense inline")
             greenhouse_cb = ui.checkbox("Sous serre",
@@ -905,11 +905,7 @@ def render() -> None:
             svg = plan_logic.build_plan_svg(
                 shown, view["year"], date.today().isoformat(),
                 width=900, row_height=ROW_HEIGHT, show_weeks=view["show_weeks"])
-            ui.label(
-                "Avec la souris, glisse une barre colorée pour décaler la série (date + semaine "
-                "affichées pendant le glissement). Sur mobile, le glissement est désactivé : "
-                "fais défiler le planning et ouvre la série pour changer sa date."
-            ).classes("text-xs text-grey-7")
+
             # Un seul conteneur défilant (libellés + barres). Les images des légumes sont dans une
             # couche superposée dont chaque image est « sticky » : elle reste visible, par-dessus
             # les barres, dès que le défilement latéral a commencé.

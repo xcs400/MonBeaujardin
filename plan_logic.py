@@ -119,7 +119,7 @@ def validate_planting(values: dict) -> None:
         date.fromisoformat(str(planting_date).strip())
     except (TypeError, ValueError):
         raise QropError("Date de plantation invalide.") from None
-    # Repiquage optionnel (plant élevé uniquement) : entre 1 jour et la durée de pépinière.
+    # Repiquage optionnel (Mes plants uniquement) : entre 1 jour et la durée de pépinière.
     try:
         repot = int(float(values.get("repot_days") or 0))
     except (TypeError, ValueError):

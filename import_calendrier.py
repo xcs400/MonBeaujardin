@@ -5,7 +5,7 @@ la base Qrop est organisée en SÉRIES (une culture : dates de semis/plantation,
 L'import regroupe donc les actions par culture et en déduit des séries :
 
   * semis en place seul                    -> série de type 1 (semis direct)
-  * semis (au frais / au chaud) + plantation (ou repiquage) -> type 2 (plant élevé)
+  * semis (au frais / au chaud) + plantation (ou repiquage) -> type 2 (Mes plants)
   * plantation seule                       -> type 3 (plant acheté)
   * semis au frais/chaud sans plantation   -> type 2, date de plantation ESTIMÉE (signalée)
   * la 1re « Récolte » faite donne le début de récolte (la fin si la remarque dit « fin de la récolte »)

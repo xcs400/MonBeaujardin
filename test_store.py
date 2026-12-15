@@ -563,7 +563,7 @@ def _culture_series(s, year, *, ptype=2, dtt=40, dtm=70, window=50, spacing=60, 
 
 def test_last_culture_defaults_on_sample_data(db):
     s = Store(db)
-    d = s.last_culture_defaults(34, 29)                  # Black beauty : plant élevé de 2022
+    d = s.last_culture_defaults(34, 29)                  # Black beauty : Mes plants de 2022
     assert (d["planting_type"], d["in_greenhouse"], d["dtt"], d["dtm"], d["harvest_window"]) == (2, False, 75, 78, 60)
     assert (d["rows"], d["spacing_plants"], d["spacing_rows"], d["seeds_per_hole"]) == (1, 80, 0, 3)
     assert d["source"] == {"variety": "Black beauty", "year": 2022, "same_variety": True} and d["completed"] == {}
@@ -680,7 +680,7 @@ def test_repotting_only_for_transplanted_series(db):
     assert s.get_planting(pid)["repot_days"] == 0 and _repot_tasks(db, pid) == []
     direct = s.save_planting(_plan_values(planting_type=1, dtt=0, repot_days=10))
     assert _repot_tasks(db, direct) == []
-    s.save_planting(_plan_values(repot_days=10), planting_id=direct)    # redevient plant élevé
+    s.save_planting(_plan_values(repot_days=10), planting_id=direct)    # redevient Mes plants
     assert s.get_planting(direct)["repot_days"] == 10
     s.save_planting(_plan_values(planting_type=1, dtt=0), planting_id=direct)
     assert _repot_tasks(db, direct) == []

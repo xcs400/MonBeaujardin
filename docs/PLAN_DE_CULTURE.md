@@ -56,7 +56,7 @@ Les tests copient `qrop.db` dans un dossier temporaire (voir `conftest.py`, fixt
 
 ### Colonnes clés de `planting`
 
-- `planting_type` : **1** = semis direct, **2** = plant élevé par soi-même (semis en pépinière puis plantation), **3** = plant acheté.
+- `planting_type` : **1** = semis direct, **2** = Mes plants par soi-même (semis en pépinière puis plantation), **3** = plant acheté.
 - `in_greenhouse` : 0/1.
 - `dtt` : jours entre semis en pépinière et plantation (0 pour le semis direct).
 - `dtm` : jours entre plantation (ou semis direct) et première récolte.
@@ -72,7 +72,7 @@ Les dates d'une série **ne sont pas dans `planting`**. Elles viennent de ses t�
 | `planting_type` | Tâche d'ancrage (date de plantation/semis au champ) | Tâche de semis en pépinière |
 |---|---|---|
 | 1 (semis direct) | `task_type_id = 1` (« Semis direct ») | aucune |
-| 2 (plant élevé) | `task_type_id = 3` (« Plantation ») | `task_type_id = 2` (« Semis en pépinière ») |
+| 2 (Mes plants) | `task_type_id = 3` (« Plantation ») | `task_type_id = 2` (« Semis en pépinière ») |
 | 3 (plant acheté) | `task_type_id = 3` (« Plantation ») | aucune |
 
 Pour le type 2, la tâche « Plantation » est **liée** à la tâche « Semis en pépinière » :
@@ -335,7 +335,7 @@ Contenu de `content()` :
 4. Message « Aucune série pour cette sélection. » si la liste est vide.
 
 **5.2** : le dialogue `open_dialog(planting_id: int | None)` :
-- Champs : espèce (select), variété (select dépendant de l'espèce, via `store.ref_list("variety", crop_id)`), type (radio : Semis direct / Plant élevé / Plant acheté), sous serre (case), date de plantation (`ui.date`), jours en pépinière (`dtt`, visible seulement si type 2), jours jusqu'à récolte (`dtm`), fenêtre de récolte (`harvest_window`), longueur de planche, rangs, espacement sur le rang, graines par trou, unité, rendement par m, prix moyen, emplacements (multi-sélection depuis `location`).
+- Champs : espèce (select), variété (select dépendant de l'espèce, via `store.ref_list("variety", crop_id)`), type (radio : Semis direct / Mes plants / Plant acheté), sous serre (case), date de plantation (`ui.date`), jours en pépinière (`dtt`, visible seulement si type 2), jours jusqu'à récolte (`dtm`), fenêtre de récolte (`harvest_window`), longueur de planche, rangs, espacement sur le rang, graines par trou, unité, rendement par m, prix moyen, emplacements (multi-sélection depuis `location`).
 - Un aperçu en direct sous le formulaire : dates calculées par `plan_logic.compute_dates` et quantités par `compute_quantities`, recalculées à chaque modification (`on_value_change`).
 - Boutons : Enregistrer, Annuler, et (en édition) Dupliquer, Supprimer (avec `ui_kit.confirm`, en indiquant le nombre de récoltes liées).
 - Section « Notes » (édition seulement) : liste des notes + champ d'ajout.

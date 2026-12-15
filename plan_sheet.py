@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from io import BytesIO
 
-PLANTING_TYPES = {1: "Semis direct", 2: "Plant élevé", 3: "Plant acheté"}
+PLANTING_TYPES = {1: "Semis direct", 2: "Mes plants", 3: "Plant acheté"}
 
 # (clé, libellé, genre, visible par défaut) — « date » : AAAA-MM-JJ trié tel quel, affiché JJ/MM/AAAA.
 COLUMNS: list[tuple[str, str, str, bool]] = [
