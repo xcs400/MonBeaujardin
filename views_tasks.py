@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from datetime import date
 from html import escape as html_escape
 
@@ -518,15 +519,16 @@ def render() -> None:
             images = image_urls([s for t in planned for s in t["series"]]) if planned else {}
             parcel_paths_by_planting, location_paths = parcel_data(planned)
             today = date.today().isoformat()
-            compact = mode in ("month", "year")
+            compact = mode == "month"
+            yearly = mode == "year"
             if mode == "month":
                 weeks = task_logic.month_weeks(anchor)
             elif mode == "year":                                        # seulement les semaines avec une tâche
                 weeks = task_logic.weeks_with_tasks(by_day.keys())
             else:
                 weeks = [task_logic.week_days(anchor)]
-            period_prefix = anchor[:4] if mode == "year" else anchor[:7]   # jours hors période : estompés
-            columns = f"{'64px' if mode == 'year' else '32px'} repeat(7,minmax(0,1fr))"
+            period_prefix = anchor[:7]                                  # mois : jours voisins estompés
+            columns = "32px repeat(7,minmax(0,1fr))"
             if compact and weeks:
                 with ui.element("div").classes("w-full").style(
                         f"display:grid;gap:4px;min-width:0;grid-template-columns:{columns}"):
@@ -541,60 +543,76 @@ def render() -> None:
                         last_month = ref[:7]
                         ui.label(task_logic.MONTHS_FR[int(ref[5:7]) - 1].capitalize()).classes(
                             "text-subtitle2 font-bold text-green-9 pt-2")
-                grid = ui.element("div").classes("w-full" if compact else "w-full grid grid-cols-1 sm:grid-cols-7 gap-1")
+                grid = ui.element("div").classes("w-full" if compact or yearly else "w-full grid grid-cols-1 sm:grid-cols-7 gap-1")
                 if compact:
                     grid.style(f"display:grid;gap:4px;grid-template-columns:{columns}")
+                elif yearly:                                            # étiquette de semaine + jours avec tâche
+                    grid.style("display:grid;gap:8px;grid-template-columns:76px minmax(0,1fr)")
                 with grid:
-                    if compact:
-                        week = date.fromisoformat(days[0]).isocalendar().week
-                        if mode == "year":
-                            with ui.column().classes("gap-0 items-center pt-1").tooltip("Semaine ISO"):
-                                ui.label(f"S{week}").classes("text-xs text-grey-8 text-center font-bold")
-                                ui.label(task_logic.week_span_label(days)).classes(
-                                    "text-center text-grey-6 leading-tight").style("font-size:10px")
-                        else:
-                            ui.label(f"S{week}").classes(
-                                "text-xs text-grey-7 text-center font-medium pt-2").tooltip(
-                                "Semaine ISO")
-                    for i, day in enumerate(days):
-                        items = by_day.get(day, [])
-                        faded = compact and not day.startswith(period_prefix)
-                        cell = ui.column().classes("gap-1 p-1 rounded border border-grey-4 w-full").style(
-                            f"min-height:{(70 if mode == 'year' else 86) if compact else 120}px;min-width:0"
-                            + (";opacity:.45" if faded else ""))
-                        cell.mark("task-cal-day", f"task-cal-day-{day}").props(f"data-day={day}")
-                        cell.on("dragover", js_handler="(e) => { e.preventDefault(); "
-                                                       "e.currentTarget.classList.add('cal-drop'); }")
-                        cell.on("dragleave", js_handler="(e) => e.currentTarget.classList.remove('cal-drop')")
-                        cell.on("drop", lambda e, day=day: move_to(e, day),
-                                js_handler="(e) => { e.preventDefault(); "
-                                           "e.currentTarget.classList.remove('cal-drop'); "
-                                           "emit(e.dataTransfer.getData('text/plain')); }")
-                        if day == today:
-                            cell.classes("bg-green-1")
-                        with cell:
-                            d = date.fromisoformat(day)
-                            head = f"{d.day}" if compact else f"{task_logic.WEEKDAYS_FR[i]} {d.day:02d}/{d.month:02d}"
-                            ui.label(head).classes("text-xs font-bold cursor-pointer" + (
-                                " text-green-9" if day == today else " text-grey-8")).on(
-                                "click", lambda day=day: cal_go("week", day))
-                            cap = 6 if compact else len(items)
-                            if compact:
-                                with ui.element("div").classes("w-full").style(
-                                    "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));"
-                                    "gap:2px;min-width:0"
-                                ):
+                    week = date.fromisoformat(days[0]).isocalendar().week
+                    if yearly:
+                        with ui.column().classes("gap-0 items-center pt-1").tooltip("Semaine ISO"):
+                            ui.label(f"S{week}").classes("text-sm text-grey-8 text-center font-bold")
+                            ui.label(task_logic.week_span_label(days)).classes(
+                                "text-center text-grey-6 leading-tight").style("font-size:10px")
+                    elif compact:
+                        ui.label(f"S{week}").classes(
+                            "text-xs text-grey-7 text-center font-medium pt-2").tooltip("Semaine ISO")
+                    # vue année : seulement les jours qui ont une tâche (cases plus grandes)
+                    day_list = [d for d in days if d in by_day] if yearly else days
+                    holder = (ui.element("div").style("display:flex;flex-wrap:wrap;gap:8px;min-width:0")
+                              if yearly else nullcontext())
+                    with holder:
+                        for i, day in enumerate(day_list):
+                            items = by_day.get(day, [])
+                            faded = compact and not day.startswith(period_prefix)
+                            if yearly:                                  # cases plus grandes, jours avec tâche seulement
+                                cell = ui.column().classes("gap-1 p-2 rounded border border-grey-4").style(
+                                    "flex:1 1 240px;max-width:480px;min-width:0")
+                            else:
+                                cell = ui.column().classes("gap-1 p-1 rounded border border-grey-4 w-full").style(
+                                    f"min-height:{86 if compact else 120}px;min-width:0"
+                                    + (";opacity:.45" if faded else ""))
+                            cell.mark("task-cal-day", f"task-cal-day-{day}").props(f"data-day={day}")
+                            cell.on("dragover", js_handler="(e) => { e.preventDefault(); "
+                                                           "e.currentTarget.classList.add('cal-drop'); }")
+                            cell.on("dragleave", js_handler="(e) => e.currentTarget.classList.remove('cal-drop')")
+                            cell.on("drop", lambda e, day=day: move_to(e, day),
+                                    js_handler="(e) => { e.preventDefault(); "
+                                               "e.currentTarget.classList.remove('cal-drop'); "
+                                               "emit(e.dataTransfer.getData('text/plain')); }")
+                            if day == today:
+                                cell.classes("bg-green-1")
+                            with cell:
+                                d = date.fromisoformat(day)
+                                if yearly:                              # « lundi 16 » (+ le mois s'il change)
+                                    head = f"{task_logic.WEEKDAYS_FULL_FR[d.weekday()]} {d.day}"
+                                    if day[:7] != last_month:
+                                        head += f" {task_logic.MONTHS_ABBR_FR[d.month - 1]}"
+                                elif compact:
+                                    head = f"{d.day}"
+                                else:
+                                    head = f"{task_logic.WEEKDAYS_FR[i]} {d.day:02d}/{d.month:02d}"
+                                ui.label(head).classes(("text-sm" if yearly else "text-xs") + " font-bold cursor-pointer" + (
+                                    " text-green-9" if day == today else " text-grey-8")).on(
+                                    "click", lambda day=day: cal_go("week", day))
+                                cap = 6 if compact else len(items)
+                                if compact:
+                                    with ui.element("div").classes("w-full").style(
+                                        "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));"
+                                        "gap:2px;min-width:0"
+                                    ):
+                                        for t in items[:cap]:
+                                            entry(t, images, compact, parcel_paths_by_planting,
+                                                  location_paths)
+                                else:
                                     for t in items[:cap]:
                                         entry(t, images, compact, parcel_paths_by_planting,
                                               location_paths)
-                            else:
-                                for t in items[:cap]:
-                                    entry(t, images, compact, parcel_paths_by_planting,
-                                          location_paths)
-                            if len(items) > cap:
-                                ui.label(f"+{len(items) - cap} autres").classes(
-                                    "text-xs text-grey-7 cursor-pointer").on(
-                                    "click", lambda day=day: cal_go("week", day))
+                                if len(items) > cap:
+                                    ui.label(f"+{len(items) - cap} autres").classes(
+                                        "text-xs text-grey-7 cursor-pointer").on(
+                                        "click", lambda day=day: cal_go("week", day))
             if not planned:
                 ui.label("Aucune tâche planifiée sur cette période.").classes("text-grey-7 p-2")
             else:                                                       # légende des icônes

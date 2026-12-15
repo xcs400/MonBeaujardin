@@ -122,6 +122,7 @@ DEFAULT_ICON = ("task_alt", "#607d8b")
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
              "septembre", "octobre", "novembre", "décembre"]
 WEEKDAYS_FR = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+WEEKDAYS_FULL_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
 
 def icon_for(task_type_id: int | None) -> tuple[str, str]:
