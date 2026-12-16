@@ -301,6 +301,60 @@ def prepare_elements(plot, children, plot_data):
 
 
 # ============================================================
+# VUE D'ENSEMBLE
+# ============================================================
+
+def save_global_positions(elements):
+    known = {str(r["location_id"]) for r in get_locations() if r["parent_id"] is None}
+    data = load_json()
+
+    for element in elements:
+        plot_id = str(element["id"])
+        x, y = float(element["x"]), float(element["y"])
+
+        if plot_id in known and math.isfinite(x) and math.isfinite(y):
+            get_plot_data(data, plot_id)["global"] = {
+                "x": round(x, 2), "y": round(y, 2)}
+
+    save_json(data)
+
+
+def prepare_global(parents, data):
+    """Parcelles de la vue d'ensemble ; les nouvelles sont alignées en dessous."""
+    result, new = [], []
+
+    for plot in parents:
+        length = positive_number(plot["bed_length"])
+        width = positive_number(plot["bed_width"])
+
+        if not length or not width:
+            continue
+
+        plot_data = get_plot_data(data, plot["location_id"])
+        item = {
+            "id": str(plot["location_id"]), "type": "plot", "name": plot["name"],
+            "w": length, "h": width, "children": plot_data["elements"],
+        }
+        position = plot_data.get("global")
+
+        if position:
+            item.update(x=coordinate(position.get("x")), y=coordinate(position.get("y")))
+            result.append(item)
+        else:
+            new.append(item)
+
+    x = 0.0
+    y = max((i["y"] + i["h"] + 1 for i in result), default=0.0)
+
+    for item in new:
+        item.update(x=round(x, 2), y=round(y, 2))
+        x += item["w"] + 1
+        result.append(item)
+
+    return result
+
+
+# ============================================================
 # API DE SAUVEGARDE
 # ============================================================
 
@@ -315,6 +369,10 @@ async def save_plan_api(request: Request):
                 "ok": False,
                 "error": "Session non autorisée.",
             }
+
+        if payload.get("plot_id") == "global":
+            save_global_positions(payload["elements"])
+            return {"ok": True}
 
         plot_id = int(payload["plot_id"])
         elements = payload["elements"]
@@ -450,73 +508,68 @@ def register_api():
 # ============================================================
 # HTML DU PLAN
 # ============================================================
-def make_svg(plot, elements):
+def make_svg(plot, elements, ref, mode="plot"):
+    """Plan d'une parcelle, ou vue d'ensemble (mode "global").
+
+    `ref` est la longueur (m) qui occupe toute la largeur de l'écran :
+    commune à toutes les parcelles, elle garantit une échelle unique.
+    """
     length = positive_number(plot["bed_length"])
     width = positive_number(plot["bed_width"])
     plot_id = plot["location_id"]
+    is_plot = mode == "plot"
+    config_html = html.escape(json.dumps(elements, ensure_ascii=False))
 
-    config = json.dumps(elements, ensure_ascii=False)
-
-    # Les données JSON sont placées dans une div ordinaire.
-    # html.escape protège le contenu sans introduire de balise script.
-    config_html = html.escape(config)
-
-    return f"""
-<div class="garden-editor"
-     data-plot-id="{plot_id}"
-     data-length="{length}"
-     data-width="{width}">
-
-  <div class="garden-toolbar">
+    aisle_buttons = """
     <button class="garden-add">+ Ajouter une allée</button>
     <button class="garden-rotate" disabled>Tourner la planche</button>
-    <button class="garden-delete" disabled>Supprimer l'allée</button>
+    <button class="garden-copy" disabled>Copier l'allée</button>
+    <button class="garden-paste" disabled>Coller</button>
+    <button class="garden-delete" disabled>Supprimer l'allée</button>""" if is_plot else ""
+
+    fields = "".join(
+        f'<label>{label} <input type="number" step="0.05" data-field="{key}" disabled> m</label>'
+        for key, label in (("x", "X"), ("y", "Y"), ("w", "Longueur"), ("h", "Largeur"))
+    )
+    title = (
+        f"Parcelle : {length:g} × {width:g} m — Surface : {length * width:g} m²"
+        if is_plot else "Glisse les parcelles pour les placer les unes par rapport aux autres."
+    )
+    border = f"""
+    <rect width="{length}" height="{width}" fill="#dcebd4"/>
+    <rect class="garden-fine" width="{length}" height="{width}" fill="url(#fine-{plot_id})"/>
+    <rect width="{length}" height="{width}" fill="url(#grid-{plot_id})"/>
+    <rect width="{length}" height="{width}" fill="none" stroke="#477b3d"
+          stroke-width="3" vector-effect="non-scaling-stroke"/>""" if is_plot else ""
+
+    return f"""
+<div class="garden-editor" data-mode="{mode}" data-plot-id="{plot_id}"
+     data-length="{length}" data-width="{width}" data-ref="{ref}">
+  <div class="garden-toolbar">{aisle_buttons}
+    <button class="garden-zoom" data-factor="0.8">Zoom −</button>
+    <button class="garden-zoom" data-factor="1.25">Zoom +</button>
     <span class="garden-status">Sélectionne un élément.</span>
   </div>
-
-  <div class="garden-info">
-    Parcelle : {length:g} × {width:g} m
-    — Surface : {length * width:g} m²
+  <div class="garden-fields">{fields}</div>
+  <div class="garden-info">{title}</div>
+  <div class="garden-scroll">
+    <svg class="garden-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="fine-{plot_id}" width="0.05" height="0.05" patternUnits="userSpaceOnUse">
+          <path d="M 0.05 0 L 0 0 0 0.05" fill="none" stroke="#c8d8be"/>
+        </pattern>
+        <pattern id="grid-{plot_id}" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+          <path d="M 0.5 0 L 0 0 0 0.5" fill="none" stroke="#9fb892"/>
+        </pattern>
+      </defs>{border}
+      <g class="garden-elements"></g>
+    </svg>
   </div>
-
-  <svg class="garden-svg"
-       viewBox="0 0 {length} {width}"
-       preserveAspectRatio="xMidYMid meet"
-       xmlns="http://www.w3.org/2000/svg">
-
-    <defs>
-      <pattern id="grid-{plot_id}"
-               width="0.5" height="0.5"
-               patternUnits="userSpaceOnUse">
-        <path d="M 0.5 0 L 0 0 0 0.5"
-              fill="none"
-              stroke="#b6c9aa"
-              stroke-width="0.012"/>
-      </pattern>
-    </defs>
-
-    <rect x="0" y="0" width="{length}" height="{width}"
-          fill="#dcebd4"/>
-
-    <rect x="0" y="0" width="{length}" height="{width}"
-          fill="url(#grid-{plot_id})"/>
-
-    <rect x="0" y="0" width="{length}" height="{width}"
-          fill="none" stroke="#477b3d" stroke-width="3"
-          vector-effect="non-scaling-stroke"/>
-
-    <g class="garden-elements"></g>
-  </svg>
-
-  <div class="garden-legend">
-    <span><i class="legend-bed"></i> Planche</span>
-    <span><i class="legend-aisle"></i> Allée</span>
-    <span><i class="legend-conflict"></i> Dépasse ou chevauche</span>
-  </div>
-
   <div class="garden-data" hidden>{config_html}</div>
 </div>
 """
+
+
 # ============================================================
 # JAVASCRIPT
 # ============================================================
@@ -525,430 +578,288 @@ GARDEN_SCRIPT = r"""
 <script>
 (() => {
     const NS = 'http://www.w3.org/2000/svg';
+    const STEP = 0.05;
+    const cm = v => Math.round(v * 100) / 100;
+    const snap = v => cm(Math.round(v / STEP) * STEP);
+    const overlap = (a, b) => !(a.x + a.w <= b.x + .001 || b.x + b.w <= a.x + .001 ||
+        a.y + a.h <= b.y + .001 || b.y + b.h <= a.y + .001);
+    let zoom = 1;
+    let clipboard = null;
+    let active = null;
 
-    function svgElement(tag, attributes = {}) {
+    function make(tag, attributes) {
         const node = document.createElementNS(NS, tag);
-
-        for (const [key, value] of Object.entries(attributes)) {
-            node.setAttribute(key, value);
-        }
-
+        for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
         return node;
     }
 
-    function overlap(a, b) {
-        const e = 0.001;
-
-        return !(
-            a.x + a.w <= b.x + e ||
-            b.x + b.w <= a.x + e ||
-            a.y + a.h <= b.y + e ||
-            b.y + b.h <= a.y + e
-        );
-    }
-
-    
-function initializeGardenEditors() {
-    document.querySelectorAll('.garden-editor').forEach(editor => {
-
-        if (editor.dataset.initialized === '1') return;
+    function init(editor) {
         editor.dataset.initialized = '1';
-
-        const plotId = Number(editor.dataset.plotId);
+        const isPlot = editor.dataset.mode === 'plot';
+        const plotId = editor.dataset.plotId;
         const length = Number(editor.dataset.length);
         const width = Number(editor.dataset.width);
-
-        const svg = editor.querySelector('.garden-svg');
-        const layer = editor.querySelector('.garden-elements');
-        const status = editor.querySelector('.garden-status');
-
-        const addButton = editor.querySelector('.garden-add');
-        const rotateButton = editor.querySelector('.garden-rotate');
-        const deleteButton = editor.querySelector('.garden-delete');
-
-        const dataNode = editor.querySelector('.garden-data');
-        let elements = JSON.parse(dataNode.textContent);
-
+        const ref = Number(editor.dataset.ref);
+        const q = s => editor.querySelector(s);
+        const svg = q('.garden-svg');
+        const layer = q('.garden-elements');
+        const scroll = q('.garden-scroll');
+        const status = q('.garden-status');
+        const inputs = [...editor.querySelectorAll('[data-field]')];
+        let elements = JSON.parse(q('.garden-data').textContent);
         let selectedId = null;
-        let interaction = null;
+        let drag = null;
+        let timer = null;
+        let box = null;
 
-        const token = window.__gardenPlanToken;
+        const find = id => elements.find(i => String(i.id) === String(id));
+        const conflicting = item =>
+            (isPlot && (item.x < -.001 || item.y < -.001 ||
+                item.x + item.w > length + .001 || item.y + item.h > width + .001)) ||
+            elements.some(o => o !== item && overlap(item, o));
 
-        function find(id) {
-            return elements.find(
-                item => String(item.id) === String(id)
-            );
+        function fit() {
+            const m = isPlot ? ref * .03 : ref * .05;
+            const left = Math.min(0, ...elements.map(i => i.x)) - m;
+            const top = Math.min(0, ...elements.map(i => i.y)) - m;
+            const right = Math.max(length, ...elements.map(i => i.x + i.w)) + m;
+            const bottom = Math.max(width, ...elements.map(i => i.y + i.h)) + m;
+            box = {left, top, w: right - left, h: bottom - top};
+            svg.setAttribute('viewBox', `${left} ${top} ${box.w} ${box.h}`);
+            size();
         }
+
+        // Même nombre de pixels par mètre dans toutes les parcelles.
+        function size() {
+            if (!box || !scroll.clientWidth) return;
+            const ppm = scroll.clientWidth / (isPlot ? ref : Math.max(box.w, ref * 2)) * zoom;
+            svg.style.width = `${box.w * ppm}px`;
+            svg.style.height = `${box.h * ppm}px`;
+            editor.querySelectorAll('pattern path').forEach(
+                p => p.setAttribute('stroke-width', 1 / ppm));
+            const fine = q('.garden-fine');
+            if (fine) fine.style.display = STEP * ppm >= 5 ? '' : 'none';
+        }
+
+        function label(parent, x, y, w, h, text) {
+            const t = make('text', {x: x + w / 2, y: y + h / 2,
+                'text-anchor': 'middle', 'dominant-baseline': 'middle',
+                'font-size': Math.min(h * .5, w / Math.max(4, text.length) * 1.4,
+                    ref * .025)});
+            t.textContent = text;
+            parent.appendChild(t);
+        }
+
+        function render() {
+            layer.replaceChildren();
+            if (!drag) fit();
+            const selected = find(selectedId);
+            [...elements].sort((a, b) => (a === selected) - (b === selected))
+                .forEach(item => {
+                    const g = make('g', {class: 'garden-object', 'data-id': item.id,
+                        transform: `translate(${item.x},${item.y})`});
+                    g.appendChild(make('rect', {width: item.w, height: item.h,
+                        fill: item.type === 'aisle' ? '#c9c9c9'
+                            : item.type === 'plot' ? '#dcebd4'
+                            : item.orientation === 'vertical' ? '#91c5e8' : '#a9d18e',
+                        stroke: '#53634d', 'stroke-width': 1,
+                        'vector-effect': 'non-scaling-stroke'}));
+                    (item.children || []).forEach(c => g.appendChild(make('rect', {
+                        x: c.x, y: c.y, width: c.w, height: c.h,
+                        fill: c.type === 'aisle' ? '#c9c9c9' : '#a9d18e'})));
+                    label(g, 0, 0, item.w, item.h, item.name);
+                    if (item === selected) {
+                        g.appendChild(make('rect', {class: 'garden-selected',
+                            width: item.w, height: item.h}));
+                        if (item.type === 'aisle') {
+                            const d = Math.min(.25, item.w / 3, item.h / 3);
+                            g.appendChild(make('rect', {class: 'resize-handle',
+                                x: item.w - d, y: item.h - d, width: d, height: d}));
+                        }
+                    }
+                    layer.appendChild(g);
+                });
+            elements.filter(conflicting).forEach(i => layer.appendChild(make('rect',
+                {class: 'garden-conflict', x: i.x, y: i.y, width: i.w, height: i.h})));
+
+            inputs.forEach(input => {
+                const key = input.dataset.field;
+                input.disabled = !selected || (
+                    (key === 'w' || key === 'h') && selected.type !== 'aisle');
+                if (document.activeElement !== input || drag)
+                    input.value = selected ? selected[key].toFixed(2) : '';
+            });
+            if (isPlot) {
+                q('.garden-rotate').disabled = selected?.type !== 'bed';
+                q('.garden-copy').disabled = selected?.type !== 'aisle';
+                q('.garden-delete').disabled = selected?.type !== 'aisle';
+                q('.garden-paste').disabled = !clipboard;
+            }
+        }
+
+        function save() {
+            clearTimeout(timer);
+            if (isPlot) window.dispatchEvent(new CustomEvent('garden-changed',
+                {detail: {plotId, elements}}));
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch('/api/plan-parcelles/save', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({token: window.__gardenPlanToken,
+                            plot_id: isPlot ? Number(plotId) : 'global', elements})
+                    });
+                    const result = await response.json();
+                    status.textContent = result.ok ? 'Plan enregistré.'
+                        : 'Erreur : ' + result.error;
+                } catch (error) {
+                    status.textContent = 'Erreur de sauvegarde : ' + error.message;
+                }
+            }, 300);
+        }
+
+        function changed() { render(); save(); }
 
         function point(event) {
             const p = svg.createSVGPoint();
             p.x = event.clientX;
             p.y = event.clientY;
-
-            return p.matrixTransform(
-                svg.getScreenCTM().inverse()
-            );
-        }
-
-        function outside(item) {
-            return item.x < -0.001 ||
-                item.y < -0.001 ||
-                item.x + item.w > length + 0.001 ||
-                item.y + item.h > width + 0.001;
-        }
-
-        function conflicting(item) {
-            return outside(item) || elements.some(other =>
-                String(other.id) !== String(item.id) &&
-                overlap(item, other)
-            );
-        }
-
-        // Cadre la parcelle et tout ce qui en dépasse, pour que
-        // rien ne devienne invisible ou impossible à rattraper.
-        function fitView() {
-            const margin = Math.max(length, width) * 0.05;
-            const left = Math.min(0, ...elements.map(i => i.x)) - margin;
-            const top = Math.min(0, ...elements.map(i => i.y)) - margin;
-            const right = Math.max(
-                length, ...elements.map(i => i.x + i.w)) + margin;
-            const bottom = Math.max(
-                width, ...elements.map(i => i.y + i.h)) + margin;
-
-            svg.setAttribute(
-                'viewBox',
-                `${left} ${top} ${right - left} ${bottom - top}`
-            );
-        }
-
-        function render() {
-            layer.replaceChildren();
-
-            // Pas de recadrage pendant un glissement.
-            if (!interaction) fitView();
-
-            // L'élément sélectionné est dessiné au-dessus des autres.
-            const ordered = [...elements].sort((a, b) =>
-                (String(a.id) === String(selectedId)) -
-                (String(b.id) === String(selectedId))
-            );
-
-            ordered.forEach(item => {
-                const selected =
-                    String(item.id) === String(selectedId);
-
-                const group = svgElement('g', {
-                    class: 'garden-object',
-                    'data-id': item.id,
-                    transform: `translate(${item.x},${item.y})`
-                });
-
-                const isBed = item.type === 'bed';
-
-                const rect = svgElement('rect', {
-                    x: 0,
-                    y: 0,
-                    width: item.w,
-                    height: item.h,
-                    rx: 0.04,
-                    fill: isBed
-                        ? (item.orientation === 'vertical'
-                            ? '#91c5e8' : '#a9d18e')
-                        : '#c9c9c9',
-                    stroke: selected ? '#172b4d' : '#53634d',
-                    'stroke-width': selected ? 0.04 : 0.018
-                });
-
-                group.appendChild(rect);
-
-                const label = svgElement('text', {
-                    x: item.w / 2,
-                    y: item.h / 2,
-                    'text-anchor': 'middle',
-                    'dominant-baseline': 'middle',
-                    'font-size': Math.max(
-                        0.12,
-                        Math.min(item.w, item.h) * 0.17
-                    ),
-                    fill: '#203020'
-                });
-
-                label.textContent = item.name;
-                group.appendChild(label);
-
-                if (selected) {
-                    group.appendChild(svgElement('rect', {
-                        x: 0,
-                        y: 0,
-                        width: item.w,
-                        height: item.h,
-                        fill: 'none',
-                        stroke: '#172b4d',
-                        'stroke-width': 0.035,
-                        'stroke-dasharray': '0.1 0.06'
-                    }));
-
-                    if (item.type === 'aisle') {
-                        const size = Math.min(
-                            0.25,
-                            Math.min(item.w, item.h) * 0.25
-                        );
-
-                        group.appendChild(svgElement('rect', {
-                            class: 'resize-handle',
-                            x: item.w - size,
-                            y: item.h - size,
-                            width: size,
-                            height: size
-                        }));
-                    }
-                }
-
-                layer.appendChild(group);
-            });
-
-            // Cadres rouges dessinés en dernier : ils restent visibles
-            // même sous un autre élément.
-            elements.filter(conflicting).forEach(item => {
-                layer.appendChild(svgElement('rect', {
-                    class: 'garden-conflict',
-                    x: item.x,
-                    y: item.y,
-                    width: item.w,
-                    height: item.h
-                }));
-            });
-
-            const selected = find(selectedId);
-
-            rotateButton.disabled =
-                !selected || selected.type !== 'bed';
-
-            deleteButton.disabled =
-                !selected || selected.type !== 'aisle';
-        }
-
-        let saveTimer = null;
-
-        function save() {
-            clearTimeout(saveTimer);
-
-            saveTimer = setTimeout(async () => {
-                status.textContent = 'Enregistrement…';
-
-                try {
-                    const response = await fetch(
-                        '/api/plan-parcelles/save',
-                        {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({
-                                token,
-                                plot_id: plotId,
-                                elements
-                            })
-                        }
-                    );
-
-                    const result = await response.json();
-
-                    if (!result.ok) {
-                        status.textContent =
-                            'Erreur : ' + result.error;
-                        return;
-                    }
-
-                    const count = elements.filter(conflicting).length;
-
-                    status.textContent = count
-                        ? `Plan enregistré. ${count} élément(s) encadré(s) en rouge.`
-                        : 'Plan enregistré.';
-                } catch (error) {
-                    status.textContent =
-                        'Erreur de sauvegarde : ' + error.message;
-                }
-            }, 300);
-        }
-
-        function select(id) {
-            selectedId = id;
-            const item = find(id);
-
-            status.textContent = item
-                ? item.name + ' sélectionné.'
-                : 'Aucune sélection.';
-
-            render();
+            return p.matrixTransform(svg.getScreenCTM().inverse());
         }
 
         svg.addEventListener('pointerdown', event => {
-            const group = event.target.closest('.garden-object');
-
-            if (!group) return;
-
+            active = api;
+            const g = event.target.closest('.garden-object');
+            if (!g) return;
             event.preventDefault();
-
-            const id = group.dataset.id;
-            const item = find(id);
-
-            if (!item) return;
-
-            select(id);
-
+            document.activeElement?.blur();
+            selectedId = g.dataset.id;
             const p = point(event);
-
-            interaction = {
-                id,
-                mode: event.target.classList.contains(
-                    'resize-handle'
-                ) ? 'resize' : 'move',
-                startX: p.x,
-                startY: p.y,
-                original: {...item},
-                moved: false
-            };
-
+            drag = {p, original: {...find(selectedId)}, moved: false,
+                resize: event.target.classList.contains('resize-handle')};
             svg.setPointerCapture(event.pointerId);
+            status.textContent = drag.original.name + ' sélectionné.';
+            render();
         });
 
         svg.addEventListener('pointermove', event => {
-            if (!interaction) return;
-
+            if (!drag) return;
             const p = point(event);
-            const state = interaction;
-            const item = find(state.id);
-
-            if (!item) return;
-
-            const dx = p.x - state.startX;
-            const dy = p.y - state.startY;
-
-            const candidate = {...state.original};
-
-            if (state.mode === 'move') {
-                candidate.x += dx;
-                candidate.y += dy;
+            const dx = p.x - drag.p.x, dy = p.y - drag.p.y;
+            if (!drag.moved && Math.hypot(dx, dy) < STEP / 2) return;
+            drag.moved = true;
+            const item = find(selectedId), o = drag.original;
+            if (drag.resize) {
+                item.w = Math.max(STEP, snap(o.w + dx));
+                item.h = Math.max(STEP, snap(o.h + dy));
             } else {
-                candidate.w += dx;
-                candidate.h += dy;
+                item.x = snap(o.x + dx);
+                item.y = snap(o.y + dy);
             }
-
-            if (state.mode === 'resize') {
-                candidate.w = Math.max(0.1, candidate.w);
-                candidate.h = Math.max(0.1, candidate.h);
-            }
-
-            Object.assign(item, candidate);
-            state.moved = true;
+            status.textContent = `${item.name} : X ${item.x.toFixed(2)} m, `
+                + `Y ${item.y.toFixed(2)} m`;
             render();
         });
 
-        function finishInteraction() {
-            if (!interaction) return;
-
-            const moved = interaction.moved;
-            interaction = null;
+        function finish() {
+            if (!drag) return;
+            const moved = drag.moved;
+            drag = null;
             render();
             if (moved) save();
         }
+        svg.addEventListener('pointerup', finish);
+        svg.addEventListener('pointercancel', finish);
 
-        svg.addEventListener('pointerup', finishInteraction);
-        svg.addEventListener('pointercancel', finishInteraction);
+        inputs.forEach(input => input.addEventListener('change', () => {
+            const item = find(selectedId), key = input.dataset.field;
+            let value = cm(Number(input.value.replace(',', '.')));
+            if (!item || input.value === '' || !Number.isFinite(value)) return;
+            if (key === 'w' || key === 'h') value = Math.max(.01, value);
+            item[key] = value;
+            changed();
+        }));
 
-        rotateButton.addEventListener('click', () => {
-            const item = find(selectedId);
-
-            if (!item || item.type !== 'bed') return;
-
-            const candidate = {
-                ...item,
-                w: item.h,
-                h: item.w,
-                orientation:
-                    item.orientation === 'horizontal'
-                    ? 'vertical' : 'horizontal'
-            };
-
-            Object.assign(item, candidate);
-            render();
-            save();
-        });
-
-        addButton.addEventListener('click', () => {
-            const aisle = {
-                // randomUUID n'existe pas en HTTP hors localhost.
+        function addAisle(source) {
+            const aisle = {...source, type: 'aisle', orientation: 'horizontal',
                 id: 'aisle-' + Date.now().toString(36) +
-                    Math.random().toString(36).slice(2, 8),
-                type: 'aisle',
-                name: 'Allée',
-                x: 0,
-                y: 0,
-                w: Math.min(1, length),
-                h: Math.min(0.4, width),
-                orientation: 'horizontal'
-            };
-
-            // Premier emplacement libre, sinon en (0, 0).
-            let position = null;
-
-            for (
-                let y = 0;
-                y + aisle.h <= width + 0.001 && !position;
-                y = Math.round((y + 0.1) * 100) / 100
-            ) {
-                for (
-                    let x = 0;
-                    x + aisle.w <= length + 0.001;
-                    x = Math.round((x + 0.1) * 100) / 100
-                ) {
-                    const candidate = {...aisle, x, y};
-
-                    if (!elements.some(other => overlap(candidate, other))) {
-                        position = {x, y};
-                        break;
-                    }
-                }
-            }
-
-            if (position) Object.assign(aisle, position);
+                    Math.random().toString(36).slice(2, 8)};
             elements.push(aisle);
+            selectedId = aisle.id;
+            changed();
+        }
 
-            select(aisle.id);
-            save();
-        });
+        const api = {
+            copy() {
+                const item = find(selectedId);
+                if (item?.type !== 'aisle') return false;
+                clipboard = {...item};
+                status.textContent = 'Allée copiée.';
+                window.dispatchEvent(new Event('garden-copied'));
+                return true;
+            },
+            paste() {
+                if (!isPlot || !clipboard) return false;
+                let {x, y} = clipboard;
+                while (elements.some(e => e.x === x && e.y === y)) {
+                    x = cm(x + .2);
+                    y = cm(y + .2);
+                }
+                addAisle({...clipboard, x, y});
+                return true;
+            }
+        };
 
-        deleteButton.addEventListener('click', () => {
-            const item = find(selectedId);
+        editor.querySelectorAll('.garden-zoom').forEach(b =>
+            b.addEventListener('click', () => {
+                zoom = Math.min(8, Math.max(.4, zoom * Number(b.dataset.factor)));
+                window.dispatchEvent(new Event('garden-zoom'));
+            }));
+        window.addEventListener('garden-zoom', size);
+        new ResizeObserver(size).observe(scroll);
 
-            if (!item || item.type !== 'aisle') return;
-
-            elements = elements.filter(
-                element => String(element.id) !== String(selectedId)
-            );
-
-            selectedId = null;
-            render();
-            save();
-        });
-
+        if (isPlot) {
+            window.addEventListener('garden-copied', render);
+            q('.garden-add').addEventListener('click', () => addAisle({
+                name: 'Allée', x: 0, y: 0,
+                w: Math.min(1, length), h: Math.min(.4, width)}));
+            q('.garden-copy').addEventListener('click', api.copy);
+            q('.garden-paste').addEventListener('click', api.paste);
+            q('.garden-delete').addEventListener('click', () => {
+                elements = elements.filter(e => String(e.id) !== String(selectedId));
+                selectedId = null;
+                changed();
+            });
+            q('.garden-rotate').addEventListener('click', () => {
+                const item = find(selectedId);
+                if (item?.type !== 'bed') return;
+                [item.w, item.h] = [item.h, item.w];
+                item.orientation = item.orientation === 'horizontal'
+                    ? 'vertical' : 'horizontal';
+                changed();
+            });
+        } else {
+            window.addEventListener('garden-changed', event => {
+                const item = find(event.detail.plotId);
+                if (item) item.children = event.detail.elements.map(e => ({...e}));
+                render();
+            });
+        }
         render();
+    }
+
+    document.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || !active ||
+                event.target.matches('input, textarea')) return;
+        const key = event.key.toLowerCase();
+        if ((key === 'c' && active.copy()) || (key === 'v' && active.paste()))
+            event.preventDefault();
     });
-}
 
-// Initialise les éditeurs déjà présents.
-initializeGardenEditors();
-
-// Surveille les ajouts ultérieurs effectués par NiceGUI.
-const gardenObserver = new MutationObserver(() => {
-    initializeGardenEditors();
-});
-
-gardenObserver.observe(document.body, {
-    childList: true,
-    subtree: true
-});
+    const scan = () => document.querySelectorAll(
+        '.garden-editor:not([data-initialized])').forEach(init);
+    scan();
+    new MutationObserver(scan).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
 """
@@ -1111,11 +1022,36 @@ GARDEN_STYLE = """
     font-weight: 600;
 }
 
+.garden-scroll {
+    width: 100%;
+    overflow: auto;
+    max-height: 80vh;
+}
+
+.garden-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13px;
+}
+
+.garden-fields input {
+    width: 80px;
+    padding: 3px;
+    border: 1px solid #888;
+    border-radius: 4px;
+}
+
+.garden-selected {
+    fill: none;
+    stroke: #172b4d;
+    stroke-width: 2px;
+    stroke-dasharray: 6 4;
+    vector-effect: non-scaling-stroke;
+}
+
 .garden-svg {
     display: block;
-    width: 100%;
-    height: auto;
-    max-height: 75vh;
     background: #f3f3ee;
     border: 1px solid #ccc;
     touch-action: none;
@@ -1158,30 +1094,6 @@ GARDEN_STYLE = """
     font-size: 13px;
 }
 
-.garden-legend {
-    display: flex;
-    gap: 18px;
-    flex-wrap: wrap;
-    padding: 12px 0;
-    font-size: 13px;
-}
-
-.garden-legend i {
-    display: inline-block;
-    width: 15px;
-    height: 12px;
-    margin-right: 5px;
-    border: 1px solid #53634d;
-    vertical-align: middle;
-}
-
-.legend-bed {
-    background: #a9d18e;
-}
-
-.legend-aisle {
-    background: #c9c9c9;
-}
 </style>
 """
 
@@ -1257,6 +1169,11 @@ def render():
                 ui.label("Aucune parcelle enregistrée.")
                 return
 
+            # Longueur de référence : la même échelle pour toutes les parcelles.
+            ref = 1.1 * max(
+                positive_number(p["bed_length"], 1.0) for p in parents)
+            overview = ui.column().classes("w-full")
+
             for plot in parents:
                 plot_id = plot["location_id"]
 
@@ -1311,7 +1228,7 @@ def render():
                         ).classes("text-warning")
                     else:
                         ui.html(
-                            make_svg(plot, elements),
+                            make_svg(plot, elements, ref),
                             sanitize=False,
                         ).classes("w-full")
 
@@ -1355,6 +1272,21 @@ def render():
                         on_click=lambda p=plot:
                             confirm_delete(p, refresh),
                     ).props("outline")
+
+            # Remplie après les parcelles, pour montrer leurs planches à jour.
+            items = prepare_global(parents, data)
+
+            if items:
+                save_json(data)
+                with overview, ui.card().classes("w-full"):
+                    ui.label("Vue d'ensemble").classes("text-h6")
+                    ui.html(
+                        make_svg(
+                            {"location_id": "global", "bed_length": 0,
+                             "bed_width": 0},
+                            items, ref, mode="global"),
+                        sanitize=False,
+                    ).classes("w-full")
 
     # Le style et le script sont ajoutés au document,
     # et non à l'intérieur d'un composant ui.html().

@@ -30,3 +30,11 @@ async def test_settings_tab_opens_the_editor(user, db, tmp_path, monkeypatch):
     await user.should_see("Ouvrir l'éditeur de parcelles")
     user.find("Ouvrir l'éditeur de parcelles").click()
     await user.should_see("Ajouter une parcelle")
+
+
+def test_global_view_keeps_positions_and_places_new_plots_below():
+    plots = [{"location_id": i, "name": f"G{i}", "bed_length": 4, "bed_width": 3} for i in (1, 2)]
+    data = {"parcelles": {"1": {"global": {"x": -2.0, "y": 1.0}, "elements": []}}}
+    first, second = vpp.prepare_global(plots, data)
+    assert (first["x"], first["y"]) == (-2.0, 1.0)
+    assert (second["x"], second["y"]) == (0, 5)
