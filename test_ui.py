@@ -150,14 +150,11 @@ async def test_clicking_parcel_series_opens_series_editor(user: User, db):
 async def test_parcel_calendar_position_persists_after_navigation(user: User, db):
     await user.open("/parcellaire")
     user.find(marker="parcel-year-next").click()
-    user.find(marker="parcel-season-next").click()
-    selected_position = next(
-        label.text for label in user.find(kind=ui.label).elements
-        if " · " in label.text and label.text.split(" · ", 1)[0].isdigit())
+    selected_year = next(iter(user.find(marker="parcel-year-label").elements)).text
 
     await user.open("/recoltes")
     await user.open("/parcellaire")
-    assert selected_position in [label.text for label in user.find(kind=ui.label).elements]
+    assert next(iter(user.find(marker="parcel-year-label").elements)).text == selected_year
 
 
 async def test_parcel_page_shows_variety_images(user: User, db, monkeypatch):
@@ -935,21 +932,10 @@ async def test_market_prices_moved_to_settings(user: User, db):
     await user.should_see("Prix de vente saisis dans DBGarden")
 
 
-async def test_parcel_season_only_shades_and_never_filters(user: User, db):
+async def test_parcel_has_no_season_selector_and_has_occupation_strips(user: User, db):
     await user.open("/parcellaire")
-    bars = lambda: len(user.find(marker="parcel-table-calendar-bar").elements)
-    shaded = lambda: sum("season-shade" in e.content
-                         for e in user.find(marker="parcel-table-calendar-header").elements)
-    n = bars()
-    assert n > 0 and shaded() == 1
-    def season_label():
-        return next(l.text for l in user.find(kind=ui.label).elements
-                    if " · " in l.text and l.text.split(" · ", 1)[0].isdigit())
-    for _ in range(4):                          # on reste dans la même année (jamais de passage d'année)
-        last = season_label().endswith("Automne")
-        user.find(marker="parcel-season-prev" if last else "parcel-season-next").click()
-        assert bars() == n                      # même contenu quelle que soit la saison
-        assert shaded() == 1
+    await user.should_not_see(marker="parcel-season-next")
+    assert len(user.find(marker="parcel-occupation-strip").elements) > 0
 
 
 async def test_plan_labels_and_bars_scroll_together(user: User, db):

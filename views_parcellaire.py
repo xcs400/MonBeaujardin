@@ -17,12 +17,10 @@ from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_
 from variety_images import ImageCatalog, ImageMappingError
 
 PARCEL_LABEL_WIDTH = 168
-PARCEL_OCC_WIDTH = 96          # petite colonne « Occupation » entre les libellés et le calendrier
 TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
 OCC_STRIP_HEIGHT = 12           # barre « % d'occupation » en bas de chaque planche
-SEASONS = ("Hiver", "Printemps", "Été", "Automne")
 PARCEL_PRINT_CSS = """
 .parcel-print-title { display: none; }
 @media print {
@@ -36,17 +34,6 @@ PARCEL_PRINT_CSS = """
   .parcel-unplaced-panel { display: none !important; }
 }
 """
-
-
-def _season_for(store, year: int) -> int:
-    today = date.today()
-    if today.year == year:
-        current = (today.month - 1) // 3
-        if store.plantings_to_place(year, current, include_placed=True):
-            return current
-    counts = [len(store.plantings_to_place(year, season, include_placed=True))
-              for season in range(4)]
-    return max(range(4), key=lambda index: (counts[index], index))
 
 
 def render() -> None:
@@ -65,18 +52,8 @@ def render() -> None:
                 raise ValueError
         except (TypeError, ValueError):
             year = default_year
-        if saved_position.get("season") is None:
-            season = _season_for(store, year)
-        else:
-            try:
-                season = int(saved_position["season"])
-                if season not in range(4):
-                    raise ValueError
-            except (TypeError, ValueError):
-                season = _season_for(store, year)
         view = {
             "year": year,
-            "season": season,
             "search": "",
             "show_plantings": True,
             "edit": False,
@@ -92,7 +69,6 @@ def render() -> None:
         def save_calendar_position() -> None:
             app.storage.user["parcellaire_calendar"] = {
                 "year": view["year"],
-                "season": view["season"],
             }
 
         with ui.tabs(value=selected_tab).classes("hidden") as tabs:
@@ -104,14 +80,12 @@ def render() -> None:
                 @ui.refreshable
                 def parcel_content():
                     ui.label(
-                        f"Parcellaire — {view['year']} · {SEASONS[view['season']]}"
+                        f"Parcellaire — {view['year']}"
                     ).classes("parcel-print-title")
                     rows = store.location_tree()
                     occupations = store.location_occupations()
                     # Le tableau montre toute l'année ; la saison choisie n'est qu'une bande grisée.
                     yearly = store.location_occupations(view["year"])
-                    seasonal = store.location_occupations(view["year"], view["season"])  # « m libres »
-                    shade = parcel_logic.season_shade(view["year"], view["season"])
                     plantings = store.plantings_to_place(view["year"], None, view["search"])
                     alerts = store.location_alerts(view["year"])
                     catalog = ImageCatalog()
@@ -151,7 +125,7 @@ def render() -> None:
                             with ui.row().classes(
                                     "no-wrap items-start gap-0 border-b border-grey-3"
                             ).style(
-                                f"min-width:{PARCEL_LABEL_WIDTH + PARCEL_OCC_WIDTH + TIMELINE_WIDTH}px"
+                                f"min-width:{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px"
                             ):
                                 with ui.element("div").classes(
                                         "shrink-0 flex items-end px-2"
@@ -160,15 +134,8 @@ def render() -> None:
                                     f"height:{parcel_logic.PARCEL_CALENDAR_HEADER_HEIGHT}px"
                                 ):
                                     ui.label("Emplacement").classes("text-xs text-grey-7")
-                                with ui.element("div").classes(
-                                        "shrink-0 flex items-end px-1"
-                                ).style(
-                                    f"width:{PARCEL_OCC_WIDTH}px;"
-                                    f"height:{parcel_logic.PARCEL_CALENDAR_HEADER_HEIGHT}px"
-                                ):
-                                    ui.label("Occupation").classes("text-xs text-grey-7")
                                 ui.html(parcel_logic.build_parcel_calendar_header_svg(
-                                    view["year"], TIMELINE_WIDTH, shade
+                                    view["year"], TIMELINE_WIDTH
                                 ), sanitize=False).mark("parcel-table-calendar-header")
 
                             for row in rows:
@@ -188,12 +155,12 @@ def render() -> None:
                                     "border-b border-grey-3 gap-0"
                                 ).style(
                                     f"height:{line_height}px;min-width:"
-                                    f"{PARCEL_LABEL_WIDTH + PARCEL_OCC_WIDTH + TIMELINE_WIDTH}px;background:{background}"
+                                    f"{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px;background:{background}"
                                 )
                                 line.on("click", lambda e, lid=location_id: select_location(lid))
                                 with line:
                                     with ui.row().classes(
-                                            "shrink-0 items-center no-wrap gap-1 px-2"
+                                            "relative shrink-0 items-center no-wrap gap-1 px-2"
                                     ).style(
                                         f"width:{PARCEL_LABEL_WIDTH}px;padding-left:{indent + 8}px"
                                     ):
@@ -206,6 +173,17 @@ def render() -> None:
                                         if row.get("area") is not None and not is_leaf:
                                             ui.label(f"{fr_num(row['area'], 1)} m²").classes(
                                                 "text-xs text-grey-7")
+                                        warning = alerts_by_location.get(location_id, [])
+                                        if warning:
+                                            ui.icon("warning", color="negative").tooltip(
+                                                "\n".join(warning))
+                                        if has_strip:                # intitulé de la bande d'occupation
+                                            ui.label("Occupation (année)").classes(
+                                                "absolute text-grey-7 px-2").style(
+                                                f"left:0;bottom:1px;width:{PARCEL_LABEL_WIDTH}px;"
+                                                f"height:{OCC_STRIP_HEIGHT}px;line-height:{OCC_STRIP_HEIGHT}px;"
+                                                "font-size:10px;background:#eceff1;"
+                                                "border-top:1px dashed #90a4ae")
                                         if view["picked"] is not None:
                                             disable_here = not _has_room(
                                                 rows, occupations, location_id, view["picked"], False)
@@ -221,30 +199,13 @@ def render() -> None:
                                             ).props("dense flat round size=sm").tooltip(
                                                 "Pas de place" if disable_follow else "Placer ici et suivants"
                                             ).set_enabled(not disable_follow)
-                                    with ui.row().classes(
-                                            "shrink-0 items-center no-wrap gap-1 px-1 overflow-hidden"
-                                    ).style(f"width:{PARCEL_OCC_WIDTH}px"):
-                                        free = row.get("bed_length")
-                                        if is_leaf and free is not None:
-                                            season_start, season_end = parcel_logic.season_range(
-                                                view["year"], view["season"])
-                                            free_now = parcel_logic.free_length(
-                                                rows, seasonal, location_id, season_start, season_end)
-                                            ui.label("complet" if free_now <= 0 else
-                                                     f"{fr_num(free_now, 1)} m libres"
-                                                     ).classes("text-xs text-grey-7 truncate").tooltip(
-                                                f"Place libre sur la saison grisée ({SEASONS[view['season']]})")
-                                        warning = alerts_by_location.get(location_id, [])
-                                        if warning:
-                                            ui.icon("warning", color="negative").tooltip(
-                                                "\n".join(warning))
                                     with ui.element("div").classes(
                                             "relative shrink-0 overflow-hidden"
                                     ).style(
                                         f"width:{TIMELINE_WIDTH}px;height:{line_height}px"
                                     ).mark("parcel-table-calendar-row"):
                                         ui.html(parcel_logic.build_parcel_calendar_row_grid_svg(
-                                            view["year"], TIMELINE_WIDTH, line_height, shade
+                                            view["year"], TIMELINE_WIDTH, line_height
                                         ), sanitize=False).classes(
                                             "absolute inset-0 pointer-events-none")
                                         for slot, item in enumerate(line_items):
@@ -284,7 +245,8 @@ def render() -> None:
                                                 view["year"], TIMELINE_WIDTH, OCC_STRIP_HEIGHT, segments),
                                                 sanitize=False).classes("absolute").style(
                                                 f"left:0;bottom:1px;width:{TIMELINE_WIDTH}px;"
-                                                f"height:{OCC_STRIP_HEIGHT}px;z-index:1"
+                                                f"height:{OCC_STRIP_HEIGHT}px;z-index:1;"
+                                                "border-top:1px dashed #90a4ae;background:#eceff1"
                                             ).mark("parcel-occupation-strip")
                             if not rows:
                                 ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
@@ -350,20 +312,7 @@ def render() -> None:
                 def set_year(delta: int) -> None:
                     view["year"] += delta
                     save_calendar_position()
-                    year_label.set_text(f"{view['year']} · {SEASONS[view['season']]}")
-                    parcel_content.refresh()
-
-                def set_season(delta: int) -> None:
-                    season = view["season"] + delta
-                    if season < 0:
-                        view["year"] -= 1
-                        season = 3
-                    elif season > 3:
-                        view["year"] += 1
-                        season = 0
-                    view["season"] = season
-                    save_calendar_position()
-                    year_label.set_text(f"{view['year']} · {SEASONS[season]}")
+                    year_label.set_text(str(view["year"]))
                     parcel_content.refresh()
 
                 def search_changed(event) -> None:
@@ -551,12 +500,8 @@ def render() -> None:
                     ui.space()
                     ui.button("«", on_click=lambda: set_year(-1)).props(
                         "flat dense").mark("parcel-year-prev")
-                    ui.button("‹", on_click=lambda: set_season(-1)).props(
-                        "flat dense").mark("parcel-season-prev")
-                    year_label = ui.label(
-                        f"{view['year']} · {SEASONS[view['season']]}").classes("min-w-36 text-center")
-                    ui.button("›", on_click=lambda: set_season(1)).props(
-                        "flat dense").mark("parcel-season-next")
+                    year_label = ui.label(str(view["year"])).classes(
+                        "min-w-20 text-center").mark("parcel-year-label")
                     ui.button("»", on_click=lambda: set_year(1)).props(
                         "flat dense").mark("parcel-year-next")
                     ui.button(
