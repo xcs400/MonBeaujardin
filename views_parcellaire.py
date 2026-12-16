@@ -148,8 +148,8 @@ def render() -> None:
                                 line_height = max(
                                     34, len(line_items) * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP) + 4)
                                 has_strip = is_leaf and row.get("bed_length") is not None
-                                if has_strip:                      # place pour la barre d'occupation
-                                    line_height += OCC_STRIP_HEIGHT + 3
+                                strip_offset = OCC_STRIP_HEIGHT + 3 if has_strip else 0
+                                line_height += strip_offset          # bande d'occupation = en-tête de ligne
                                 line = ui.row().classes(
                                     "parcel-calendar-row w-full items-stretch no-wrap "
                                     "border-b border-grey-3 gap-0"
@@ -181,10 +181,10 @@ def render() -> None:
                                         if has_strip:                # intitulé de la bande d'occupation
                                             ui.label("Occupation (année)").classes(
                                                 "absolute text-grey-7 px-2").style(
-                                                f"left:0;bottom:1px;width:{PARCEL_LABEL_WIDTH}px;"
+                                                f"left:0;top:1px;width:{PARCEL_LABEL_WIDTH}px;"
                                                 f"height:{OCC_STRIP_HEIGHT}px;line-height:{OCC_STRIP_HEIGHT}px;"
                                                 "font-size:10px;background:#eceff1;"
-                                                "border-top:1px dashed #90a4ae")
+                                                "border-bottom:1px dashed #90a4ae")
                                         if view["picked"] is not None:
                                             disable_here = not _has_room(
                                                 rows, occupations, location_id, view["picked"], False)
@@ -225,7 +225,8 @@ def render() -> None:
                                                 "absolute flex items-center gap-1 overflow-hidden "
                                                 "whitespace-nowrap rounded px-1 text-white cursor-pointer"
                                             ).style(
-                                                f"left:{left:.2f}px;top:{2 + slot * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP)}px;"
+                                                f"left:{left:.2f}px;"
+                                                f"top:{2 + strip_offset + slot * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP)}px;"
                                                 f"width:{bar_width:.2f}px;height:{TIMELINE_BAR_HEIGHT}px;"
                                                 f"background:{color};z-index:1;font-size:10px;line-height:12px"
                                             ).mark("parcel-table-calendar-bar")
@@ -245,15 +246,15 @@ def render() -> None:
                                             ui.html(parcel_logic.build_occupation_strip_svg(
                                                 view["year"], TIMELINE_WIDTH, OCC_STRIP_HEIGHT, segments),
                                                 sanitize=False).classes("absolute").style(
-                                                f"left:0;bottom:1px;width:{TIMELINE_WIDTH}px;"
+                                                f"left:0;top:1px;width:{TIMELINE_WIDTH}px;"
                                                 f"height:{OCC_STRIP_HEIGHT}px;z-index:1;"
-                                                "border-top:1px dashed #90a4ae;background:#eceff1"
+                                                "border-bottom:1px dashed #90a4ae;background:#eceff1"
                                             ).mark("parcel-occupation-strip")
                             if not rows:
                                 ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
                             else:
-                                ui.label("Barre du bas de chaque planche : taux d'occupation sur toute l'année "
-                                         "(gris sous 100 %, rouge hachuré à 100 % et plus).").classes(
+                                ui.label("Bande en haut de chaque planche : taux d'occupation sur toute l'année "
+                                         "(gris jusqu'à 100 %, rouge hachuré au-delà).").classes(
                                     "text-caption text-grey-7 no-print")
 
                         if view["show_plantings"]:

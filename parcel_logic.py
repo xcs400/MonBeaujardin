@@ -415,7 +415,7 @@ def occupation_profile(rows: list[dict], occupations: list[dict], location_id: i
 
 
 def build_occupation_strip_svg(year: int, width: int, height: int, segments: list[dict]) -> str:
-    """Barre d'occupation d'une planche : gris en dessous de 100 %, rouge hachuré à 100 % et plus.
+    """Barre d'occupation d'une planche : gris jusqu'à 100 % (planche pleine encore valide), rouge hachuré au-delà.
 
     Le hachuré (barres obliques) évite de confondre la bande avec les barres de séries pleines."""
     year_start = date(int(year), 1, 1)
@@ -430,11 +430,11 @@ def build_occupation_strip_svg(year: int, width: int, height: int, segments: lis
         x = (seg["start"] - year_start).days / days * width
         w = ((seg["end"] - seg["start"]).days + 1) / days * width
         percent = seg["percent"]
-        full = percent >= 99.9999
+        full = percent > 100.0001
         label = f"{percent:.0f} %"
         title = (f"{seg['start']:%d/%m} → {seg['end']:%d/%m} : {label} "
                  f"({seg['total']:g} m sur {seg['bed_length']:g} m)"
-                 + (" — PLANCHE PLEINE OU SUROCCUPÉE" if full else ""))
+                 + (" — SUROCCUPATION" if full else ""))
         parts.append(f'<rect x="{x:.2f}" y="0" width="{max(w, 1):.2f}" height="{height}" '
                      f'fill="{"url(#occ-hatch)" if full else "#9e9e9e"}" stroke="#fff" '
                      f'stroke-width="0.5"><title>{title}</title></rect>')
