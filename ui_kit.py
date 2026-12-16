@@ -291,11 +291,16 @@ def about() -> None:
     with ui.dialog() as dlg, ui.card().classes("w-96"):
         ui.label("MonBeauJardin – saisie et suivi").classes("text-xl font-bold")
         ui.markdown(
-            "Interface compatible avec les bases du logiciel libre "
-            "portage et adaptation de [Qrop](https://qrop.frama.io/) (André Hoarau).\n\n"
-            "Lit et écrit directement le fichier Qrop, sans modifier son schéma. "
-            "Une sauvegarde est faite avant la première écriture de chaque session.\n\n"
-            "Raccourcis : **Ctrl** ou **Alt** + 1 à 5 (vues), + 0 (paramètres).")
+            "Application de gestion de potager : planifie les cultures, suis les tâches et "
+            "les récoltes, et analyse tes résultats.\n\n"
+            "- **Plan de culture** : séries, dates calculées, quantités\n"
+            "- **Tâches** : liste et calendrier, avec notes\n"
+            "- **Parcellaire et assolement** : plan des planches, rotations\n"
+            "- **Récoltes** : saisie et suivi des quantités\n"
+            "- **Analyses** : cumuls, financier, rendement au m², évolution\n"
+            "- **Prix du marché** bio, comparés à tes prix de vente\n\n"
+            "Portage et adaptation du logiciel libre "
+            "[Qrop](https://qrop.frama.io/) (André Hoarau).")
         ui.button("Fermer", on_click=dlg.close).props("flat")
     dlg.on("hide", dlg.delete)
     dlg.open()
