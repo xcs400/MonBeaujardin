@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import secrets
 import sqlite3
 from pathlib import Path
@@ -20,15 +21,16 @@ from typing import Any
 from fastapi import Request
 from nicegui import app, ui
 
-from ui_kit import page_frame
+import appstate
 
 import html
 import json
 import secrets
 import sqlite3
 
-DB_PATH = Path(__file__).resolve().with_name("dbgarden.db")
-JSON_PATH = Path(__file__).resolve().with_name("plan_parcelles.json")
+# Sous Docker le code n'est pas modifiable : le plan est rangé dans /data.
+JSON_PATH = Path(os.environ.get(
+    "DBGARDEN_PLAN", Path(__file__).resolve().with_name("plan_parcelles.json")))
 API_PATH = "/api/plan-parcelles/save"
 
 _API_REGISTERED = False
@@ -39,8 +41,17 @@ _PAGE_TOKENS: set[str] = set()
 # SQLITE
 # ============================================================
 
-def connect_db():
-    db = sqlite3.connect(DB_PATH)
+def connect_db(write=False):
+    """Ouvre la base choisie dans les paramètres, comme le reste de l'application."""
+    store = appstate.STORE
+
+    if not store.available:
+        raise RuntimeError("Aucune base sélectionnée (Paramètres → Général).")
+
+    if write and store.read_only:
+        raise RuntimeError("Base en lecture seule.")
+
+    db = sqlite3.connect(store.path)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     return db
@@ -57,7 +68,7 @@ def get_locations():
 
 
 def create_location(name, length, width, parent_id=None):
-    with connect_db() as db:
+    with connect_db(write=True) as db:
         cursor = db.execute("""
             INSERT INTO location
                 (name, bed_length, bed_width, parent_id)
@@ -67,7 +78,7 @@ def create_location(name, length, width, parent_id=None):
 
 
 def update_location(location_id, name, length, width):
-    with connect_db() as db:
+    with connect_db(write=True) as db:
         db.execute("""
             UPDATE location
             SET name = ?, bed_length = ?, bed_width = ?
@@ -76,7 +87,7 @@ def update_location(location_id, name, length, width):
 
 
 def delete_location(location_id):
-    with connect_db() as db:
+    with connect_db(write=True) as db:
         db.execute(
             "DELETE FROM location WHERE location_id = ?",
             (location_id,),
@@ -790,6 +801,7 @@ GARDEN_SCRIPT = r"""
         }
 
         const api = {
+            editor,
             copy() {
                 const item = find(selectedId);
                 if (item?.type !== 'aisle') return false;
@@ -849,7 +861,7 @@ GARDEN_SCRIPT = r"""
     }
 
     document.addEventListener('keydown', event => {
-        if (!(event.ctrlKey || event.metaKey) || !active ||
+        if (!(event.ctrlKey || event.metaKey) || !active?.editor.isConnected ||
                 event.target.matches('input, textarea')) return;
         const key = event.key.toLowerCase();
         if ((key === 'c' && active.copy()) || (key === 'v' && active.paste()))
@@ -1102,20 +1114,15 @@ GARDEN_STYLE = """
 # PAGE
 # ============================================================
 
-def render():
+def panel():
+    """Construit l'éditeur dans le conteneur courant et renvoie son rafraîchissement.
+
+    À appeler pendant la construction de la page (les scripts y sont ajoutés) ;
+    le contenu n'est chargé qu'à l'appel de la fonction renvoyée.
+    """
     global _PAGE_TOKENS
 
     register_api()
-
-    try:
-        load_json()
-        get_locations()
-    except Exception as exc:
-        ui.label("Impossible de charger le plan.").classes(
-            "text-h6 text-negative"
-        )
-        ui.label(str(exc))
-        return
 
     token = secrets.token_urlsafe(32)
     _PAGE_TOKENS.add(token)
@@ -1124,13 +1131,7 @@ def render():
     if len(_PAGE_TOKENS) > 100:
         _PAGE_TOKENS = {token}
 
-    with page_frame("parametres"):
-        ui.button(
-            "Retour aux paramètres",
-            icon="arrow_back",
-            on_click=lambda: ui.navigate.to("/parametres"),
-        ).props("flat no-caps")
-        root = ui.column().classes("w-full")
+    root = ui.column().classes("w-full")
 
     def refresh():
         root.clear()
@@ -1292,8 +1293,6 @@ def render():
     # et non à l'intérieur d'un composant ui.html().
     ui.add_head_html(GARDEN_STYLE)
 
-    refresh()
-
     ui.add_body_html(
         f"""
         <script>
@@ -1303,6 +1302,8 @@ def render():
     )
 
     ui.add_body_html(GARDEN_SCRIPT)
+
+    return refresh
 
 
 def register_api():

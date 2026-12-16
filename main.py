@@ -24,7 +24,6 @@ import views_recoltes
 import views_plan
 import views_parcellaire
 import views_plan_parcelles
-
 from ui_kit import secured
 
 from variety_images import IMAGE_DIR
@@ -74,11 +73,6 @@ def taches() -> None:
 @secured
 def analyses() -> None:
     views_analyses.render()
-
-@ui.page("/parametres/plan-parcelles")
-@secured
-def plan_parcelles() -> None:
-    views_plan_parcelles.render()
 
     
 def main() -> None:

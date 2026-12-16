@@ -9,6 +9,7 @@ from urllib.parse import quote
 from nicegui import app, ui
 
 import appstate
+import views_plan_parcelles
 import auth
 from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGardenError, Store
 import views_analyses
@@ -232,6 +233,7 @@ def render() -> None:
             selected_tab = "Général"
 
         market = {"box": None, "built": False}
+        plan = {"refresh": None}
 
         def build_market() -> None:                 # construit à la première ouverture (lecture du cache RNM)
             if not market["built"] and market["box"] is not None:
@@ -243,6 +245,8 @@ def render() -> None:
             app.storage.user["settings_tab"] = event.value
             if event.value == "Prix du marché":
                 build_market()
+            if event.value == "Plan des parcelles" and plan["refresh"]:
+                plan["refresh"]()           # relu à chaque ouverture : positions à jour
 
         with ui.tabs(value=selected_tab, on_change=save_tab).classes(
                 "w-full").props("align=left") as tabs:
@@ -288,11 +292,9 @@ def render() -> None:
                         ui.label("Les analyses reconnaissent les unités « g » et « kg ».").classes(
                             "text-xs text-grey-7")
             with ui.tab_panel(t_plan):
-                with ui.card().classes("max-w-xl p-3"):
-                    ui.label("Place les planches et les allées sur le plan de chaque parcelle.")
-                    ui.button("Ouvrir l'éditeur de parcelles", icon="map",
-                              on_click=lambda: ui.navigate.to("/parametres/plan-parcelles")
-                              ).props("color=primary no-caps")
+                plan["refresh"] = views_plan_parcelles.panel()
+                if selected_tab == "Plan des parcelles":
+                    plan["refresh"]()
             with ui.tab_panel(t_market):
                 market["box"] = ui.column().classes("w-full gap-2")
                 if selected_tab == "Prix du marché":

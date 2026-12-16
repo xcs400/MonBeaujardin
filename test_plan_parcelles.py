@@ -27,8 +27,6 @@ async def test_settings_tab_opens_the_editor(user, db, tmp_path, monkeypatch):
     monkeypatch.setattr(vpp, "JSON_PATH", tmp_path / "plan.json")
     await user.open("/parametres")
     user.find("Plan des parcelles").click()
-    await user.should_see("Ouvrir l'éditeur de parcelles")
-    user.find("Ouvrir l'éditeur de parcelles").click()
     await user.should_see("Ajouter une parcelle")
 
 

@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DBGARDEN_IMAGE_DIR=/data/illustrations_potager \
     DBGARDEN_VARIETY_MAPPING=/data/variety_images.json \
     DBGARDEN_RNM_MAP=/data/rnm_mapping.json \
-    DBGARDEN_RNM_CACHE=/data/rnm_cache
+    DBGARDEN_RNM_CACHE=/data/rnm_cache \
+    DBGARDEN_PLAN=/data/plan_parcelles.json
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends gosu \
@@ -25,7 +26,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Tous les modules Python (les test_*.py et conftest.py sont exclus par .dockerignore) :
 # plus besoin de modifier cette ligne à chaque nouveau fichier .py.
-COPY --chown=app:app *.py variety_images.json rnm_mapping.json dbgarden.db /opt/dbgarden/
+COPY --chown=app:app *.py variety_images.json rnm_mapping.json plan_parcelles.json dbgarden.db /opt/dbgarden/
 COPY --chown=app:app illustrations_potager/ /opt/dbgarden/illustrations_potager/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
