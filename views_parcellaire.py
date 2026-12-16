@@ -17,6 +17,7 @@ from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_
 from variety_images import ImageCatalog, ImageMappingError
 
 PARCEL_LABEL_WIDTH = 168
+PARCEL_OCC_WIDTH = 96          # petite colonne « Occupation » entre les libellés et le calendrier
 TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
@@ -149,7 +150,7 @@ def render() -> None:
                             with ui.row().classes(
                                     "no-wrap items-start gap-0 border-b border-grey-3"
                             ).style(
-                                f"min-width:{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px"
+                                f"min-width:{PARCEL_LABEL_WIDTH + PARCEL_OCC_WIDTH + TIMELINE_WIDTH}px"
                             ):
                                 with ui.element("div").classes(
                                         "shrink-0 flex items-end px-2"
@@ -158,6 +159,13 @@ def render() -> None:
                                     f"height:{parcel_logic.PARCEL_CALENDAR_HEADER_HEIGHT}px"
                                 ):
                                     ui.label("Emplacement").classes("text-xs text-grey-7")
+                                with ui.element("div").classes(
+                                        "shrink-0 flex items-end px-1"
+                                ).style(
+                                    f"width:{PARCEL_OCC_WIDTH}px;"
+                                    f"height:{parcel_logic.PARCEL_CALENDAR_HEADER_HEIGHT}px"
+                                ):
+                                    ui.label("Occupation").classes("text-xs text-grey-7")
                                 ui.html(parcel_logic.build_parcel_calendar_header_svg(
                                     view["year"], TIMELINE_WIDTH, shade
                                 ), sanitize=False).mark("parcel-table-calendar-header")
@@ -176,7 +184,7 @@ def render() -> None:
                                     "border-b border-grey-3 gap-0"
                                 ).style(
                                     f"height:{line_height}px;min-width:"
-                                    f"{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px;background:{background}"
+                                    f"{PARCEL_LABEL_WIDTH + PARCEL_OCC_WIDTH + TIMELINE_WIDTH}px;background:{background}"
                                 )
                                 line.on("click", lambda e, lid=location_id: select_location(lid))
                                 with line:
@@ -194,6 +202,24 @@ def render() -> None:
                                         if row.get("area") is not None and not is_leaf:
                                             ui.label(f"{fr_num(row['area'], 1)} m²").classes(
                                                 "text-xs text-grey-7")
+                                        if view["picked"] is not None:
+                                            disable_here = not _has_room(
+                                                rows, occupations, location_id, view["picked"], False)
+                                            ui.button(icon="check",
+                                                on_click=lambda e, lid=location_id: assign(lid, False)
+                                            ).props("dense flat round size=sm").tooltip(
+                                                "Pas de place" if disable_here else "Placer ici"
+                                            ).set_enabled(not disable_here)
+                                            disable_follow = not _has_room(
+                                                rows, occupations, location_id, view["picked"], True)
+                                            ui.button(icon="playlist_add_check",
+                                                on_click=lambda e, lid=location_id: assign(lid, True)
+                                            ).props("dense flat round size=sm").tooltip(
+                                                "Pas de place" if disable_follow else "Placer ici et suivants"
+                                            ).set_enabled(not disable_follow)
+                                    with ui.row().classes(
+                                            "shrink-0 items-center no-wrap gap-1 px-1 overflow-hidden"
+                                    ).style(f"width:{PARCEL_OCC_WIDTH}px"):
                                         free = row.get("bed_length")
                                         if is_leaf and free is not None:
                                             season_start, season_end = parcel_logic.season_range(
@@ -202,31 +228,12 @@ def render() -> None:
                                                 rows, seasonal, location_id, season_start, season_end)
                                             ui.label("complet" if free_now <= 0 else
                                                      f"{fr_num(free_now, 1)} m libres"
-                                                     ).classes("text-xs text-grey-7 ml-auto").tooltip(
+                                                     ).classes("text-xs text-grey-7 truncate").tooltip(
                                                 f"Place libre sur la saison grisée ({SEASONS[view['season']]})")
                                         warning = alerts_by_location.get(location_id, [])
                                         if warning:
                                             ui.icon("warning", color="negative").tooltip(
                                                 "\n".join(warning))
-                                        ui.button(
-                                            icon="history",
-                                            on_click=lambda e, lid=location_id: show_history(lid)
-                                        ).props("flat round dense size=sm").tooltip("Historique")
-                                        if view["picked"] is not None:
-                                            disable_here = not _has_room(
-                                                rows, occupations, location_id, view["picked"], False)
-                                            ui.button("Placer ici",
-                                                on_click=lambda e, lid=location_id: assign(lid, False)
-                                            ).props("dense flat").tooltip(
-                                                "Pas de place" if disable_here else "Placer ici"
-                                            ).set_enabled(not disable_here)
-                                            disable_follow = not _has_room(
-                                                rows, occupations, location_id, view["picked"], True)
-                                            ui.button("Ici et suivants",
-                                                on_click=lambda e, lid=location_id: assign(lid, True)
-                                            ).props("dense flat").tooltip(
-                                                "Pas de place" if disable_follow else "Placer ici et suivants"
-                                            ).set_enabled(not disable_follow)
                                     with ui.element("div").classes(
                                             "relative shrink-0 overflow-hidden"
                                     ).style(
@@ -387,20 +394,6 @@ def render() -> None:
                     ui.notify("Série placée.", type="positive")
                     parcel_content.refresh()
                     rotation_content.refresh()
-
-                def show_history(location_id: int) -> None:
-                    history = store.location_history(location_id)
-                    with ui.dialog() as dialog, ui.card().classes("min-w-[400px]"):
-                        ui.label("Historique de l'emplacement").classes("text-lg font-bold")
-                        if not history:
-                            ui.label("Aucune série associée.")
-                        for item in history:
-                            ui.label(
-                                f"{item['planting_date'] or '—'} · {item['crop']} — "
-                                f"{item['variety']} · {item['location_name']}")
-                        ui.button("Fermer", on_click=dialog.close).props("flat")
-                    dialog.on("hide", dialog.delete)
-                    dialog.open()
 
                 def open_create(parent_ids: list[int | None]) -> None:
                     if not store.writable:
