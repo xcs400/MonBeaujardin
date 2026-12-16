@@ -715,7 +715,7 @@ def render() -> None:
     with page_frame("plan"):
         if not require_db():
             return
-        sort_options = ["espèce", "date de plantation", "date de récolte"]
+        sort_options = ["espèce", "date de plantation", "date de récolte", "parcelle"]
         saved_filters = app.storage.user.get("plan_filters", {})
         if not isinstance(saved_filters, dict):
             saved_filters = {}
@@ -866,25 +866,28 @@ def render() -> None:
                 shown.sort(key=lambda r: r.get("planting_date") or "")
             elif view["sort"] == "date de récolte":
                 shown.sort(key=lambda r: r.get("beg_harvest_date") or "")
+            elif view["sort"] == "parcelle":
+                shown = plan_logic.group_by_parcel(shown, store.planting_places())
             else:
                 shown.sort(key=lambda r: ((r.get("crop") or "").lower(),
                                           r.get("planting_date") or ""))
 
-            ui.label(f"{len(shown)} série(s)").classes("text-lg font-medium")
+            series = [r for r in shown if not r.get("separator")]
+            ui.label(f"{len(series)} série(s)").classes("text-lg font-medium")
             if not shown:
                 ui.label("Aucune série pour cette sélection.").classes("text-grey-7 p-4")
                 return
 
             if view["tab"] == "tableur":
                 render_sheet(
-                    shown, view["columns"], view["year"], lambda pid: open_dialog(pid),
+                    series, view["columns"], view["year"], lambda pid: open_dialog(pid),
                     view["copy_mode"], view["copy_selected_ids"], start_copy, cancel_copy,
                     selection_changed, duplicate_selected)
                 return
 
             catalog = ImageCatalog()
             image_by_variety = {}
-            for row in shown:
+            for row in series:
                 key = (row.get("crop") or "", row.get("variety") or "")
                 if key not in image_by_variety:
                     try:
@@ -909,9 +912,19 @@ def render() -> None:
             ).mark("plan-timeline-scroll"):
                 with ui.row().classes("no-wrap items-start gap-3").style(
                         "position:relative;width:max-content;min-width:100%"):
-                    with ui.column().classes("w-[160px] sm:w-[288px] shrink-0 gap-0"):
-                        ui.element("div").style(f"height:{plan_logic.HEADER_HEIGHT}px")
+                    with ui.column().classes("w-[232px] sm:w-[400px] shrink-0 gap-0"):
+                        with ui.row().classes("w-full no-wrap items-end gap-2 px-2 pb-1 "
+                                              "text-xs text-grey-7").style(
+                                f"height:{plan_logic.HEADER_HEIGHT}px"):
+                            ui.label("Culture").classes("flex-1")
+                            ui.label("Planche").classes("w-[64px] sm:w-[104px] shrink-0")
                         for row in shown:
+                            if row.get("separator"):
+                                ui.label(row["separator"]).classes(
+                                    "w-full px-2 font-bold truncate").style(
+                                    f"height:{ROW_HEIGHT}px;line-height:{ROW_HEIGHT}px;"
+                                    "background:#c9ddb8;color:#1b2a12")
+                                continue
                             line = ui.row().classes(
                                 "items-center px-2 cursor-pointer border-b border-grey-3 "
                                 "w-full no-wrap gap-2"
@@ -930,12 +943,17 @@ def render() -> None:
                                     "min-w-0 flex-1 truncate")
                                 ui.label(fr_num(row.get("length") or 0, 1) + " m").classes(
                                     "hidden sm:block text-grey-7 text-xs ml-auto")
+                                beds = row.get("emplacements") or "—"
+                                ui.label(beds).classes(
+                                    "w-[64px] sm:w-[104px] shrink-0 truncate text-xs text-grey-8"
+                                ).tooltip(beds)
                     svg_host = ui.html(svg, sanitize=False).classes("plan-svg-host")
                     with ui.element("div").style(
                             f"position:absolute;left:0;top:{plan_logic.HEADER_HEIGHT}px;width:100%;"
                             "pointer-events:none;z-index:3"):
                         for row in shown:
-                            image = image_by_variety[(row.get("crop") or "", row.get("variety") or "")]
+                            image = image_by_variety.get(
+                                (row.get("crop") or "", row.get("variety") or ""))
                             slot = ui.element("div").style(
                                 f"height:{ROW_HEIGHT}px;display:flex;align-items:center")
                             if image:

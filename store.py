@@ -623,6 +623,24 @@ class Store:
             """).fetchall()
         return [dict(r) for r in rows]
 
+    def planting_places(self) -> dict[int, list[tuple[str, str]]]:
+        """planting_id → [(nom de la parcelle principale, nom de la planche)]."""
+        with self.read() as con:
+            rows = con.execute("""
+                WITH RECURSIVE tree(location_id, name, root_name) AS (
+                    SELECT location_id, name, name FROM location WHERE parent_id IS NULL
+                    UNION ALL
+                    SELECT l.location_id, l.name, t.root_name
+                    FROM location l JOIN tree t ON l.parent_id=t.location_id
+                )
+                SELECT pl.planting_id, t.root_name, t.name
+                FROM planting_location pl JOIN tree t USING (location_id)
+            """).fetchall()
+        places: dict[int, list[tuple[str, str]]] = {}
+        for planting_id, parcel, bed in rows:
+            places.setdefault(planting_id, []).append((parcel, bed))
+        return places
+
     def location_rows(self) -> list[dict]:
         with self.read() as con:
             rows = con.execute("""

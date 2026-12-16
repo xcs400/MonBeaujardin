@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import calendar
 import html
+import re
 import math
 from datetime import date, timedelta
 
 
 HEADER_HEIGHT = 28   # hauteur de l'en-tête des mois (les libellés de gauche doivent la reprendre)
 DEFAULT_CROP_COLOR = "#66bb6a"
-LOCATION_LABEL_WIDTH = 160
 
 
 def _phase_color(color: str, phase: str) -> str:
@@ -180,23 +180,58 @@ def bar_segments(row: dict, year: int) -> list[dict]:
     return out
 
 
+def _natural(text: str) -> list:
+    """Clé de tri « humaine » : T1R2 avant T1R10."""
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", text.lower())]
+
+
+def group_by_parcel(rows: list[dict], places: dict[int, list[tuple[str, str]]]) -> list[dict]:
+    """Trie les séries par parcelle puis planche, avec une ligne séparatrice par parcelle.
+
+    `places` : planting_id → [(parcelle, planche)]. Une série à cheval sur plusieurs
+    parcelles apparaît une seule fois, dans la première.
+    """
+    def key(row):
+        found = places.get(row.get("planting_id"))
+        if not found:
+            return (1, [], "", [], row.get("planting_date") or "")
+        parcel, bed = min(found, key=lambda p: (_natural(p[0]), _natural(p[1])))
+        return (0, _natural(parcel), parcel, _natural(bed), row.get("planting_date") or "")
+
+    out, current = [], None
+    for row in sorted(rows, key=key):
+        parcel = key(row)[2]
+        if parcel != current:
+            current = parcel
+            if not parcel:
+                label = "Sans parcelle"
+            elif parcel.lower().startswith("parcelle"):
+                label = parcel
+            else:
+                label = f"Parcelle {parcel}"
+            out.append({"separator": label})
+        out.append(row)
+    return out
+
+
 def build_plan_svg(rows: list[dict], year: int, today: str,
                    width: int = 900, row_height: int = 22,
                    show_weeks: bool = True) -> str:
     header_h = HEADER_HEIGHT
     chart_width = width
-    total_width = chart_width + LOCATION_LABEL_WIDTH
+    total_width = chart_width
     height = header_h + len(rows) * row_height
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{total_width}" height="{height}" '
         f'viewBox="0 0 {total_width} {height}" role="img">',
     ]
     parts.extend(month_grid_svg(year, chart_width, height))
-    parts.append(f'<line x1="{chart_width}" y1="24" x2="{chart_width}" y2="{height}" '
-                 'stroke="#ddd"/>')
-    parts.append(f'<text x="{chart_width + 8}" y="18" font-size="11" fill="#555">Parcelle</text>')
     for i, row in enumerate(rows):
         y = header_h + i * row_height
+        if row.get("separator"):            # bande entre deux parcelles
+            parts.append(f'<rect class="plan-separator" x="0" y="{y}" width="{chart_width}" '
+                         f'height="{row_height}" fill="#c9ddb8"/>')
+            continue
         crop = str(row.get("crop") or "")
         variety = str(row.get("variety") or "")
         crop_color = str(row.get("crop_color") or DEFAULT_CROP_COLOR)
@@ -282,10 +317,6 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                     f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
                     f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
         parts.append("</g>")
-        location = html.escape(str(row.get("emplacements") or "—"))
-        parts.append(
-            f'<text x="{chart_width + 8}" y="{y + row_height // 2 + 4}" '
-            f'font-size="11" fill="#555">{location}</text>')
     try:
         today_date = date.fromisoformat(str(today).strip())
         if today_date.year == int(year):

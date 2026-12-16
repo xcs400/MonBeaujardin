@@ -74,14 +74,14 @@ def test_bar_segments_clipped_and_outside_year():
     assert plan_logic.bar_segments(_row(), 2025) == []
 
 
-def test_svg_uses_crop_color_and_appends_location():
+def test_svg_uses_crop_color_without_location_column():
     svg = plan_logic.build_plan_svg(
         [_row(crop_color="#804020", emplacements="P1 & P2")], 2022, "2022-01-01")
     assert 'stroke="#804020"' in svg                # pépinière : trait fin à la couleur de la culture
     assert 'fill="#804020"' in svg
     assert 'fill="#462312"' in svg
-    assert f'width="{900 + plan_logic.LOCATION_LABEL_WIDTH}"' in svg
-    assert ">P1 &amp; P2</text>" in svg
+    assert f'width="{900}"' in svg
+    assert "P1 &amp; P2" not in svg                     # la planche est affichée à côté du libellé
 
 
 def test_svg_months_today_and_leap_year():
@@ -160,3 +160,21 @@ def test_svg_draws_a_dot_on_the_nursery_line_at_repotting_date():
 def test_svg_ignores_repotting_outside_the_nursery_phase(repot_date):
     svg = plan_logic.build_plan_svg([_row(repot_date=repot_date)], 2022, "2022-01-01")
     assert "<circle" not in svg
+
+
+def test_group_by_parcel_adds_one_separator_per_parcel():
+    rows = [{"planting_id": i} for i in (1, 2, 3, 4)]
+    places = {1: [("Centre", "T1R10")], 2: [("Centre", "T1R2")], 3: [("Parcelle Bas", "B1")]}
+    out = plan_logic.group_by_parcel(rows, places)
+    assert [r.get("separator") or r["planting_id"] for r in out] == [
+        "Parcelle Centre", 2, 1, "Parcelle Bas", 3, "Sans parcelle", 4]
+
+
+async def test_plan_can_be_sorted_by_parcel(user, db):
+    from nicegui import ui
+    await user.open("/plan")
+    select = next(s for s in user.find(kind=ui.select).elements if "parcelle" in s.options)
+    select.set_value("parcelle")
+    await user.should_see("Parcelle ")
+    await user.should_see("34 série(s)")
+    await user.should_see("Planche")
