@@ -68,8 +68,7 @@ async def test_navigation_has_no_seeds_page(user: User, db):
 
 async def test_harvests_sidebar_has_no_cumul_entry(user: User, db):
     await user.open("/recoltes")
-    await user.should_see("Saisie")
-    await user.should_not_see(marker="harvest-tab-cumul")
+    await user.should_not_see(marker="harvest-tab-saisie")        # plus de sous-onglet : accès direct
     await user.should_not_see(marker="recoltes-cumul-subtab-financier")
 
 

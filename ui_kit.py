@@ -26,8 +26,6 @@ NAV_TABS = {
     "parcellaire": ("parcellaire_tab", None, "Parcellaire",
                     (("Parcellaire", "Parcellaire", "grid_view"),
                      ("Assolement", "Assolement", "yard"))),
-    "recoltes": ("harvest_tab", None, "saisie",
-                 (("saisie", "Saisie", "edit_note"),)),
     # Cumul et ses sous-pages sont directement dépliés sous « Analyses » (Prix du marché : Paramètres)
     "analyses": ("analysis_cumul_subtab", None, "cumul",
                  (("cumul", "Cumul", "summarize"),
@@ -246,8 +244,6 @@ def page_frame(active: str):
                             child.mark(f"tasks-tab-{tab}")
                         elif key == "plan":
                             child.mark(f"plan-tab-{tab}")
-                        elif key == "recoltes":
-                            child.mark(f"harvest-tab-{tab}")
                         elif key == "analyses":
                             child.mark(f"analyses-cumul-subtab-{tab}")
                         if key == active and tab == current_tab:

@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from urllib.parse import quote
 
-from nicegui import app, ui
+from nicegui import ui
 
 import appstate
 from qrop_db import UNIT_TO_BASE
@@ -66,7 +66,6 @@ def render() -> None:
             return
         years = store.harvest_years()
         this_year = date.today().year
-        app.storage.user["harvest_tab"] = "saisie"
         view = {"year": int(years[-1]) if years else this_year, "search": ""}
 
         @ui.refreshable
