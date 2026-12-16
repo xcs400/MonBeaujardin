@@ -415,34 +415,34 @@ def occupation_profile(rows: list[dict], occupations: list[dict], location_id: i
 
 
 def build_occupation_strip_svg(year: int, width: int, height: int, segments: list[dict]) -> str:
-    """Barre d'occupation d'une planche : vert jusqu'à 100 %, rouge au-delà (conflit)."""
+    """Barre d'occupation d'une planche : gris en dessous de 100 %, rouge hachuré à 100 % et plus.
+
+    Le hachuré (barres obliques) évite de confondre la bande avec les barres de séries pleines."""
     year_start = date(int(year), 1, 1)
     days = (date(int(year), 12, 31) - year_start).days + 1
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
              f'viewBox="0 0 {width} {height}">',
-             f'<rect x="0" y="0" width="{width}" height="{height}" fill="#f1f1f1"/>']
+             '<defs><pattern id="occ-hatch" width="6" height="6" patternUnits="userSpaceOnUse" '
+             'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ffebee"/>'
+             '<rect width="3" height="6" fill="#d32f2f"/></pattern></defs>',
+             f'<rect x="0" y="0" width="{width}" height="{height}" fill="#eceff1"/>']
     for seg in segments:
         x = (seg["start"] - year_start).days / days * width
         w = ((seg["end"] - seg["start"]).days + 1) / days * width
         percent = seg["percent"]
-        if percent > 100.0001:
-            fill = "#d32f2f"
-        elif percent >= 99.9999:
-            fill = "#2e7d32"
-        elif percent >= 60:
-            fill = "#66bb6a"
-        else:
-            fill = "#a5d6a7"
+        full = percent >= 99.9999
         label = f"{percent:.0f} %"
         title = (f"{seg['start']:%d/%m} → {seg['end']:%d/%m} : {label} "
                  f"({seg['total']:g} m sur {seg['bed_length']:g} m)"
-                 + (" — SUROCCUPATION" if percent > 100.0001 else ""))
+                 + (" — PLANCHE PLEINE OU SUROCCUPÉE" if full else ""))
         parts.append(f'<rect x="{x:.2f}" y="0" width="{max(w, 1):.2f}" height="{height}" '
-                     f'fill="{fill}" stroke="#fff" stroke-width="0.5"><title>{title}</title></rect>')
+                     f'fill="{"url(#occ-hatch)" if full else "#9e9e9e"}" stroke="#fff" '
+                     f'stroke-width="0.5"><title>{title}</title></rect>')
         if w >= 34:
+            style = ('fill="#b71c1c" stroke="#fff" stroke-width="2.5" paint-order="stroke" '
+                     'font-weight="bold"') if full else 'fill="#fff"'
             parts.append(f'<text x="{x + w / 2:.2f}" y="{height - 3}" text-anchor="middle" '
-                         f'font-size="9" fill="{"#fff" if percent >= 60 else "#1b5e20"}" '
-                         f'pointer-events="none">{label}</text>')
+                         f'font-size="9" {style} pointer-events="none">{label}</text>')
     parts.append("</svg>")
     return "".join(parts)
 

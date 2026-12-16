@@ -169,10 +169,11 @@ def render() -> None:
                                             cb.on_value_change(
                                                 lambda e, lid=location_id: toggle_checked(lid, e.value))
                                         ui.label(row["name"]).classes(
-                                            "font-medium cursor-pointer truncate min-w-[100px]")
-                                        if row.get("area") is not None and not is_leaf:
+                                            "font-medium cursor-pointer truncate min-w-[40px]")
+                                        if row.get("area") is not None:
                                             ui.label(f"{fr_num(row['area'], 1)} m²").classes(
-                                                "text-xs text-grey-7")
+                                                "text-xs text-grey-7 shrink-0 ml-auto").tooltip(
+                                                "Surface totale de l'emplacement")
                                         warning = alerts_by_location.get(location_id, [])
                                         if warning:
                                             ui.icon("warning", color="negative").tooltip(
@@ -252,7 +253,7 @@ def render() -> None:
                                 ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
                             else:
                                 ui.label("Barre du bas de chaque planche : taux d'occupation sur toute l'année "
-                                         "(vert ≤ 100 %, rouge = suroccupation).").classes(
+                                         "(gris sous 100 %, rouge hachuré à 100 % et plus).").classes(
                                     "text-caption text-grey-7 no-print")
 
                         if view["show_plantings"]:
