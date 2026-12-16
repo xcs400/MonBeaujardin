@@ -34,6 +34,36 @@
       },
       "elements": [
         {
+          "id": "aisle-mxqjj942ocy5ro",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 0.8,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjk3vdmso628",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 2.0,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjkdqpfi151c",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 3.2,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
           "id": "20",
           "type": "bed",
           "name": "T1R1",
@@ -47,8 +77,8 @@
           "id": "26",
           "type": "bed",
           "name": "T1R2",
-          "x": 1.63,
-          "y": -0.0,
+          "x": 2.4,
+          "y": 0.0,
           "w": 0.8,
           "h": 4.0,
           "orientation": "vertical"
@@ -57,8 +87,8 @@
           "id": "27",
           "type": "bed",
           "name": "T1R3",
-          "x": 0.8,
-          "y": -0.0,
+          "x": 1.2,
+          "y": 0.0,
           "w": 0.8,
           "h": 4.0,
           "orientation": "vertical"
@@ -67,13 +97,27 @@
           "id": "28",
           "type": "bed",
           "name": "T1R4",
-          "x": 3.41,
+          "x": 3.6,
           "y": 0.0,
-          "w": 4.0,
-          "h": 1.0,
+          "w": 1.0,
+          "h": 4.0,
+          "orientation": "vertical"
+        },
+        {
+          "id": "aisle-mxqjxd0wu4m2a5",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 4.6,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
           "orientation": "horizontal"
         }
-      ]
+      ],
+      "global": {
+        "x": 9.75,
+        "y": 0.4
+      }
     },
     "49": {
       "sous_parcelles": {
@@ -129,76 +173,140 @@
       },
       "elements": [
         {
+          "id": "aisle-mxqjlzeblqmiub",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 0.8,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjm5tvwp5hk7",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 2.0,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjm8p40v6sdn",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 3.2,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjmfm7r9i5w8",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 4.4,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjmm6ks15kg5",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 5.6,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjmvc018ofi6",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 6.8,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
           "id": "50",
           "type": "bed",
           "name": "T2R1",
           "x": 0.0,
           "y": 0.0,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "51",
           "type": "bed",
           "name": "T2R2",
-          "x": 4.0,
+          "x": 1.2,
           "y": 0.0,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "52",
           "type": "bed",
           "name": "T2R3",
-          "x": 0.0,
-          "y": 0.8,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 2.4,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "53",
           "type": "bed",
           "name": "T2R4",
-          "x": 4.0,
-          "y": 0.8,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 3.6,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "63",
           "type": "bed",
           "name": "T2R5",
-          "x": 0.0,
-          "y": 1.6,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 4.8,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "64",
           "type": "bed",
           "name": "T2R6",
-          "x": 4.0,
-          "y": 1.6,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 6.0,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "65",
           "type": "bed",
           "name": "T2R7",
-          "x": 0.0,
-          "y": 2.4,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 7.2,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         }
-      ]
+      ],
+      "global": {
+        "x": 0.1,
+        "y": 0.45
+      }
     },
     "58": {
       "sous_parcelles": {
@@ -226,36 +334,70 @@
       },
       "elements": [
         {
+          "id": "aisle-mxqjna5mkock2a",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 0.8,
+          "y": 0.0,
+          "w": 0.3,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjo936ium5cl",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 1.9,
+          "y": 0.0,
+          "w": 0.3,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "aisle-mxqjou6b4fpfyy",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 1.1,
+          "y": 3.0,
+          "w": 0.8,
+          "h": 1.0,
+          "orientation": "horizontal"
+        },
+        {
           "id": "59",
           "type": "bed",
           "name": "S1",
           "x": 0.0,
           "y": 0.0,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         },
         {
           "id": "60",
           "type": "bed",
           "name": "S2",
-          "x": 0.0,
-          "y": 0.8,
-          "w": 3.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 1.1,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 3.0,
+          "orientation": "vertical"
         },
         {
           "id": "61",
           "type": "bed",
           "name": "S3",
-          "x": 0.0,
-          "y": 1.6,
-          "w": 4.0,
-          "h": 0.8,
-          "orientation": "horizontal"
+          "x": 2.2,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
         }
-      ]
+      ],
+      "global": {
+        "x": 14.75,
+        "y": 0.4
+      }
     },
     "68": {
       "sous_parcelles": {
@@ -280,7 +422,7 @@
           "type": "bed",
           "name": "Framboisiers",
           "x": 0.0,
-          "y": 0.0,
+          "y": 2.8,
           "w": 5.0,
           "h": 1.2,
           "orientation": "horizontal"
@@ -295,7 +437,11 @@
           "h": 3.0,
           "orientation": "horizontal"
         }
-      ]
+      ],
+      "global": {
+        "x": 9.85,
+        "y": -4.2
+      }
     },
     "69": {
       "sous_parcelles": {
@@ -323,11 +469,21 @@
       },
       "elements": [
         {
+          "id": "aisle-mxqjq1onlv951o",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 0.0,
+          "y": 2.0,
+          "w": 8.0,
+          "h": 1.0,
+          "orientation": "horizontal"
+        },
+        {
           "id": "72",
           "type": "bed",
           "name": "Rhubarbe",
           "x": 0.0,
-          "y": 0.0,
+          "y": 3.0,
           "w": 4.0,
           "h": 1.0,
           "orientation": "horizontal"
@@ -337,7 +493,7 @@
           "type": "bed",
           "name": "Artichaut",
           "x": 4.0,
-          "y": 0.0,
+          "y": 3.0,
           "w": 4.0,
           "h": 1.0,
           "orientation": "horizontal"
@@ -347,12 +503,16 @@
           "type": "bed",
           "name": "B1",
           "x": 0.0,
-          "y": 1.0,
+          "y": 0.0,
           "w": 8.0,
           "h": 2.0,
           "orientation": "horizontal"
         }
-      ]
+      ],
+      "global": {
+        "x": 0.1,
+        "y": -4.2
+      }
     }
   }
 }
