@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote
 
 from nicegui import app, ui
@@ -322,48 +322,56 @@ def open_series_dialog(store, planting_id: int | None,
 
         # --- Calendrier (saisie en ligne + résultats calculés) --------------
         section("event", "Calendrier")
-        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
-            planting_date_in = with_icon(ui.input(
-                "Date de plantation",
-                value=planting_date_value
-            ).props("outlined dense").classes("w-48"), "event")
-            with planting_date_in:
-                with ui.menu().props("no-parent-event") as planting_date_menu:
-                    with ui.date().props("first-day-of-week=1").bind_value(planting_date_in):
-                        with ui.row().classes("justify-end"):
-                            ui.button("OK", on_click=planting_date_menu.close).props("flat")
-            with planting_date_in.add_slot("append"):
-                ui.icon("edit_calendar").on("click", planting_date_menu.open).classes(
-                    "cursor-pointer")
-            planting_week_out = ui.input("Semaine").props(
-                "outlined dense readonly").classes("w-24 bg-green-1")
-            dtt_in = with_icon(ui.number("Jours pépinière",
-                                value=planting["dtt"] if planting else 0,
-                                min=0).props("outlined dense").classes("w-32"), "grass")
-            dtt_in.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)  # pépinière : mes plants seulement
-            repot_in = with_icon(ui.number(
-                "Repiquage après (j)",
-                value=(planting.get("repot_days") or None) if planting else None,
-                min=0, placeholder="optionnel").props("outlined dense clearable").classes("w-40"),
-                "swap_vert")
-            repot_in.tooltip("Étape optionnelle de repiquage, X jours après le semis "
-                             "(doit précéder la plantation).")
-            repot_in.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
-            dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
-                               value=planting["dtm"] if planting else 0,
-                               min=0).props("outlined dense").classes("w-40"), "schedule")
-            window_in = with_icon(ui.number("Fenêtre récolte (j)",
-                                  value=planting["harvest_window"] if planting else 0,
-                                  min=0).props("outlined dense").classes("w-36"), "date_range")
-        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
-            sowing_date_out = ui.input("Semis calculé").props(
-                "outlined dense readonly").classes("w-44 bg-green-1")
-            # semis direct : semis = date de plantation ; plant acheté : pas de semis
-            sowing_date_out.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
-            harvest_start_out = ui.input("Début récolte").props(
-                "outlined dense readonly").classes("w-44 bg-green-1")
-            harvest_end_out = ui.input("Fin récolte").props(
-                "outlined dense readonly").classes("w-44 bg-green-1")
+        # Chaque champ calculé (vert) est placé sous la saisie qui règle sa date, sur PC.
+        # Sur mobile les cellules sont « transparentes » (contents) : saisies puis champs verts, comme avant.
+        cell_cls = "contents md:flex md:flex-col md:gap-1"
+        in_cls, out_cls = "order-1 md:order-none", "order-2 md:order-none md:w-full"
+        with ui.row().classes("w-full gap-3 items-start flex-wrap"):
+            with ui.element("div").classes(cell_cls):
+                planting_date_in = with_icon(ui.input(
+                    "Date de plantation",
+                    value=planting_date_value
+                ).props("outlined dense").classes(f"w-48 {in_cls}"), "event")
+                with planting_date_in:
+                    with ui.menu().props("no-parent-event") as planting_date_menu:
+                        with ui.date().props("first-day-of-week=1").bind_value(planting_date_in):
+                            with ui.row().classes("justify-end"):
+                                ui.button("OK", on_click=planting_date_menu.close).props("flat")
+                with planting_date_in.add_slot("append"):
+                    ui.icon("edit_calendar").on("click", planting_date_menu.open).classes(
+                        "cursor-pointer")
+                planting_week_out = ui.input("Semaine").props(
+                    "outlined dense readonly").classes(f"w-24 bg-green-1 {out_cls}")
+            with ui.element("div").classes(cell_cls) as nursery_cell:   # pépinière : mes plants seulement
+                dtt_in = with_icon(ui.number("Jours pépinière",
+                                    value=planting["dtt"] if planting else 0,
+                                    min=0).props("outlined dense").classes(f"w-32 {in_cls}"), "grass")
+                sowing_date_out = ui.input("Semis calculé").props(
+                    "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
+            nursery_cell.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
+            with ui.element("div").classes(cell_cls) as repot_cell:
+                repot_in = with_icon(ui.number(
+                    "Repiquage après (j)",
+                    value=(planting.get("repot_days") or None) if planting else None,
+                    min=0, placeholder="optionnel").props("outlined dense clearable").classes(
+                        f"w-44 {in_cls}"), "swap_vert")
+                repot_in.tooltip("Étape optionnelle de repiquage, X jours après le semis "
+                                 "(doit précéder la plantation).")
+                repot_date_out = ui.input("Repiquage calculé").props(
+                    "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
+            repot_cell.bind_visibility_from(type_select, "value", backward=lambda v: v == 2)
+            with ui.element("div").classes(cell_cls):
+                dtm_in = with_icon(ui.number("Jours jusqu'à récolte",
+                                   value=planting["dtm"] if planting else 0,
+                                   min=0).props("outlined dense").classes(f"w-44 {in_cls}"), "schedule")
+                harvest_start_out = ui.input("Début récolte").props(
+                    "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
+            with ui.element("div").classes(cell_cls):
+                window_in = with_icon(ui.number("Fenêtre récolte (j)",
+                                      value=planting["harvest_window"] if planting else 0,
+                                      min=0).props("outlined dense").classes(f"w-44 {in_cls}"), "date_range")
+                harvest_end_out = ui.input("Fin récolte").props(
+                    "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
 
         # --- Implantation + Vente côte à côte -------------------------------
         with ui.row().classes("w-full gap-6 items-start flex-wrap"):
@@ -460,6 +468,12 @@ def open_series_dialog(store, planting_id: int | None,
 
             planting_week_out.set_value(plan_sheet.week_label(dates["planting"]))
             sowing_date_out.set_value(date_with_week(dates["sowing"]))
+            repot_days = int(repot_in.value or 0)
+            repot_date_out.set_visibility(ptype == 2 and repot_days > 0 and bool(dates["sowing"]))
+            if repot_days > 0 and dates["sowing"]:             # repiquage = semis + X jours
+                repot_date_out.set_value(date_with_week(
+                    (date.fromisoformat(str(dates["sowing"])[:10])
+                     + timedelta(days=repot_days)).isoformat()))
             harvest_start_out.set_value(date_with_week(dates["beg_harvest"]))
             harvest_end_out.set_value(date_with_week(dates["end_harvest"]))
             quantities = plan_logic.compute_quantities(
@@ -688,7 +702,7 @@ def open_series_dialog(store, planting_id: int | None,
     variety_select.on_value_change(lambda: (apply_defaults(), apply_culture()))
     crop_select.on_value_change(lambda: refresh_varieties())
     planting_date_in.on_value_change(on_planting_date_change)
-    for element in (type_select, dtt_in, dtm_in, window_in,
+    for element in (type_select, dtt_in, repot_in, dtm_in, window_in,
                     length_in, rows_in, spacing_in, seeds_in,
                     location_select, crop_select):
         element.on_value_change(lambda: refresh_preview())
