@@ -439,7 +439,7 @@ def build_occupation_strip_svg(year: int, width: int, height: int, segments: lis
                      f'fill="{"url(#occ-hatch)" if full else "#9e9e9e"}" stroke="#fff" '
                      f'stroke-width="0.5"><title>{title}</title></rect>')
         if w >= 34:
-            style = ('fill="#b71c1c" stroke="#fff" stroke-width="2.5" paint-order="stroke" '
+            style = ('fill="#000" stroke="#fff" stroke-width="2.5" paint-order="stroke" '
                      'font-weight="bold"') if full else 'fill="#fff"'
             parts.append(f'<text x="{x + w / 2:.2f}" y="{height - 3}" text-anchor="middle" '
                          f'font-size="9" {style} pointer-events="none">{label}</text>')
