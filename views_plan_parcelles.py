@@ -11,6 +11,7 @@ Aucune modification du schéma SQLite.
 from __future__ import annotations
 
 import json
+import math
 import secrets
 import sqlite3
 from pathlib import Path
@@ -18,6 +19,8 @@ from typing import Any
 
 from fastapi import Request
 from nicegui import app, ui
+
+from ui_kit import page_frame
 
 import html
 import json
@@ -132,6 +135,15 @@ def get_plot_data(data, plot_id):
     return plot
 
 
+def coordinate(value, default=0.0):
+    """Position en mètres ; elle peut être négative (hors de la parcelle)."""
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return default
+    return result if math.isfinite(result) else default
+
+
 def positive_number(value, default=0.0):
     try:
         result = float(value)
@@ -153,31 +165,6 @@ def overlaps(a, b):
         or a["y"] + a["h"] <= b["y"] + epsilon
         or b["y"] + b["h"] <= a["y"] + epsilon
     )
-
-
-def inside_plot(element, length, width):
-    return (
-        element["x"] >= -0.001
-        and element["y"] >= -0.001
-        and element["w"] > 0
-        and element["h"] > 0
-        and element["x"] + element["w"] <= length + 0.001
-        and element["y"] + element["h"] <= width + 0.001
-    )
-
-
-def valid_position(candidate, placed, length, width, ignored_id=None):
-    if not inside_plot(candidate, length, width):
-        return False
-
-    for other in placed:
-        if str(other["id"]) == str(ignored_id):
-            continue
-
-        if overlaps(candidate, other):
-            return False
-
-    return True
 
 
 def find_free_position(w, h, placed, length, width):
@@ -230,7 +217,7 @@ def prepare_elements(plot, children, plot_data):
     result = []
     placed = []
 
-    # Les allées existantes sont conservées si leur position est valide.
+    # Les allées existantes sont conservées, même hors parcelle ou superposées.
     for old in stored:
         if not isinstance(old, dict):
             continue
@@ -252,7 +239,7 @@ def prepare_elements(plot, children, plot_data):
         except (KeyError, TypeError, ValueError):
             continue
 
-        if valid_position(aisle, placed, length, width):
+        if aisle["w"] > 0 and aisle["h"] > 0:
             placed.append(aisle)
             result.append(aisle)
 
@@ -283,49 +270,31 @@ def prepare_elements(plot, children, plot_data):
                 (bed_length, bed_width, "horizontal"),
             ]
 
+        w, h, _ = dimensions[0]
+
         element = {
             "id": element_id,
             "type": "bed",
             "name": child["name"],
-            "x": positive_number(old.get("x")),
-            "y": positive_number(old.get("y")),
-            "w": dimensions[0][0],
-            "h": dimensions[0][1],
+            "x": coordinate(old.get("x")),
+            "y": coordinate(old.get("y")),
+            "w": w,
+            "h": h,
             "orientation": orientation,
-            "_unplaced": False,
         }
 
-        # Conservation d'une ancienne position uniquement si elle
-        # est dans la parcelle et ne chevauche aucun autre élément.
-        old_position = dict(element)
+        # Une planche jamais placée prend le premier emplacement libre ;
+        # à défaut elle reste en (0, 0) et sera signalée en rouge.
+        if "x" not in old or "y" not in old:
+            for w, h, new_orientation in dimensions:
+                position = find_free_position(w, h, placed, length, width)
 
-        if valid_position(old_position, placed, length, width):
-            placed.append(element)
-            result.append(element)
-            continue
+                if position is not None:
+                    element.update(position)
+                    element["orientation"] = new_orientation
+                    break
 
-        # Sinon, on essaie les deux orientations.
-        position_found = False
-
-        for w, h, new_orientation in dimensions:
-            position = find_free_position(
-                w, h, placed, length, width
-            )
-
-            if position is None:
-                continue
-
-            element.update(position)
-            element["orientation"] = new_orientation
-            element["_unplaced"] = False
-
-            placed.append(element)
-            position_found = True
-            break
-
-        if not position_found:
-            element["_unplaced"] = True
-
+        placed.append(element)
         result.append(element)
 
     return result
@@ -440,24 +409,13 @@ async def save_plan_api(request: Request):
                     "error": "Dimensions nulles ou négatives.",
                 }
 
-            if not inside_plot(item, length, width):
+            if not all(math.isfinite(item[k]) for k in ("x", "y", "w", "h")):
                 return {
                     "ok": False,
-                    "error": "Un élément sort de la parcelle.",
+                    "error": "Dimensions invalides.",
                 }
 
             clean.append(item)
-
-        for index, first in enumerate(clean):
-            for second in clean[index + 1:]:
-                if overlaps(first, second):
-                    return {
-                        "ok": False,
-                        "error": (
-                            f"Chevauchement entre "
-                            f"{first['name']} et {second['name']}."
-                        ),
-                    }
 
         data = load_json()
         plot_data = get_plot_data(data, plot_id)
@@ -497,12 +455,7 @@ def make_svg(plot, elements):
     width = positive_number(plot["bed_width"])
     plot_id = plot["location_id"]
 
-    visible = [
-        item for item in elements
-        if not item.get("_unplaced", False)
-    ]
-
-    config = json.dumps(visible, ensure_ascii=False)
+    config = json.dumps(elements, ensure_ascii=False)
 
     # Les données JSON sont placées dans une div ordinaire.
     # html.escape protège le contenu sans introduire de balise script.
@@ -548,12 +501,17 @@ def make_svg(plot, elements):
     <rect x="0" y="0" width="{length}" height="{width}"
           fill="url(#grid-{plot_id})"/>
 
+    <rect x="0" y="0" width="{length}" height="{width}"
+          fill="none" stroke="#477b3d" stroke-width="3"
+          vector-effect="non-scaling-stroke"/>
+
     <g class="garden-elements"></g>
   </svg>
 
   <div class="garden-legend">
     <span><i class="legend-bed"></i> Planche</span>
     <span><i class="legend-aisle"></i> Allée</span>
+    <span><i class="legend-conflict"></i> Dépasse ou chevauche</span>
   </div>
 
   <div class="garden-data" hidden>{config_html}</div>
@@ -632,28 +590,50 @@ function initializeGardenEditors() {
             );
         }
 
-        function valid(candidate, ignoredId) {
-            if (
-                candidate.x < -0.001 ||
-                candidate.y < -0.001 ||
-                candidate.w <= 0 ||
-                candidate.h <= 0 ||
-                candidate.x + candidate.w > length + 0.001 ||
-                candidate.y + candidate.h > width + 0.001
-            ) {
-                return false;
-            }
+        function outside(item) {
+            return item.x < -0.001 ||
+                item.y < -0.001 ||
+                item.x + item.w > length + 0.001 ||
+                item.y + item.h > width + 0.001;
+        }
 
-            return !elements.some(other =>
-                String(other.id) !== String(ignoredId) &&
-                overlap(candidate, other)
+        function conflicting(item) {
+            return outside(item) || elements.some(other =>
+                String(other.id) !== String(item.id) &&
+                overlap(item, other)
+            );
+        }
+
+        // Cadre la parcelle et tout ce qui en dépasse, pour que
+        // rien ne devienne invisible ou impossible à rattraper.
+        function fitView() {
+            const margin = Math.max(length, width) * 0.05;
+            const left = Math.min(0, ...elements.map(i => i.x)) - margin;
+            const top = Math.min(0, ...elements.map(i => i.y)) - margin;
+            const right = Math.max(
+                length, ...elements.map(i => i.x + i.w)) + margin;
+            const bottom = Math.max(
+                width, ...elements.map(i => i.y + i.h)) + margin;
+
+            svg.setAttribute(
+                'viewBox',
+                `${left} ${top} ${right - left} ${bottom - top}`
             );
         }
 
         function render() {
             layer.replaceChildren();
 
-            elements.forEach(item => {
+            // Pas de recadrage pendant un glissement.
+            if (!interaction) fitView();
+
+            // L'élément sélectionné est dessiné au-dessus des autres.
+            const ordered = [...elements].sort((a, b) =>
+                (String(a.id) === String(selectedId)) -
+                (String(b.id) === String(selectedId))
+            );
+
+            ordered.forEach(item => {
                 const selected =
                     String(item.id) === String(selectedId);
 
@@ -727,6 +707,18 @@ function initializeGardenEditors() {
                 layer.appendChild(group);
             });
 
+            // Cadres rouges dessinés en dernier : ils restent visibles
+            // même sous un autre élément.
+            elements.filter(conflicting).forEach(item => {
+                layer.appendChild(svgElement('rect', {
+                    class: 'garden-conflict',
+                    x: item.x,
+                    y: item.y,
+                    width: item.w,
+                    height: item.h
+                }));
+            });
+
             const selected = find(selectedId);
 
             rotateButton.disabled =
@@ -768,7 +760,11 @@ function initializeGardenEditors() {
                         return;
                     }
 
-                    status.textContent = 'Plan enregistré.';
+                    const count = elements.filter(conflicting).length;
+
+                    status.textContent = count
+                        ? `Plan enregistré. ${count} élément(s) encadré(s) en rouge.`
+                        : 'Plan enregistré.';
                 } catch (error) {
                     status.textContent =
                         'Erreur de sauvegarde : ' + error.message;
@@ -811,7 +807,7 @@ function initializeGardenEditors() {
                 startX: p.x,
                 startY: p.y,
                 original: {...item},
-                lastValid: {...item}
+                moved: false
             };
 
             svg.setPointerCapture(event.pointerId);
@@ -839,26 +835,23 @@ function initializeGardenEditors() {
                 candidate.h += dy;
             }
 
-            if (valid(candidate, state.id)) {
-                Object.assign(item, candidate);
-                state.lastValid = {...candidate};
-                render();
+            if (state.mode === 'resize') {
+                candidate.w = Math.max(0.1, candidate.w);
+                candidate.h = Math.max(0.1, candidate.h);
             }
+
+            Object.assign(item, candidate);
+            state.moved = true;
+            render();
         });
 
         function finishInteraction() {
             if (!interaction) return;
 
-            const state = interaction;
-            const item = find(state.id);
-
-            if (item) {
-                Object.assign(item, state.lastValid);
-            }
-
+            const moved = interaction.moved;
             interaction = null;
             render();
-            save();
+            if (moved) save();
         }
 
         svg.addEventListener('pointerup', finishInteraction);
@@ -878,12 +871,6 @@ function initializeGardenEditors() {
                     ? 'vertical' : 'horizontal'
             };
 
-            if (!valid(candidate, item.id)) {
-                status.textContent =
-                    'Rotation impossible : manque de place.';
-                return;
-            }
-
             Object.assign(item, candidate);
             render();
             save();
@@ -891,7 +878,9 @@ function initializeGardenEditors() {
 
         addButton.addEventListener('click', () => {
             const aisle = {
-                id: 'aisle-' + crypto.randomUUID(),
+                // randomUUID n'existe pas en HTTP hors localhost.
+                id: 'aisle-' + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 8),
                 type: 'aisle',
                 name: 'Allée',
                 x: 0,
@@ -901,34 +890,29 @@ function initializeGardenEditors() {
                 orientation: 'horizontal'
             };
 
+            // Premier emplacement libre, sinon en (0, 0).
             let position = null;
 
             for (
                 let y = 0;
-                y + aisle.h <= width && !position;
+                y + aisle.h <= width + 0.001 && !position;
                 y = Math.round((y + 0.1) * 100) / 100
             ) {
                 for (
                     let x = 0;
-                    x + aisle.w <= length;
+                    x + aisle.w <= length + 0.001;
                     x = Math.round((x + 0.1) * 100) / 100
                 ) {
                     const candidate = {...aisle, x, y};
 
-                    if (valid(candidate, aisle.id)) {
+                    if (!elements.some(other => overlap(candidate, other))) {
                         position = {x, y};
                         break;
                     }
                 }
             }
 
-            if (!position) {
-                status.textContent =
-                    'Pas assez de place pour ajouter une allée.';
-                return;
-            }
-
-            Object.assign(aisle, position);
+            if (position) Object.assign(aisle, position);
             elements.push(aisle);
 
             select(aisle.id);
@@ -1132,8 +1116,8 @@ GARDEN_STYLE = """
     width: 100%;
     height: auto;
     max-height: 75vh;
-    background: #dcebd4;
-    border: 3px solid #477b3d;
+    background: #f3f3ee;
+    border: 1px solid #ccc;
     touch-action: none;
     user-select: none;
 }
@@ -1144,6 +1128,18 @@ GARDEN_STYLE = """
 
 .garden-object:active {
     cursor: grabbing;
+}
+
+.garden-conflict {
+    fill: none;
+    stroke: #d32f2f;
+    stroke-width: 3px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+}
+
+.legend-conflict {
+    border: 2px solid #d32f2f !important;
 }
 
 .resize-handle {
@@ -1216,7 +1212,13 @@ def render():
     if len(_PAGE_TOKENS) > 100:
         _PAGE_TOKENS = {token}
 
-    root = ui.column().classes("w-full")
+    with page_frame("parametres"):
+        ui.button(
+            "Retour aux paramètres",
+            icon="arrow_back",
+            on_click=lambda: ui.navigate.to("/parametres"),
+        ).props("flat no-caps")
+        root = ui.column().classes("w-full")
 
     def refresh():
         root.clear()
@@ -1272,23 +1274,8 @@ def render():
                 )
 
                 # Enregistrement des positions calculées.
-                # Les éléments impossibles à placer sont conservés
-                # dans le JSON, mais ne sont pas dessinés.
-                plot_data["elements"] = [
-                    {
-                        key: value
-                        for key, value in element.items()
-                        if not key.startswith("_")
-                    }
-                    for element in elements
-                ]
-
+                plot_data["elements"] = elements
                 save_json(data)
-
-                unplaced = [
-                    element for element in elements
-                    if element.get("_unplaced", False)
-                ]
 
                 with ui.card().classes("w-full"):
                     with ui.row().classes(
@@ -1327,14 +1314,6 @@ def render():
                             make_svg(plot, elements),
                             sanitize=False,
                         ).classes("w-full")
-
-                    if unplaced:
-                        ui.label(
-                            "Éléments impossibles à placer : "
-                            + ", ".join(
-                                item["name"] for item in unplaced
-                            )
-                        ).classes("text-negative")
 
                     if plot_children:
                         with ui.expansion(

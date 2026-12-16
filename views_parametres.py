@@ -226,7 +226,7 @@ def render() -> None:
     with page_frame("parametres"):
         ui.label("Paramètres").classes("text-2xl font-bold")
         tab_values = ("Général", "Familles, espèces, variétés", "Tâches",
-                      "Unités", "Prix du marché", "Sauvegardes", "User")
+                      "Unités", "Plan des parcelles", "Prix du marché", "Sauvegardes", "User")
         selected_tab = app.storage.user.get("settings_tab", "Général")
         if selected_tab not in tab_values:
             selected_tab = "Général"
@@ -250,6 +250,7 @@ def render() -> None:
             t_plant = ui.tab("Familles, espèces, variétés", icon="eco")
             t_task = ui.tab("Tâches", icon="task_alt")
             t_unit = ui.tab("Unités", icon="straighten")
+            t_plan = ui.tab("Plan des parcelles", icon="map")
             t_market = ui.tab("Prix du marché", icon="storefront")
             t_bak = ui.tab("Sauvegardes", icon="backup")
             t_user = ui.tab("User", icon="person")
@@ -258,6 +259,7 @@ def render() -> None:
             "Familles, espèces, variétés": t_plant,
             "Tâches": t_task,
             "Unités": t_unit,
+            "Plan des parcelles": t_plan,
             "Prix du marché": t_market,
             "Sauvegardes": t_bak,
             "User": t_user,
@@ -285,6 +287,12 @@ def render() -> None:
                         RefPanel("unit")
                         ui.label("Les analyses reconnaissent les unités « g » et « kg ».").classes(
                             "text-xs text-grey-7")
+            with ui.tab_panel(t_plan):
+                with ui.card().classes("max-w-xl p-3"):
+                    ui.label("Place les planches et les allées sur le plan de chaque parcelle.")
+                    ui.button("Ouvrir l'éditeur de parcelles", icon="map",
+                              on_click=lambda: ui.navigate.to("/parametres/plan-parcelles")
+                              ).props("color=primary no-caps")
             with ui.tab_panel(t_market):
                 market["box"] = ui.column().classes("w-full gap-2")
                 if selected_tab == "Prix du marché":
