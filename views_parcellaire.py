@@ -21,6 +21,7 @@ PARCEL_OCC_WIDTH = 96          # petite colonne « Occupation » entre les libel
 TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
+OCC_STRIP_HEIGHT = 12           # barre « % d'occupation » en bas de chaque planche
 SEASONS = ("Hiver", "Printemps", "Été", "Automne")
 PARCEL_PRINT_CSS = """
 .parcel-print-title { display: none; }
@@ -179,6 +180,9 @@ def render() -> None:
                                 line_items = assigned.get(location_id, [])
                                 line_height = max(
                                     34, len(line_items) * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP) + 4)
+                                has_strip = is_leaf and row.get("bed_length") is not None
+                                if has_strip:                      # place pour la barre d'occupation
+                                    line_height += OCC_STRIP_HEIGHT + 3
                                 line = ui.row().classes(
                                     "parcel-calendar-row w-full items-stretch no-wrap "
                                     "border-b border-grey-3 gap-0"
@@ -273,8 +277,21 @@ def render() -> None:
                                             with bar:
                                                 if bar_width >= 72:
                                                     ui.label(label).classes("truncate")
+                                        if has_strip:
+                                            segments = parcel_logic.occupation_profile(
+                                                rows, yearly, location_id, view["year"])
+                                            ui.html(parcel_logic.build_occupation_strip_svg(
+                                                view["year"], TIMELINE_WIDTH, OCC_STRIP_HEIGHT, segments),
+                                                sanitize=False).classes("absolute").style(
+                                                f"left:0;bottom:1px;width:{TIMELINE_WIDTH}px;"
+                                                f"height:{OCC_STRIP_HEIGHT}px;z-index:1"
+                                            ).mark("parcel-occupation-strip")
                             if not rows:
                                 ui.label("Aucun emplacement. Active le mode édition pour en ajouter.")
+                            else:
+                                ui.label("Barre du bas de chaque planche : taux d'occupation sur toute l'année "
+                                         "(vert ≤ 100 %, rouge = suroccupation).").classes(
+                                    "text-caption text-grey-7 no-print")
 
                         if view["show_plantings"]:
                             with ui.column().classes(

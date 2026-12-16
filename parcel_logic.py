@@ -373,6 +373,80 @@ def build_parcel_calendar_row_grid_svg(year: int, width: int, height: int,
     return "".join(parts)
 
 
+def occupation_profile(rows: list[dict], occupations: list[dict], location_id: int,
+                       year: int) -> list[dict]:
+    """Taux d'occupation d'une planche sur toute l'année, indépendamment de la saison.
+
+    Renvoie des segments consécutifs (début, fin incluse, longueur occupée, longueur de planche,
+    pourcentage) où l'occupation est constante et non nulle. Mêmes séries retenues que pour les
+    conflits de capacité : celles de la planche ou d'un emplacement parent/enfant ; une série
+    occupe la planche du jour de plantation au dernier jour de récolte inclus."""
+    bed = _row_map(rows).get(int(location_id), {}).get("bed_length")
+    if bed is None or float(bed) <= 0:
+        return []
+    year_start, year_end = date(int(year), 1, 1), date(int(year), 12, 31)
+    items = []
+    for o in occupations:
+        if not (o.get("start") and o.get("end")) or not linked(rows, location_id, int(o["location_id"])):
+            continue
+        try:
+            start = max(date.fromisoformat(str(o["start"])[:10]), year_start)
+            end = min(date.fromisoformat(str(o["end"])[:10]), year_end)
+        except ValueError:
+            continue
+        if start <= end:
+            items.append((start, end, float(o.get("length") or 0)))
+    cuts = sorted({start for start, _, _ in items}
+                  | {end + timedelta(days=1) for _, end, _ in items if end < year_end})
+    segments: list[dict] = []
+    for index, first in enumerate(cuts):
+        last = (cuts[index + 1] - timedelta(days=1)) if index + 1 < len(cuts) else year_end
+        total = sum(length for start, end, length in items if start <= first <= end)
+        if total <= 0:
+            continue
+        percent = total / float(bed) * 100
+        if segments and segments[-1]["end"] == first - timedelta(days=1) \
+                and abs(segments[-1]["total"] - total) < 1e-9:
+            segments[-1]["end"] = last                       # fusionne les segments identiques
+        else:
+            segments.append({"start": first, "end": last, "total": total,
+                             "bed_length": float(bed), "percent": percent})
+    return segments
+
+
+def build_occupation_strip_svg(year: int, width: int, height: int, segments: list[dict]) -> str:
+    """Barre d'occupation d'une planche : vert jusqu'à 100 %, rouge au-delà (conflit)."""
+    year_start = date(int(year), 1, 1)
+    days = (date(int(year), 12, 31) - year_start).days + 1
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+             f'viewBox="0 0 {width} {height}">',
+             f'<rect x="0" y="0" width="{width}" height="{height}" fill="#f1f1f1"/>']
+    for seg in segments:
+        x = (seg["start"] - year_start).days / days * width
+        w = ((seg["end"] - seg["start"]).days + 1) / days * width
+        percent = seg["percent"]
+        if percent > 100.0001:
+            fill = "#d32f2f"
+        elif percent >= 99.9999:
+            fill = "#2e7d32"
+        elif percent >= 60:
+            fill = "#66bb6a"
+        else:
+            fill = "#a5d6a7"
+        label = f"{percent:.0f} %"
+        title = (f"{seg['start']:%d/%m} → {seg['end']:%d/%m} : {label} "
+                 f"({seg['total']:g} m sur {seg['bed_length']:g} m)"
+                 + (" — SUROCCUPATION" if percent > 100.0001 else ""))
+        parts.append(f'<rect x="{x:.2f}" y="0" width="{max(w, 1):.2f}" height="{height}" '
+                     f'fill="{fill}" stroke="#fff" stroke-width="0.5"><title>{title}</title></rect>')
+        if w >= 34:
+            parts.append(f'<text x="{x + w / 2:.2f}" y="{height - 3}" text-anchor="middle" '
+                         f'font-size="9" fill="{"#fff" if percent >= 60 else "#1b5e20"}" '
+                         f'pointer-events="none">{label}</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def occupation_span(start: str | None, end: str | None,
                     year: int) -> tuple[float, float] | None:
     if not start or not end:
