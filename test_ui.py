@@ -63,7 +63,7 @@ async def test_navigation_has_no_seeds_page(user: User, db):
     await user.open("/recoltes")
     await user.should_not_see("Semences et plants")
     await open_market(user)
-    await user.should_see("Prix de vente saisis dans Qrop")
+    await user.should_see("Prix de vente saisis dans DBGarden")
 
 
 async def test_harvests_sidebar_has_no_cumul_entry(user: User, db):
@@ -269,7 +269,7 @@ async def test_read_only_blocks_adding(user: User, db):
 
 async def test_settings_pages_render_and_edit_referentials(user: User, db):
     await user.open("/parametres")
-    await user.should_see("Base de données Qrop")
+    await user.should_see("Base de données DBGarden")
     await user.should_see("Version du schéma : 19")
     await user.should_not_see("Fournisseurs")
     await user.should_not_see("Mots-clés")
@@ -287,7 +287,7 @@ async def test_database_selector_shows_paths_and_keeps_default_base(
 
     app_root = tmp_path / "application"
     app_root.mkdir()
-    default_db = app_root / "qrop.db"
+    default_db = app_root / "dbgarden.db"
     shutil.copy(db, default_db)
     upload_dir = tmp_path / "upload"
     upload_dir.mkdir()
@@ -302,11 +302,11 @@ async def test_database_selector_shows_paths_and_keeps_default_base(
 
     selector = next(select for select in user.find(kind=ui.select).elements
                     if select.props.get("label") == "Base à utiliser")
-    assert "./qrop.db" in selector.options
+    assert "./dbgarden.db" in selector.options
     assert str(db.resolve()) in selector.options
     assert str(uploaded_db.resolve()) in selector.options
     await user.should_see(f"Base actuelle : {db.resolve()}")
-    selector.set_value("./qrop.db")
+    selector.set_value("./dbgarden.db")
     user.find(kind=ui.button, content="Utiliser cette base").click()
     assert appstate.STORE.path == default_db
 
@@ -357,11 +357,11 @@ async def test_backup_button_creates_a_copy(user: User, db):
     await user.open("/parametres")
     user.find("Sauvegardes").click()
     user.find("Sauvegarder maintenant").click()
-    assert len(list(store.BACKUP_DIR.glob("qrop-*.db"))) == 1
+    assert len(list(store.BACKUP_DIR.glob("dbgarden-*.db"))) == 1
 
 
 async def test_password_protection(user: User, db, monkeypatch):
-    monkeypatch.setenv("QROP_UI_PASSWORD", "secret123")
+    monkeypatch.setenv("DBGARDEN_UI_PASSWORD", "secret123")
     await user.open("/recoltes")
     await user.should_see("Mot de passe")
     await user.should_not_see("36 récolte(s)")
@@ -487,7 +487,7 @@ def market_tables(user: User):
 
 
 def market_table(user: User, which: str):
-    """`comparison` (une ligne par variété Qrop) ou `detail` (variantes du légume choisi)."""
+    """`comparison` (une ligne par variété DBGarden) ou `detail` (variantes du légume choisi)."""
     key = "variete" if which == "comparison" else "libelle"
     return next(t for t in market_tables(user) if t.rows and key in t.rows[0])
 
@@ -511,7 +511,7 @@ async def test_analyses_empty_state_and_fetch(user: User, db, monkeypatch):
     await until(lambda: len(market_tables(user)) == 2)          # comparaison + détail
     rows = market_rows(user)
     g = rows["Géantes de Tilques"]
-    assert (g["prix_qrop"], g["prix_marche"], g["ecart_pct"]) == ("3,00", "2,60", "+15,4 %")
+    assert (g["prix_dbgarden"], g["prix_marche"], g["ecart_pct"]) == ("3,00", "2,60", "+15,4 %")
     assert g["suggestion"].startswith("⬇️") and g["url"].endswith("?carotte")
     assert rows["Ail rose"]["suggestion"] == "— pas de prix bio" and rows["Ail rose"]["url"] == ""
     assert "pommé vert (pc)" in " ".join(e.text for e in user.find(kind=ui.label).elements)
@@ -610,7 +610,7 @@ async def test_analyses_without_any_price(user: User, db):
     c.commit()
     c.close()
     await open_market(user)
-    await user.should_see("Aucun prix de vente saisi dans Qrop")
+    await user.should_see("Aucun prix de vente saisi dans DBGarden")
 
 
 # ---------------------------------------------------------------- analyses : modifier un prix
@@ -653,7 +653,7 @@ async def test_analyses_edit_price_with_market_price(user: User, db, monkeypatch
     user.find(marker="price-save").click()
     await until(lambda: q(db, "SELECT average_price FROM planting p JOIN variety v USING(variety_id) "
                               "WHERE v.variety='Géantes de Tilques'") == [(2.6,)])
-    await until(lambda: market_rows(user)["Géantes de Tilques"]["prix_qrop"] == "2,60")
+    await until(lambda: market_rows(user)["Géantes de Tilques"]["prix_dbgarden"] == "2,60")
     assert market_rows(user)["Géantes de Tilques"]["suggestion"] == "✅ cohérent"
 
 
@@ -926,13 +926,13 @@ async def test_analyses_has_a_cumul_subpage(user: User, db):
     await user.should_see("Familles")
     await user.should_see("Options de calcul")
     user.find(marker="analyses-market-link").click()         # lien direct vers Paramètres
-    await user.should_see("Prix de vente saisis dans Qrop")
+    await user.should_see("Prix de vente saisis dans DBGarden")
 
 
 async def test_market_prices_moved_to_settings(user: User, db):
     await user.open("/parametres")
     user.find("Prix du marché").click()
-    await user.should_see("Prix de vente saisis dans Qrop")
+    await user.should_see("Prix de vente saisis dans DBGarden")
 
 
 async def test_parcel_season_only_shades_and_never_filters(user: User, db):
@@ -1304,7 +1304,7 @@ async def open_user_tab(user: User):
 
 
 async def test_user_tab_explains_there_is_no_username(user: User, db, monkeypatch):
-    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    monkeypatch.setenv("DBGARDEN_UI_PASSWORD", "initial")
     await user.open("/parametres")
     await login(user, "initial")
     await open_user_tab(user)
@@ -1314,7 +1314,7 @@ async def test_user_tab_explains_there_is_no_username(user: User, db, monkeypatc
 
 async def test_user_tab_changes_the_password(user: User, db, monkeypatch):
     import auth
-    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    monkeypatch.setenv("DBGARDEN_UI_PASSWORD", "initial")
     await user.open("/parametres")
     await login(user, "initial")
     await open_user_tab(user)
@@ -1345,7 +1345,7 @@ async def test_user_tab_changes_the_password(user: User, db, monkeypatch):
 
 async def test_user_tab_refuses_a_too_short_password(user: User, db, monkeypatch):
     import auth
-    monkeypatch.delenv("QROP_UI_PASSWORD", raising=False)
+    monkeypatch.delenv("DBGARDEN_UI_PASSWORD", raising=False)
     await open_user_tab(user)
     next(i for i in user.find(kind=ui.input).elements
          if i.props.get("label") == "Nouveau mot de passe").set_value("abc")
@@ -1358,7 +1358,7 @@ async def test_user_tab_refuses_a_too_short_password(user: User, db, monkeypatch
 
 async def test_unchecking_the_box_lets_the_app_start_without_login(user: User, db, monkeypatch):
     import auth
-    monkeypatch.setenv("QROP_UI_PASSWORD", "initial")
+    monkeypatch.setenv("DBGARDEN_UI_PASSWORD", "initial")
     await user.open("/parametres")
     await login(user, "initial")
     await open_user_tab(user)
@@ -1378,7 +1378,7 @@ async def test_unchecking_the_box_lets_the_app_start_without_login(user: User, d
 
 async def test_checking_the_box_again_requires_a_password(user: User, db, monkeypatch):
     import auth
-    monkeypatch.delenv("QROP_UI_PASSWORD", raising=False)
+    monkeypatch.delenv("DBGARDEN_UI_PASSWORD", raising=False)
     auth.set_enabled(False)
     await open_user_tab(user)
     box = protect_box(user)

@@ -15,8 +15,8 @@ Inspiration : la « planting map » de Qrop <https://qrop.frama.io/fr/use/planti
    Qrop (le logiciel d'origine) doit pouvoir rouvrir le fichier. Version attendue : `EXPECTED_SCHEMA = 19`.
 2. **Toute écriture passe par `Store.write()`** (`store.py`) : transaction courte, sauvegarde auto,
    refus si lecture seule. Toute lecture passe par `Store.read()`. Aucun `sqlite3.connect` ailleurs.
-3. **Erreurs utilisateur = `QropError`** (message en français affichable tel quel). Dans l'UI :
-   `try: ... except QropError as e: notify_error(e)`.
+3. **Erreurs utilisateur = `DBGardenError`** (message en français affichable tel quel). Dans l'UI :
+   `try: ... except DBGardenError as e: notify_error(e)`.
 4. **Interface en français**, dates affichées avec `ui_kit.fmt_date`, nombres avec `ui_kit.fr_num`.
 5. **Logique pure séparée de l'UI** : le calcul (dates, géométrie, validation) va dans des
    fonctions testables sans NiceGUI. L'UI ne fait que les appeler.
@@ -34,12 +34,12 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requiremen
 .venv/bin/python -m pytest test_store.py test_ui.py -q     # base actuelle : 20 tests verts
 ```
 
-Les tests copient `qrop.db` dans un dossier temporaire (voir `conftest.py`, fixture `db`).
-**Ne jamais écrire dans le `qrop.db` du dépôt.**
+Les tests copient `dbgarden.db` dans un dossier temporaire (voir `conftest.py`, fixture `db`).
+**Ne jamais écrire dans le `dbgarden.db` du dépôt.**
 
 ---
 
-## 1. Ce que contient la base Qrop (déjà vérifié sur `qrop.db`)
+## 1. Ce que contient la base DBGarden (déjà vérifié sur `dbgarden.db`)
 
 ### Tables utiles
 
@@ -86,10 +86,10 @@ Formules : `beg_harvest = planting_date + dtm`, `end_harvest = planting_date + d
 `sowing_date = planting_date − dtt`.
 
 > Piège connu : `planting_view` ne contient une série **que si** elle a sa tâche d'ancrage.
-> Sur `qrop.db` toutes les séries en ont une (38/38), mais le code doit tolérer l'absence
+> Sur `dbgarden.db` toutes les séries en ont une (38/38), mais le code doit tolérer l'absence
 > (voir `Store.get_series`, qui gère déjà ce cas).
 
-### Requête de lecture validée (testée sur `qrop.db`)
+### Requête de lecture validée (testée sur `dbgarden.db`)
 
 ```sql
 SELECT pv.planting_id, pv.crop_id, pv.crop, pv.crop_color, pv.variety, pv.planting_type,
@@ -138,7 +138,7 @@ views_plan.py        NOUVEAU  page /plan et dialogue (NiceGUI)
 store.py             MODIFIÉ  ajout de méthodes « plan » (lecture + écriture) dans la classe Store
 main.py              MODIFIÉ  la route /plan appelle views_plan.render() ; retirer "plan" de PLACEHOLDERS
 test_plan_logic.py   NOUVEAU  tests unitaires sans base ni NiceGUI
-test_store.py        MODIFIÉ  tests des nouvelles méthodes Store (sur copie de qrop.db)
+test_store.py        MODIFIÉ  tests des nouvelles méthodes Store (sur copie de dbgarden.db)
 test_ui.py           MODIFIÉ  adapter test_navigation_placeholders + tests de la page /plan
 README.md            MODIFIÉ  une courte section « Plan de culture »
 ```
@@ -171,16 +171,16 @@ def compute_quantities(length: float, rows: int, spacing_plants: int,
        seeds_number = plants_to_start * max(seeds_per_hole, 1) pour les types 1 et 2 ; 0 pour le type 3"""
 
 def validate_planting(values: dict) -> None:
-    """Lève store.QropError (import local) si : espèce/variété absente, type hors {1,2,3},
+    """Lève store.DBGardenError (import local) si : espèce/variété absente, type hors {1,2,3},
     dtm < 0, harvest_window < 0, dtt < 0, length < 0, rows < 1, spacing_plants < 1 quand length > 0,
     date de plantation invalide."""
 ```
 
 Contraintes :
 - Utiliser `datetime.strptime(x, "%Y-%m-%d")` (même format que `store.parse_date`).
-- `loss` ≥ 100 → `QropError("Perte en pépinière invalide.")` (éviter la division par zéro).
+- `loss` ≥ 100 → `DBGardenError("Perte en pépinière invalide.")` (éviter la division par zéro).
 - Ne pas recalculer les champs **stockés** des séries existantes : seulement pour les séries créées ou éditées.
-  (Les valeurs de `qrop.db` ne suivent pas toujours ces formules, p. ex. la série 1 a `plants_to_start=14` pour 5 plants.)
+  (Les valeurs de `dbgarden.db` ne suivent pas toujours ces formules, p. ex. la série 1 a `plants_to_start=14` pour 5 plants.)
 
 **Tests** (`test_plan_logic.py`, sans fixture de base) : au moins
 - `compute_dates(2, "2022-05-15", 75, 78, 60)` → semis `2022-03-01`, début récolte `2022-08-01`, fin `2022-09-30`.
@@ -249,7 +249,7 @@ def add_planting_note(self, planting_id: int, content: str, day: str | None = No
 4. **Modification** :
    - `UPDATE planting SET ... WHERE planting_id=?`.
    - Si la date de plantation change : `UPDATE task SET assigned_date=?` sur la tâche d'ancrage. Pour le type 2, mettre aussi à jour la date de la tâche de semis (`planting − dtt`) et `link_days = dtt` sur la tâche de plantation.
-   - **Si le type change** (1 ↔ 2 ↔ 3) : retrouver les tâches d'ancrage actuelles, les supprimer (`DELETE FROM task WHERE task_id IN (...)`) et recréer celles du nouveau type. Si la tâche d'ancrage est `completed_date` non NULL, **refuser** : `QropError("Cette série a déjà une tâche réalisée : change de type impossible.")`.
+   - **Si le type change** (1 ↔ 2 ↔ 3) : retrouver les tâches d'ancrage actuelles, les supprimer (`DELETE FROM task WHERE task_id IN (...)`) et recréer celles du nouveau type. Si la tâche d'ancrage est `completed_date` non NULL, **refuser** : `DBGardenError("Cette série a déjà une tâche réalisée : change de type impossible.")`.
    - Les autres tâches liées à la série (désherbage, etc., via `planting_task`) ne sont **pas touchées**.
 5. Emplacements : synchroniser `planting_location` (liste de `{location_id, length}`) : supprimer les lignes disparues, `INSERT OR REPLACE` les autres. Avertir (pas bloquer) si la somme des `length` dépasse `planting.length`.
 6. Mots-clés : même principe avec `planting_keyword`.
@@ -268,7 +268,7 @@ def add_planting_note(self, planting_id: int, content: str, day: str | None = No
 - Changement de type refusé si tâche réalisée.
 - Suppression : la série, ses récoltes et ses tâches exclusives disparaissent ; les tâches partagées restent.
 - Duplication : nouvelle série, date décalée de N jours, pas de récoltes.
-- Lecture seule (`store.read_only = True`) → `QropError`.
+- Lecture seule (`store.read_only = True`) → `DBGardenError`.
 - `PRAGMA integrity_check` et `PRAGMA foreign_key_check` doivent rester propres après chaque scénario (ajouter un helper `assert_db_ok(db)`).
 
 Commit : `plan: création, modification, suppression, duplication de séries`
@@ -339,7 +339,7 @@ Contenu de `content()` :
 - Un aperçu en direct sous le formulaire : dates calculées par `plan_logic.compute_dates` et quantités par `compute_quantities`, recalculées à chaque modification (`on_value_change`).
 - Boutons : Enregistrer, Annuler, et (en édition) Dupliquer, Supprimer (avec `ui_kit.confirm`, en indiquant le nombre de récoltes liées).
 - Section « Notes » (édition seulement) : liste des notes + champ d'ajout.
-- Pattern identique à `views_recoltes` : `dlg.on("hide", dlg.delete)`, `try/except QropError`, `content.refresh()` après succès, `ui.notify("Série enregistrée.")`.
+- Pattern identique à `views_recoltes` : `dlg.on("hide", dlg.delete)`, `try/except DBGardenError`, `content.refresh()` après succès, `ui.notify("Série enregistrée.")`.
 
 Ajouter dans `store.py` un petit `list_locations()` renvoyant `[{"location_id", "name", "parent_name"}]` si absent (utilise la table `location`, lecture seule ; la hiérarchie complète viendra avec la phase 3).
 
@@ -384,8 +384,8 @@ Commit : `plan: finitions, impression, README`
 
 - [ ] `pytest` : tous les tests (anciens et nouveaux) passent.
 - [ ] `PRAGMA integrity_check` = `ok` et `PRAGMA foreign_key_check` vide après chaque scénario d'écriture.
-- [ ] Une base modifiée par MonBeaujardin s'ouvre toujours dans Qrop (aucun changement de schéma, `user_version` inchangé).
-- [ ] `/plan` s'ouvre sur l'année la plus remplie et affiche 34 séries sur `qrop.db`.
+- [ ] Une base modifiée par MonBeaujardin s'ouvre toujours dans DBGarden (aucun changement de schéma, `user_version` inchangé).
+- [ ] `/plan` s'ouvre sur l'année la plus remplie et affiche 34 séries sur `dbgarden.db`.
 - [ ] Créer, modifier la date, dupliquer, supprimer une série fonctionne et les barres se déplacent.
 - [ ] Aucune écriture hors `Store.write()` ; aucune chaîne venant de la base injectée sans `html.escape` dans le SVG.
 - [ ] Interface entièrement en français.
@@ -413,6 +413,6 @@ Le plan de culture a deux onglets : **Calendrier** (barres de planning) et **Tab
 - Clic sur une ligne : ouvre le formulaire de la série (comme dans le calendrier).
 - Sélecteur **Colonnes** (mémorisé dans les préférences de l'utilisateur) : par défaut culture, variété, type, semis, plantation, début/fin de récolte, longueur, rangs, emplacements ; en option famille, serre, fournisseur, mots-clés, terminée, code, DTT, DTM, fenêtre de récolte, surface, écarts, plants, rendement/m, unité, récolte estimée, prix moyen, CA estimé.
 - Exports **Excel (.xlsx)** (en-têtes en gras, volet figé, filtre automatique, nombres typés) et **CSV** (`;`, virgule décimale, UTF-8 avec BOM) : séries filtrées et colonnes affichées.
-- Récolte estimée = rendement par mètre de planche × longueur ; CA estimé = `bed_revenue` de Qrop.
+- Récolte estimée = rendement par mètre de planche × longueur ; CA estimé = `bed_revenue` de DBGarden.
 
 Code : `plan_sheet.py` (colonnes, formats, exports, sans NiceGUI), `views_plan.render_sheet`, tests `test_plan_sheet.py` et fin de `test_ui.py`.

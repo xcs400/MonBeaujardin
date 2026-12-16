@@ -11,7 +11,7 @@ from nicegui import app, ui
 
 import appstate
 import cumul
-from store import QropError
+from store import DBGardenError
 from ui_kit import notify_error
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -75,12 +75,12 @@ def render(state: dict) -> Callable[[], None]:
         try:
             return cumul.load(store.path, state["basis"] if basis is None else basis,
                               state["paths"] if paths is None else paths)
-        except Exception as e:                                     # base absente, fichier non Qrop…
-            raise QropError(f"Impossible de lire la base : {e}") from e
+        except Exception as e:                                     # base absente, fichier non DBGarden…
+            raise DBGardenError(f"Impossible de lire la base : {e}") from e
 
     try:
         df0 = read()
-    except QropError as e:
+    except DBGardenError as e:
         ui.label(str(e)).classes("text-negative p-4")
         return lambda: None
 
@@ -109,7 +109,7 @@ def render(state: dict) -> Callable[[], None]:
                      ).props("dense")
             ui.checkbox("Inclure les allées dans la surface", value=state["paths"],
                         on_change=lambda e: change(paths=bool(e.value)))
-        ui.label("Dans Qrop le prix se rapporte à l'unité de la plantation : si une culture est "
+        ui.label("Dans DBGarden le prix se rapporte à l'unité de la plantation : si une culture est "
                  "saisie en g avec un prix de 3, c'est presque sûrement 3 €/kg (garde « par kg »)."
                  ).classes("text-caption text-grey-7")
 
@@ -133,7 +133,7 @@ def render(state: dict) -> Callable[[], None]:
     def results() -> None:
         try:
             df = read()
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         if df.empty:
@@ -161,11 +161,11 @@ def render(state: dict) -> Callable[[], None]:
                 _kpi("CA au m²", f"{fixed(k['ca_m2'], 2)} €" if k["ca_m2"] else "n/d")
                 with ui.column().classes("gap-1 no-print"):
                     ui.button("Excel (.xlsx)", icon="download",
-                              on_click=lambda: ui.download(cumul.excel(rep), "qrop_rapports.xlsx",
+                              on_click=lambda: ui.download(cumul.excel(rep), "dbgarden_rapports.xlsx",
                                                            XLSX)).props("flat no-caps dense")
                     ui.button("Financier (.csv)", icon="download",
                               on_click=lambda: ui.download(cumul.financial_csv(rep),
-                                                           "qrop_financier.csv", "text/csv")
+                                                           "dbgarden_financier.csv", "text/csv")
                               ).props("flat no-caps dense")
 
     def sub_cumul(rep: cumul.Reports) -> None:

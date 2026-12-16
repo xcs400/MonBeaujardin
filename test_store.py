@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 import store
-from store import QropError, Store
+from store import DBGardenError, Store
 
 
 def rows(path, sql, *a):
@@ -17,13 +17,13 @@ def rows(path, sql, *a):
 def test_parsers():
     assert store.parse_qty("1,5") == 1.5
     for bad in ("", "abc", "0", "-2"):
-        with pytest.raises(QropError):
+        with pytest.raises(DBGardenError):
             store.parse_qty(bad)
     assert store.norm_time("") == "00:00" and store.norm_time("5") == "00:05"
     assert store.norm_time("1h30") == "01:30" and store.norm_time("0:5") == "00:05"
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         store.norm_time("12:75")
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         store.parse_date("12/10/2026")
 
 
@@ -37,7 +37,7 @@ def test_read_only_and_schema(db):
     s = Store(db)
     assert s.writable and s.schema_version == 19
     s.read_only = True
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.add_harvests("2026-10-01", 1, [49])
     assert Store("/nexiste/pas.db").status == "Aucune base sélectionnée."
     assert Store.check_file(db) == "" and "introuvable" in Store.check_file("/x.db")
@@ -47,7 +47,7 @@ def test_schema_mismatch_blocks_writes(db):
     c = sqlite3.connect(db); c.execute("PRAGMA user_version = 20"); c.commit(); c.close()
     s = Store(db)
     assert not s.writable and "20" in s.status
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.add_harvests("2026-10-01", 1, [49])
 
 
@@ -64,7 +64,7 @@ def test_add_split_update_delete_harvest(db):
         == [("2026-11-02", "00:00", 9.5, 49)]
     s.delete_harvest(hid)
     assert rows(db, "select count(*) from harvest")[0][0] == before + 1
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.update_harvest(999999, "2026-11-02", 1, 49)
 
 
@@ -84,7 +84,7 @@ def test_no_connection_left_open(db):
     import os
     s = Store(db)
     def opened():
-        return sum("qrop.db" in os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd"))
+        return sum("dbgarden.db" in os.path.realpath(f"/proc/self/fd/{f}") for f in os.listdir("/proc/self/fd"))
     for _ in range(3):
         s.list_harvests(2026); s.add_harvests("2026-11-01", 1, [49]); s.ref_list("family")
     assert opened() == 0
@@ -116,23 +116,23 @@ def test_referentials_crud_and_protection(db):
     s.ref_delete("family", fid)                           # cascade espèces/variétés sans séries
     assert rows(db, "select count(*) from variety where variety_id in (?,?)", vid, vid2) == [(0,)]
     used = rows(db, "select crop_id from variety v join planting using(variety_id) limit 1")[0][0]
-    with pytest.raises(QropError, match="séries"):
+    with pytest.raises(DBGardenError, match="séries"):
         s.ref_delete("crop", used)
     tt = rows(db, "select task_type_id from task limit 1")[0][0]
-    with pytest.raises(QropError, match="tâches"):
+    with pytest.raises(DBGardenError, match="tâches"):
         s.ref_delete("task_type", tt)
 
 
 def test_validation_and_unique(db):
     s = Store(db)
-    with pytest.raises(QropError, match="obligatoire"):
+    with pytest.raises(DBGardenError, match="obligatoire"):
         s.ref_save("seed_company", {"seed_company": "  "})
     s.ref_save("seed_company", {"seed_company": "Graines Test"})
-    with pytest.raises(QropError, match="existe déjà"):
+    with pytest.raises(DBGardenError, match="existe déjà"):
         s.ref_save("seed_company", {"seed_company": "Graines Test"})
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.ref_save("family", {"family": "X", "interval": -1, "color": "#000000"})
-    with pytest.raises(QropError, match="parent"):
+    with pytest.raises(DBGardenError, match="parent"):
         s.ref_save("crop", {"crop": "Orpheline", "color": "#000000"})
 
 
@@ -249,7 +249,7 @@ def test_plan_type_change_and_refusal_when_task_done(db):
     assert p["planting_type"] == 1 and p["sowing_task_id"] is None
     assert rows(db, "SELECT COUNT(*) FROM planting_task WHERE planting_id=?", pid)[0][0] == 1
     run(db, "UPDATE task SET completed_date='2022-06-02' WHERE task_id=?", p["planting_task_id"])
-    with pytest.raises(QropError, match="réalisée"):
+    with pytest.raises(DBGardenError, match="réalisée"):
         s.save_planting(_plan_values(planting_type=3, dtt=0), planting_id=pid)
     _assert_db_ok(db)
 
@@ -280,16 +280,16 @@ def test_plan_duplicate_and_notes(db):
     assert [e["location_id"] for e in d["emplacements"]] == [20]
     assert rows(db, "SELECT COUNT(*) FROM harvest WHERE planting_id=?", new)[0][0] == 0
     assert [n["content"] for n in s.get_planting(pid)["notes"]] == ["À surveiller"]
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.add_planting_note(pid, "  ")
     _assert_db_ok(db)
 
 
 def test_plan_write_refused_when_read_only(db):
     s = Store(db, read_only=True)
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.save_planting(_plan_values())
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         s.delete_planting(1)
 
 
@@ -322,7 +322,7 @@ def test_location_crud_is_transactional_and_preserves_unedited_fields(db):
     assert [rows(db, "SELECT name FROM location WHERE location_id=?", lid)[0][0]
             for lid in ids] == ["J", "K", "L"]
     before = rows(db, "SELECT COUNT(*) FROM location")[0][0]
-    with pytest.raises(QropError, match="existe déjà"):
+    with pytest.raises(DBGardenError, match="existe déjà"):
         s.create_locations([None], "J", 1, 4, 0.8)
     assert rows(db, "SELECT COUNT(*) FROM location")[0][0] == before
     s.save_location({"name": "T1R1 modifiée"}, 20)
@@ -338,7 +338,7 @@ def test_location_crud_is_transactional_and_preserves_unedited_fields(db):
     new_children = s.create_locations([13, 49], "1", 2, 4, 0.8)
     assert len(new_children) == 4
     s.move_location(20, 49)
-    with pytest.raises(QropError, match="sous lui-même"):
+    with pytest.raises(DBGardenError, match="sous lui-même"):
         s.move_location(49, 20)
     _assert_db_ok(db)
 
@@ -359,7 +359,7 @@ def test_location_assignment_removal_and_read_only(db):
     s.unassign_planting(pid)
     assert s.get_planting(pid)["emplacements"] == []
     readonly = Store(db, read_only=True)
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         readonly.create_locations([None], "X", 1, 4, 1)
     _assert_db_ok(db)
 
@@ -416,18 +416,18 @@ def _prices(db, variety):
                     "WHERE v.variety=? ORDER BY p.planting_id", variety)
 
 
-def test_price_constants_match_qrop_db():
-    import qrop_db
-    assert {u for u, (_, base) in qrop_db.UNIT_TO_BASE.items() if base == "kg"} == set(store.MASS_UNITS)
+def test_price_constants_match_dbgarden_db():
+    import dbgarden_db
+    assert {u for u, (_, base) in dbgarden_db.UNIT_TO_BASE.items() if base == "kg"} == set(store.MASS_UNITS)
     assert store.price_multiplier("g", "planting") == 1000 and store.price_multiplier("g", "base") == 1
     assert store.price_multiplier("kg", "planting") == 1 and store.price_multiplier(None) == 1
 
 
 @pytest.mark.parametrize("basis", ["base", "planting"])
 def test_variety_price_plantings_agree_with_the_analysis(db, basis):
-    import qrop_db
+    import dbgarden_db
     s = Store(db)
-    shown = qrop_db.load_qrop_prices(db, basis).set_index("variete")["prix_qrop"]
+    shown = dbgarden_db.load_dbgarden_prices(db, basis).set_index("variete")["prix_dbgarden"]
     for crop, variety in (("Carotte", "Géantes de Tilques"), ("Tomate", "Tomate cerise GH")):
         (p,) = s.variety_price_plantings(crop, variety, basis)
         assert p["price_kg"] == pytest.approx(shown[variety])
@@ -460,7 +460,7 @@ def test_set_variety_price_by_year(db):
     assert [p["year"] for p in infos] == [2022, 2023, 2024]
     assert s.set_variety_price("Aubergine", "Black beauty", 6) == 3
     assert {r[0] for r in _prices(db, "Black beauty")} == {6.0}
-    with pytest.raises(QropError, match="2030"):
+    with pytest.raises(DBGardenError, match="2030"):
         s.set_variety_price("Aubergine", "Black beauty", 6, year=2030)
     _assert_db_ok(db)
 
@@ -476,18 +476,18 @@ def test_set_variety_price_fills_series_without_price(db):
 @pytest.mark.parametrize("bad", [0, -1, "abc", None, float("inf")])
 def test_set_variety_price_validation(db, bad):
     before = _prices(db, "Géantes de Tilques")
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         Store(db).set_variety_price("Carotte", "Géantes de Tilques", bad)
     assert _prices(db, "Géantes de Tilques") == before
 
 
 def test_set_variety_price_errors(db):
     s = Store(db)
-    with pytest.raises(QropError, match="Aucune série"):
+    with pytest.raises(DBGardenError, match="Aucune série"):
         s.set_variety_price("Chou pommé", "pommé vert", 3)                        # à la pièce : refusé
-    with pytest.raises(QropError, match="Base de prix"):
+    with pytest.raises(DBGardenError, match="Base de prix"):
         s.set_variety_price("Carotte", "Géantes de Tilques", 3, basis="x")
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         Store(db, read_only=True).set_variety_price("Carotte", "Géantes de Tilques", 3)
     assert _prices(db, "pommé vert") == [(2.0,)]
 
@@ -690,7 +690,7 @@ def test_repotting_only_for_transplanted_series(db):
 def test_repotting_must_precede_planting(db):
     s = Store(db)
     pid = s.save_planting(_plan_values())
-    with pytest.raises(QropError, match="repiquage"):
+    with pytest.raises(DBGardenError, match="repiquage"):
         s.save_planting(_plan_values(repot_days=41), planting_id=pid)
     assert _repot_tasks(db, pid) == []
 

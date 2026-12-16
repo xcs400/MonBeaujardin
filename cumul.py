@@ -1,6 +1,6 @@
 """Cumul des récoltes (port de l'appli Streamlit `app.py`) : logique sans interface.
 
-S'appuie sur `qrop_db` (lecture seule de la base, rapports pandas). Ce module ne
+S'appuie sur `dbgarden_db` (lecture seule de la base, rapports pandas). Ce module ne
 connaît ni NiceGUI ni la base ouverte : la vue lui passe le chemin et les filtres.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ from typing import Callable
 
 import pandas as pd
 
-import qrop_db
+import dbgarden_db
 
 CATEGORIES = {"famille": "Famille botanique", "culture": "Culture (légume)"}
 KIND_COL = "Type"                       # detail | soustotal | total
@@ -30,7 +30,7 @@ class Filters:
 
 def load(path: str | Path, price_basis: str = "base", include_paths: bool = False) -> pd.DataFrame:
     """Toutes les récoltes de la base (quantités g -> kg, CA, surface)."""
-    return qrop_db.load_harvests(path, price_basis, include_paths)
+    return dbgarden_db.load_harvests(path, price_basis, include_paths)
 
 
 def years(df: pd.DataFrame) -> list[int]:
@@ -80,9 +80,9 @@ def detail_frame(f: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_reports(f: pd.DataFrame, category: str) -> Reports:
-    return Reports(qrop_db.build_report(f, category),
-                   qrop_db.build_financial_report(f, category),
-                   qrop_db.build_yield_report(f, category),
+    return Reports(dbgarden_db.build_report(f, category),
+                   dbgarden_db.build_financial_report(f, category),
+                   dbgarden_db.build_yield_report(f, category),
                    detail_frame(f))
 
 
@@ -171,7 +171,7 @@ def ranking(frame: pd.DataFrame, value_col: str, unit: str | None = None) -> tup
 
 # ------------------------------------------------------------------ export
 def excel(rep: Reports) -> bytes:
-    return qrop_db.to_excel_bytes({"Récoltes": rep.report, "Financier": rep.financial,
+    return dbgarden_db.to_excel_bytes({"Récoltes": rep.report, "Financier": rep.financial,
                                    "Rendement m2": rep.yields, "Détail": rep.detail})
 
 

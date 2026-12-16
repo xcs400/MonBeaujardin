@@ -12,8 +12,8 @@ PARCEL_CALENDAR_HEADER_HEIGHT = 48
 
 
 def _error(message: str) -> Exception:
-    from store import QropError
-    return QropError(message)
+    from store import DBGardenError
+    return DBGardenError(message)
 
 
 def generate_names(base: str, count: int) -> list[str]:

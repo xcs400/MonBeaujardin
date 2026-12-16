@@ -12,16 +12,16 @@ pytest_plugins = ["nicegui.testing.user_plugin"]
 @pytest.fixture(autouse=True)
 def db(tmp_path, monkeypatch):
     """Copie jetable de la base d'exemple + config et sauvegardes isolées."""
-    dst = tmp_path / "qrop.db"
-    # Jeu de test figé (ancienne base d'exemple) : les tests vérifient ses chiffres. La vraie `qrop.db`
+    dst = tmp_path / "dbgarden.db"
+    # Jeu de test figé (ancienne base d'exemple) : les tests vérifient ses chiffres. La vraie `dbgarden.db`
     # évolue avec les saisies : elle ne doit jamais servir de fixture.
-    shutil.copy(ROOT / "tests_data" / "qrop_test.db", dst)
+    shutil.copy(ROOT / "tests_data" / "dbgarden_test.db", dst)
     import config
     import marche
     import rnm
     import store
     import variety_images
-    monkeypatch.setenv("QROP_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
+    monkeypatch.setenv("DBGARDEN_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
     monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
     monkeypatch.setattr(marche, "MAP_FILE", tmp_path / "rnm_mapping.json")   # jamais les vrais fichiers

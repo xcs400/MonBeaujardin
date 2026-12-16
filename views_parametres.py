@@ -10,13 +10,13 @@ from nicegui import app, ui
 
 import appstate
 import auth
-from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, QropError, Store
+from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGardenError, Store
 import views_analyses
 from ui_kit import confirm, notify_error, page_frame
 from variety_images import ImageCatalog, ImageMappingError
 
 APP_ROOT = Path(__file__).resolve().parent
-DEFAULT_DATABASE_PATH = APP_ROOT / "qrop.db"
+DEFAULT_DATABASE_PATH = APP_ROOT / "dbgarden.db"
 
 
 class RefPanel:
@@ -163,7 +163,7 @@ class RefPanel:
             try:
                 new_id = store.ref_save(self.name, values,
                                         item[self.ref.pk] if item else None, self.parent_id)
-            except QropError as e:
+            except DBGardenError as e:
                 notify_error(e)
                 return
             dlg.close()
@@ -198,7 +198,7 @@ class RefPanel:
     def do_delete(self, iid: int) -> None:
         try:
             appstate.STORE.ref_delete(self.name, iid)
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         if self.selected == iid:
@@ -377,7 +377,7 @@ def variety_images_tab() -> Callable[[int], None] | None:
     with ui.card().classes("w-full mt-4 p-4 gap-3"):
         ui.label("Images des variétés").classes("text-lg font-medium")
         ui.label("Les associations manuelles sont enregistrées dans variety_images.json, "
-                 "sans modifier la base Qrop.").classes("text-sm text-grey-7")
+                 "sans modifier la base DBGarden.").classes("text-sm text-grey-7")
         crop_select = ui.select(crops, label="Espèce pour les images",
                                 value=next(iter(crops))).props("outlined dense").classes("w-80")
         box = ui.column().classes("w-full gap-2")
@@ -596,7 +596,7 @@ def general_tab() -> None:
                   type="positive")
 
     with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
-        ui.label("Base de données Qrop").classes("text-lg font-medium")
+        ui.label("Base de données DBGarden").classes("text-lg font-medium")
         current_path = display_database_path(store.path) if store.path else "— aucune —"
         ui.label(f"Base actuelle : {current_path}")
         database_select = ui.select(
@@ -668,7 +668,7 @@ def backups_tab() -> None:
     def now() -> None:
         try:
             dest = store.backup("manuelle")
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         ui.notify(f"Sauvegarde créée : {dest.name}", type="positive")

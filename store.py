@@ -1,7 +1,7 @@
-"""Accès à la base Qrop : lecture, écriture sécurisée, référentiels et récoltes.
+"""Accès à la base DBGarden : lecture, écriture sécurisée, référentiels et récoltes.
 
 Règles d'or :
-  * le schéma n'est jamais modifié (Qrop doit continuer à ouvrir le fichier) ;
+  * le schéma n'est jamais modifié (DBGarden doit continuer à ouvrir le fichier) ;
   * chaque écriture = une transaction courte, connexion fermée aussitôt après ;
   * une sauvegarde cohérente est faite avant la première écriture de la session ;
   * on refuse d'écrire si la version du schéma n'est pas celle qu'on connaît.
@@ -19,20 +19,20 @@ from datetime import datetime
 from pathlib import Path
 
 EXPECTED_SCHEMA = 19
-BACKUP_DIR = Path(os.environ.get("QROP_BACKUP_DIR", Path(__file__).with_name("backups")))
+BACKUP_DIR = Path(os.environ.get("DBGARDEN_BACKUP_DIR", Path(__file__).with_name("backups")))
 DATABASE_IMPORT_DIR = Path(os.environ.get(
-    "QROP_IMPORT_DIR", Path(__file__).with_name("imports")))
+    "DBGARDEN_IMPORT_DIR", Path(__file__).with_name("imports")))
 KEEP_BACKUPS = 15
 
 
-class QropError(Exception):
+class DBGardenError(Exception):
     """Erreur affichable telle quelle à l'utilisateur."""
 
 
 # ---------------------------------------------------------------- utilitaires purs
 
 PRICE_BASES = ("base", "planting")      # prix « par kg » ou « par unité de la plantation »
-MASS_UNITS = ("kg", "g")                # unités ramenées en kg (voir qrop_db.UNIT_TO_BASE)
+MASS_UNITS = ("kg", "g")                # unités ramenées en kg (voir dbgarden_db.UNIT_TO_BASE)
 
 
 def price_multiplier(unit_raw: str | None, basis: str = "base") -> float:
@@ -42,13 +42,13 @@ def price_multiplier(unit_raw: str | None, basis: str = "base") -> float:
 
 
 def parse_qty(text) -> float:
-    """« 1,5 » / « 1.5 » -> 1.5 ; lève QropError si vide, invalide ou ≤ 0."""
+    """« 1,5 » / « 1.5 » -> 1.5 ; lève DBGardenError si vide, invalide ou ≤ 0."""
     try:
         v = float(str(text).strip().replace(",", ".").replace("\u00a0", ""))
     except ValueError:
-        raise QropError("Quantité invalide.") from None
+        raise DBGardenError("Quantité invalide.") from None
     if v <= 0:
-        raise QropError("La quantité doit être supérieure à 0.")
+        raise DBGardenError("La quantité doit être supérieure à 0.")
     return round(v, 3)
 
 
@@ -59,12 +59,12 @@ def norm_time(text) -> str:
         return "00:00"
     m = re.fullmatch(r"(\d{1,2})(?::(\d{1,2}))?", t)
     if not m:
-        raise QropError("Temps de travail invalide (format HH:MM).")
+        raise DBGardenError("Temps de travail invalide (format HH:MM).")
     h, mi = int(m.group(1)), int(m.group(2) or 0)
     if ":" not in t:                      # « 5 » = 5 minutes
         h, mi = 0, h
     if mi > 59:
-        raise QropError("Les minutes doivent être entre 00 et 59.")
+        raise DBGardenError("Les minutes doivent être entre 00 et 59.")
     return f"{h:02d}:{mi:02d}"
 
 
@@ -81,7 +81,7 @@ def parse_date(text) -> str:
     try:
         return datetime.strptime(str(text).strip(), "%Y-%m-%d").date().isoformat()
     except ValueError:
-        raise QropError("Date invalide.") from None
+        raise DBGardenError("Date invalide.") from None
 
 
 def split_equally(quantity: float, minutes: int, n: int) -> list[tuple[float, int]]:
@@ -257,7 +257,7 @@ class Store:
 
     @staticmethod
     def check_file(path: str | Path) -> str:
-        """Retourne « » si le fichier ressemble à une base Qrop, sinon le motif du refus."""
+        """Retourne « » si le fichier ressemble à une base DBGarden, sinon le motif du refus."""
         p = Path(path).expanduser()
         if not p.is_file():
             return "Fichier introuvable."
@@ -267,14 +267,14 @@ class Store:
         except sqlite3.Error:
             return "Ce fichier n'est pas une base SQLite lisible."
         missing = {"planting", "harvest", "crop", "family"} - names
-        return f"Ce n'est pas une base Qrop (tables manquantes : {', '.join(sorted(missing))})." \
+        return f"Ce n'est pas une base DBGarden (tables manquantes : {', '.join(sorted(missing))})." \
             if missing else ""
 
     # -- connexions ---------------------------------------------------------
     @contextmanager
     def read(self):
         if not self.available:
-            raise QropError("Aucune base Qrop sélectionnée.")
+            raise DBGardenError("Aucune base DBGarden sélectionnée.")
         con = sqlite3.connect(f"file:{self.path.as_posix()}?mode=ro", uri=True, timeout=10)
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA query_only = ON")
@@ -286,9 +286,9 @@ class Store:
     @contextmanager
     def write(self):
         if not self.available:
-            raise QropError("Aucune base Qrop sélectionnée.")
+            raise DBGardenError("Aucune base DBGarden sélectionnée.")
         if not self.writable:
-            raise QropError(self.status or "Écriture impossible.")
+            raise DBGardenError(self.status or "Écriture impossible.")
         if not self._backed_up:
             self.backup("avant-ecriture")
             self._backed_up = True
@@ -303,14 +303,14 @@ class Store:
         except sqlite3.IntegrityError as e:
             con.execute("ROLLBACK")
             msg = str(e)
-            raise QropError("Ce nom existe déjà." if "UNIQUE" in msg
+            raise DBGardenError("Ce nom existe déjà." if "UNIQUE" in msg
                             else "Opération refusée : des données en dépendent.") from e
         except sqlite3.OperationalError as e:
             try:
                 con.execute("ROLLBACK")
             except sqlite3.Error:
                 pass
-            raise QropError("La base est occupée par une autre application, "
+            raise DBGardenError("La base est occupée par une autre application, "
                             "réessaie dans un instant." if "locked" in str(e) else str(e)) from e
         except BaseException:
             try:
@@ -341,7 +341,7 @@ class Store:
     def backup(self, tag: str = "manuelle") -> Path:
         """Copie cohérente (API de sauvegarde SQLite, sûre même en mode WAL)."""
         if not self.available:
-            raise QropError("Aucune base Qrop sélectionnée.")
+            raise DBGardenError("Aucune base DBGarden sélectionnée.")
         BACKUP_DIR.mkdir(parents=True, exist_ok=True)
         dest = BACKUP_DIR / f"{self.path.stem}-{datetime.now():%Y%m%d-%H%M%S}-{tag}.db"
         with closing(sqlite3.connect(f"file:{self.path.as_posix()}?mode=ro", uri=True)) as src, \
@@ -386,22 +386,22 @@ class Store:
             if f.kind == "text":
                 v = (v or "").strip()
                 if not v and f.required:
-                    raise QropError(f"« {f.label} » est obligatoire.")
+                    raise DBGardenError(f"« {f.label} » est obligatoire.")
             elif f.kind == "color":
                 v = v or "#000000"
                 if not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
-                    raise QropError("Couleur invalide.")
+                    raise DBGardenError("Couleur invalide.")
             elif f.kind == "bool":
                 v = 1 if v else 0
             elif f.kind in ("int", "float"):
                 if v in (None, ""):
                     if f.required:
-                        raise QropError(f"« {f.label} » est obligatoire.")
+                        raise DBGardenError(f"« {f.label} » est obligatoire.")
                     v = None
                 else:
                     v = int(v) if f.kind == "int" else float(v)
                     if v < 0:
-                        raise QropError(f"« {f.label} » ne peut pas être négatif.")
+                        raise DBGardenError(f"« {f.label} » ne peut pas être négatif.")
             elif f.kind == "select":
                 v = int(v) if v not in (None, "") else None
             out[f.key] = v
@@ -416,7 +416,7 @@ class Store:
                 cols = list(data) + ([ref.parent] if ref.parent else [])
                 args = list(data.values()) + ([parent_id] if ref.parent else [])
                 if ref.parent and parent_id is None:
-                    raise QropError("Choisis d'abord l'élément parent.")
+                    raise DBGardenError("Choisis d'abord l'élément parent.")
                 cur = con.execute(
                     f"INSERT INTO {ref.table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", args)
                 item_id = cur.lastrowid
@@ -446,7 +446,7 @@ class Store:
     def ref_delete(self, name: str, item_id: int) -> None:
         blocking = [(lab, n) for lab, n, b in self.ref_usage(name, item_id) if b]
         if blocking:
-            raise QropError("Suppression impossible : " + ", ".join(
+            raise DBGardenError("Suppression impossible : " + ", ".join(
                 f"{n} {lab}" for lab, n in blocking) + " en dépendent.")
         ref = REFS[name]
         with self.write() as con:
@@ -455,7 +455,7 @@ class Store:
     # -- séries (lecture) ---------------------------------------------------
     def list_series(self, on_date: str | None = None, only_active: bool = False,
                     crop_id: int | None = None, include_ids: tuple[int, ...] = ()) -> list[dict]:
-        """Séries du plan de culture (dates déduites des tâches, comme dans Qrop)."""
+        """Séries du plan de culture (dates déduites des tâches, comme dans DBGarden)."""
         sql = """
         SELECT pv.planting_id, pv.crop_id, pv.crop, pv.variety, pv.seed_company, pv.unit,
                pv.finished, pv.beg_harvest_date, pv.end_harvest_date,
@@ -688,7 +688,7 @@ class Store:
         if year is None and season is None:
             return result
         if season is not None and year is None:
-            raise QropError("Une année est nécessaire pour filtrer par saison.")
+            raise DBGardenError("Une année est nécessaire pour filtrer par saison.")
         if season is not None:
             period = parcel_logic.season_range(int(year), int(season))
         else:
@@ -767,11 +767,11 @@ class Store:
         try:
             parsed = int(value) if kind == "int" else float(value)
         except (TypeError, ValueError):
-            raise QropError(f"{label} invalide.") from None
+            raise DBGardenError(f"{label} invalide.") from None
         if kind == "int" and float(value) != parsed:
-            raise QropError(f"{label} invalide.")
+            raise DBGardenError(f"{label} invalide.")
         if parsed < 0:
-            raise QropError(f"{label} ne peut pas être négatif.")
+            raise DBGardenError(f"{label} ne peut pas être négatif.")
         return parsed
 
     def create_locations(self, parent_ids: list[int | None], base_name: str, count: int,
@@ -782,19 +782,19 @@ class Store:
         width = self._location_value(bed_width, "Largeur", "float")
         parent_ids = list(dict.fromkeys(parent_ids))
         if not parent_ids:
-            raise QropError("Choisis au moins un emplacement parent.")
+            raise DBGardenError("Choisis au moins un emplacement parent.")
         ids: list[int] = []
         with self.write() as con:
             for parent_id in parent_ids:
                 if parent_id is not None and con.execute(
                         "SELECT 1 FROM location WHERE location_id=?", (parent_id,)).fetchone() is None:
-                    raise QropError("L'emplacement parent n'existe plus.")
+                    raise DBGardenError("L'emplacement parent n'existe plus.")
                 for name in names:
                     duplicate = con.execute(
                         "SELECT 1 FROM location WHERE name=? AND parent_id IS ?",
                         (name, parent_id)).fetchone()
                     if duplicate:
-                        raise QropError(f"Ce nom existe déjà ici : « {name} ».")
+                        raise DBGardenError(f"Ce nom existe déjà ici : « {name} ».")
                 greenhouse = (con.execute("SELECT greenhouse FROM location WHERE location_id=?",
                                           (parent_id,)).fetchone()[0] if parent_id is not None else 0)
                 for name in names:
@@ -813,7 +813,7 @@ class Store:
             if key == "name":
                 value = str(value or "").strip()
                 if not value:
-                    raise QropError("« Nom » est obligatoire.")
+                    raise DBGardenError("« Nom » est obligatoire.")
             elif key == "greenhouse":
                 value = 1 if value else 0
             else:
@@ -828,11 +828,11 @@ class Store:
             row = con.execute("SELECT parent_id FROM location WHERE location_id=?",
                               (location_id,)).fetchone()
             if row is None:
-                raise QropError("Cet emplacement n'existe plus.")
+                raise DBGardenError("Cet emplacement n'existe plus.")
             if "name" in data and con.execute(
                     "SELECT 1 FROM location WHERE name=? AND parent_id IS ? AND location_id<>?",
                     (data["name"], row["parent_id"], location_id)).fetchone():
-                raise QropError(f"Ce nom existe déjà ici : « {data['name']} ».")
+                raise DBGardenError(f"Ce nom existe déjà ici : « {data['name']} ».")
             con.execute(f"UPDATE location SET {','.join(f'{key}=?' for key in data)} "
                         "WHERE location_id=?", (*data.values(), location_id))
         return int(location_id)
@@ -842,7 +842,7 @@ class Store:
             source = con.execute("SELECT * FROM location WHERE location_id=?",
                                  (location_id,)).fetchone()
             if source is None:
-                raise QropError("Cet emplacement n'existe plus.")
+                raise DBGardenError("Cet emplacement n'existe plus.")
             root = dict(source)
             existing_names = {r[0] for r in con.execute(
                 "SELECT name FROM location WHERE parent_id IS ?", (root["parent_id"],))}
@@ -876,19 +876,19 @@ class Store:
         import parcel_logic
         rows = self.location_tree()
         if int(location_id) not in {int(row["location_id"]) for row in rows}:
-            raise QropError("Cet emplacement n'existe plus.")
+            raise DBGardenError("Cet emplacement n'existe plus.")
         if new_parent_id is not None and int(new_parent_id) in {
                 int(location_id), *parcel_logic.descendants(rows, location_id)}:
-            raise QropError("Un emplacement ne peut pas être déplacé sous lui-même.")
+            raise DBGardenError("Un emplacement ne peut pas être déplacé sous lui-même.")
         with self.write() as con:
             row = con.execute("SELECT name FROM location WHERE location_id=?",
                               (location_id,)).fetchone()
             if new_parent_id is not None and con.execute(
                     "SELECT 1 FROM location WHERE location_id=?", (new_parent_id,)).fetchone() is None:
-                raise QropError("Le nouvel emplacement parent n'existe plus.")
+                raise DBGardenError("Le nouvel emplacement parent n'existe plus.")
             if con.execute("SELECT 1 FROM location WHERE name=? AND parent_id IS ? AND location_id<>?",
                            (row["name"], new_parent_id, location_id)).fetchone():
-                raise QropError(f"Ce nom existe déjà ici : « {row['name']} ».")
+                raise DBGardenError(f"Ce nom existe déjà ici : « {row['name']} ».")
             con.execute("UPDATE location SET parent_id=? WHERE location_id=?",
                         (new_parent_id, location_id))
 
@@ -896,7 +896,7 @@ class Store:
         import parcel_logic
         rows = self.location_tree()
         if int(location_id) not in {int(row["location_id"]) for row in rows}:
-            raise QropError("Cet emplacement n'existe plus.")
+            raise DBGardenError("Cet emplacement n'existe plus.")
         ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
         marks = ",".join("?" for _ in ids)
         with self.read() as con:
@@ -921,7 +921,7 @@ class Store:
             deleted = con.execute("DELETE FROM location WHERE location_id=?",
                                   (location_id,)).rowcount
             if not deleted:
-                raise QropError("Cet emplacement n'existe plus.")
+                raise DBGardenError("Cet emplacement n'existe plus.")
             con.execute("""
                 DELETE FROM task WHERE NOT EXISTS (
                     SELECT 1 FROM location_task WHERE location_task.task_id=task.task_id
@@ -935,10 +935,10 @@ class Store:
         import parcel_logic
         planting = self.get_planting(planting_id)
         if planting is None:
-            raise QropError("Cette série n'existe plus.")
+            raise DBGardenError("Cette série n'existe plus.")
         start, end = planting.get("planting_date"), planting.get("end_harvest_date")
         if not start or not end:
-            raise QropError("Cette série n'a pas de dates : impossible de la placer.")
+            raise DBGardenError("Cette série n'a pas de dates : impossible de la placer.")
         existing = [{"location_id": row["location_id"], "length": row["length"]}
                     for row in planting["emplacements"]]
         rows = self.location_tree()
@@ -1150,7 +1150,7 @@ class Store:
         """Séries d'une variété vendues à la masse (kg ou g) : seules celles-ci ont un prix en €/kg.
         `year` : année de la date de plantation (les séries sans date n'y figurent pas)."""
         if basis not in PRICE_BASES:
-            raise QropError("Base de prix inconnue.")
+            raise DBGardenError("Base de prix inconnue.")
         marks = ",".join("?" * len(MASS_UNITS))
         out = []
         for r in con.execute(f"""
@@ -1186,13 +1186,13 @@ class Store:
         try:
             price = float(price_kg)
         except (TypeError, ValueError):
-            raise QropError("Prix invalide.") from None
+            raise DBGardenError("Prix invalide.") from None
         if not price > 0 or price == float("inf"):
-            raise QropError("Le prix doit être supérieur à 0.")
+            raise DBGardenError("Le prix doit être supérieur à 0.")
         with self.write() as con:
             rows = self._price_plantings(con, crop, variety, basis, year)
             if not rows:
-                raise QropError("Aucune série vendue au kg ou au g pour cette variété"
+                raise DBGardenError("Aucune série vendue au kg ou au g pour cette variété"
                                 + (f" en {year}." if year is not None else "."))
             for r in rows:
                 con.execute("UPDATE planting SET average_price = ? WHERE planting_id = ?",
@@ -1328,7 +1328,7 @@ class Store:
                 pid = planting_id
                 exists = con.execute("SELECT planting_id FROM planting WHERE planting_id=?", (pid,)).fetchone()
                 if exists is None:
-                    raise QropError("Cette série n'existe plus.")
+                    raise DBGardenError("Cette série n'existe plus.")
                 old_type = con.execute(
                     "SELECT planting_type FROM planting WHERE planting_id=?", (pid,)).fetchone()[0]
                 cols = [c for c in planting_columns if c != "finished"] or []
@@ -1346,7 +1346,7 @@ class Store:
                         WHERE pt.planting_id=? AND t.task_type_id IN (1,2,3)
                     """, (pid,)).fetchall()
                     if any(r["completed_date"] is not None for r in anchors):
-                        raise QropError("Cette série a déjà une tâche réalisée : change de type impossible.")
+                        raise DBGardenError("Cette série a déjà une tâche réalisée : change de type impossible.")
                     for anchor in anchors:
                         tid = anchor["task_id"]
                         other = con.execute(
@@ -1450,7 +1450,7 @@ class Store:
 
         source = self.get_planting(planting_id)
         if source is None:
-            raise QropError("Cette série n'existe plus.")
+            raise DBGardenError("Cette série n'existe plus.")
         days = int(days or 0)
         if days == 0:
             return source["planting_date"]
@@ -1473,7 +1473,7 @@ class Store:
         import plan_logic
         source = self.get_planting(planting_id)
         if source is None:
-            raise QropError("Cette série n'existe plus.")
+            raise DBGardenError("Cette série n'existe plus.")
         values = dict(source)
         values["planting_date"] = plan_logic.add_days(source["planting_date"], shift_days)
         values["locations"] = [
@@ -1491,7 +1491,7 @@ class Store:
                           day: str | None = None) -> int:
         content = (content or "").strip()
         if not content:
-            raise QropError("La note ne peut pas être vide.")
+            raise DBGardenError("La note ne peut pas être vide.")
         day = day or datetime.now().strftime("%Y-%m-%d")
         parse_date(day)
         with self.write() as con:
@@ -1504,12 +1504,12 @@ class Store:
     def update_planting_note(self, planting_id: int, note_id: int, content: str) -> None:
         content = (content or "").strip()
         if not content:
-            raise QropError("La note ne peut pas être vide.")
+            raise DBGardenError("La note ne peut pas être vide.")
         with self.write() as con:
             linked = con.execute("SELECT 1 FROM planting_note WHERE planting_id=? AND note_id=?",
                                  (planting_id, note_id)).fetchone()
             if linked is None:
-                raise QropError("Note introuvable.")
+                raise DBGardenError("Note introuvable.")
             con.execute("UPDATE note SET content=? WHERE note_id=?", (content, note_id))
 
     def delete_planting_note(self, planting_id: int, note_id: int) -> None:
@@ -1518,10 +1518,10 @@ class Store:
             cur = con.execute("DELETE FROM planting_note WHERE planting_id=? AND note_id=?",
                               (planting_id, note_id))
             if cur.rowcount == 0:
-                raise QropError("Note introuvable.")
+                raise DBGardenError("Note introuvable.")
             self._drop_note_if_unused(con, note_id)
 
-    # -- notes des tâches (table task_note de Qrop) -------------------------
+    # -- notes des tâches (table task_note de DBGarden) -------------------------
     def list_task_notes(self, task_id: int) -> list[dict]:
         with self.read() as con:
             return [dict(r) for r in con.execute("""
@@ -1532,12 +1532,12 @@ class Store:
     def add_task_note(self, task_id: int, content: str, day: str | None = None) -> int:
         content = (content or "").strip()
         if not content:
-            raise QropError("La note ne peut pas être vide.")
+            raise DBGardenError("La note ne peut pas être vide.")
         day = day or datetime.now().strftime("%Y-%m-%d")
         parse_date(day)
         with self.write() as con:
             if con.execute("SELECT 1 FROM task WHERE task_id=?", (task_id,)).fetchone() is None:
-                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
             cur = con.execute("INSERT INTO note (content, date) VALUES (?,?)", (content, day))
             con.execute("INSERT INTO task_note (task_id, note_id) VALUES (?,?)",
                         (task_id, cur.lastrowid))
@@ -1546,12 +1546,12 @@ class Store:
     def update_task_note(self, task_id: int, note_id: int, content: str) -> None:
         content = (content or "").strip()
         if not content:
-            raise QropError("La note ne peut pas être vide.")
+            raise DBGardenError("La note ne peut pas être vide.")
         with self.write() as con:
             linked = con.execute("SELECT 1 FROM task_note WHERE task_id=? AND note_id=?",
                                  (task_id, note_id)).fetchone()
             if linked is None:
-                raise QropError("Note introuvable.")
+                raise DBGardenError("Note introuvable.")
             con.execute("UPDATE note SET content=? WHERE note_id=?", (content, note_id))
 
     @staticmethod
@@ -1569,7 +1569,7 @@ class Store:
             cur = con.execute("DELETE FROM task_note WHERE task_id=? AND note_id=?",
                               (task_id, note_id))
             if cur.rowcount == 0:
-                raise QropError("Note introuvable.")
+                raise DBGardenError("Note introuvable.")
             self._drop_note_if_unused(con, note_id)
 
     # -- récoltes -----------------------------------------------------------
@@ -1625,16 +1625,16 @@ class Store:
     @staticmethod
     def _task_columns(values: dict) -> dict:
         if not values.get("task_type_id"):
-            raise QropError("Choisis un type de tâche.")
+            raise DBGardenError("Choisis un type de tâche.")
         assigned = parse_date(values.get("assigned_date"))
         done = values.get("completed_date")
         duration = values.get("duration")
         try:
             duration = int(duration) if duration not in (None, "") else None
         except (TypeError, ValueError):
-            raise QropError("La durée doit être un nombre de jours.") from None
+            raise DBGardenError("La durée doit être un nombre de jours.") from None
         if duration is not None and duration < 0:
-            raise QropError("La durée ne peut pas être négative.")
+            raise DBGardenError("La durée ne peut pas être négative.")
         return {
             "assigned_date": assigned,
             "completed_date": parse_date(done) if done else None,
@@ -1648,12 +1648,12 @@ class Store:
 
     def save_task(self, values: dict, task_id: int | None = None) -> int:
         """Crée ou modifie une tâche affectée à des séries (planting_ids) ou à des emplacements
-        (location_ids). On ne peut pas passer de l'un à l'autre en modification (comme dans Qrop)."""
+        (location_ids). On ne peut pas passer de l'un à l'autre en modification (comme dans DBGarden)."""
         cols = self._task_columns(values)
         pids = sorted({int(x) for x in values.get("planting_ids") or []})
         lids = sorted({int(x) for x in values.get("location_ids") or []})
         if bool(pids) == bool(lids):
-            raise QropError("Affecte la tâche à au moins une série, ou à au moins un emplacement "
+            raise DBGardenError("Affecte la tâche à au moins une série, ou à au moins un emplacement "
                             "(pas les deux).")
         with self.write() as con:
             if task_id is None:
@@ -1667,9 +1667,9 @@ class Store:
                 was_pl = con.execute("SELECT 1 FROM planting_task WHERE task_id=? LIMIT 1",
                                      (task_id,)).fetchone()
                 if not (was_loc or was_pl):
-                    raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                    raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
                 if (was_loc and pids) or (was_pl and lids):
-                    raise QropError("Impossible de passer une tâche des séries aux emplacements "
+                    raise DBGardenError("Impossible de passer une tâche des séries aux emplacements "
                                     "(ou inversement) : crée une nouvelle tâche.")
                 con.execute(f"UPDATE task SET {', '.join(f'{c}=?' for c in cols)} WHERE task_id=?",
                             (*cols.values(), task_id))
@@ -1690,18 +1690,18 @@ class Store:
         with self.write() as con:
             cur = con.execute("UPDATE task SET completed_date=? WHERE task_id=?", (done_date, task_id))
             if cur.rowcount == 0:
-                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
 
     def shift_task(self, task_id: int, days: int) -> str:
-        """Décale la date prévue (les tâches liées suivent grâce aux déclencheurs de Qrop)."""
+        """Décale la date prévue (les tâches liées suivent grâce aux déclencheurs de DBGarden)."""
         import task_logic
         with self.write() as con:
             row = con.execute("SELECT assigned_date, completed_date FROM task WHERE task_id=?",
                               (task_id,)).fetchone()
             if row is None:
-                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
             if row["completed_date"]:
-                raise QropError("Cette tâche est déjà faite : décoche-la avant de la reporter.")
+                raise DBGardenError("Cette tâche est déjà faite : décoche-la avant de la reporter.")
             new = task_logic.shift_date(row["assigned_date"], days)
             con.execute("UPDATE task SET assigned_date=? WHERE task_id=?", (new, task_id))
         return new
@@ -1712,9 +1712,9 @@ class Store:
         with self.write() as con:
             row = con.execute("SELECT completed_date FROM task WHERE task_id=?", (task_id,)).fetchone()
             if row is None:
-                raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+                raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
             if row["completed_date"]:
-                raise QropError("Cette tâche est déjà faite : décoche-la avant de la déplacer.")
+                raise DBGardenError("Cette tâche est déjà faite : décoche-la avant de la déplacer.")
             con.execute("UPDATE task SET assigned_date=? WHERE task_id=?", (new_date, task_id))
         return new_date
 
@@ -1722,10 +1722,10 @@ class Store:
         import task_logic
         task = self.get_task(task_id)
         if task is None:
-            raise QropError("Cette tâche n'existe plus (supprimée dans Qrop ?).")
+            raise DBGardenError("Cette tâche n'existe plus (supprimée dans DBGarden ?).")
         reason = task_logic.can_delete(task)
         if reason:
-            raise QropError(reason)
+            raise DBGardenError(reason)
         with self.write() as con:
             note_ids = [r[0] for r in con.execute(
                 "SELECT note_id FROM task_note WHERE task_id=?", (task_id,))]
@@ -1757,12 +1757,12 @@ class Store:
 
     def add_harvests(self, date: str, quantity: float, planting_ids: list[int]) -> int:
         """Une récolte par série ; la quantité est répartie équitablement.
-        Le temps de travail n'est plus suivi : la colonne `time` (NOT NULL, format Qrop) reçoit « 00:00 »."""
+        Le temps de travail n'est plus suivi : la colonne `time` (NOT NULL, format DBGarden) reçoit « 00:00 »."""
         if not planting_ids:
-            raise QropError("Sélectionne au moins une série.")
+            raise DBGardenError("Sélectionne au moins une série.")
         date = parse_date(date)
         if quantity <= 0:
-            raise QropError("La quantité doit être supérieure à 0.")
+            raise DBGardenError("La quantité doit être supérieure à 0.")
         parts = split_equally(quantity, 0, len(planting_ids))
         with self.write() as con:
             for pid, (q, _m) in zip(planting_ids, parts):
@@ -1774,12 +1774,12 @@ class Store:
         """Modifie une récolte ; la colonne `time` existante est conservée telle quelle."""
         date = parse_date(date)
         if quantity <= 0:
-            raise QropError("La quantité doit être supérieure à 0.")
+            raise DBGardenError("La quantité doit être supérieure à 0.")
         with self.write() as con:
             cur = con.execute("UPDATE harvest SET date=?, quantity=?, planting_id=? "
                               "WHERE harvest_id=?", (date, quantity, planting_id, harvest_id))
             if cur.rowcount == 0:
-                raise QropError("Cette récolte n'existe plus (supprimée dans Qrop ?).")
+                raise DBGardenError("Cette récolte n'existe plus (supprimée dans DBGarden ?).")
 
     def delete_harvest(self, harvest_id: int) -> None:
         with self.write() as con:

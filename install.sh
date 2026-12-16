@@ -1,7 +1,7 @@
 
 #!/usr/bin/env bash
 
-# Lance l'interface de saisie Qrop sous Linux
+# Lance l'interface de saisie DBGarden sous Linux
 # Installe automatiquement l'environnement au premier lancement.
 
 cd "$(dirname "$0")" || exit 1
@@ -38,5 +38,5 @@ echo "Installation des dépendances..."
 }
 
 # Lancement de l'application
-echo "Lancement de Qrop..."
+echo "Lancement de DBGarden..."
 .venv/bin/python main.py

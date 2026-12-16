@@ -1,6 +1,6 @@
 # Hypothèses à confirmer — parcellaire
 
-- **Rotation** : faute de formule publiée par Qrop, le conflit est signalé sur la série la
+- **Rotation** : faute de formule publiée par DBGarden, le conflit est signalé sur la série la
   plus récente lorsque la même famille a été cultivée sur un emplacement lié moins de
   `family.interval` années civiles auparavant. Les séries de la même année sont comparées
   par date de plantation ; les dates égales ne sont pas considérées comme antérieures.

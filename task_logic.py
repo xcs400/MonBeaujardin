@@ -100,7 +100,7 @@ def can_delete(task: dict) -> str:
 
 
 # ---------------------------------------------------------------- calendrier global (semaine / mois)
-# Icônes Material par type de tâche Qrop (les couleurs de la base sont toutes noires : on en donne une par type).
+# Icônes Material par type de tâche DBGarden (les couleurs de la base sont toutes noires : on en donne une par type).
 TASK_ICONS: dict[int, tuple[str, str]] = {
     1: ("grain", "#8d6e63"), 21: ("grain", "#8d6e63"),                    # semis direct, semer
     2: ("spa", "#7cb342"),                                               # semis en pépinière

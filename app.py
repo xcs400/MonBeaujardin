@@ -1,4 +1,4 @@
-"""Application Streamlit : récoltes, finances et rendement Qrop par catégorie de légume.
+"""Application Streamlit : récoltes, finances et rendement DBGarden par catégorie de légume.
 
 Lancement :  streamlit run app.py
 """
@@ -12,8 +12,8 @@ import pandas as pd
 import streamlit as st
 
 import rnm
-from qrop_db import (build_financial_report, build_report, build_yield_report,
-                     load_harvests, load_qrop_prices, to_excel_bytes)
+from dbgarden_db import (build_financial_report, build_report, build_yield_report,
+                     load_harvests, load_dbgarden_prices, to_excel_bytes)
 
 MAP_FILE = Path(__file__).with_name("rnm_mapping.json")
 CONFIG_FILE = Path(__file__).with_name("config.json")
@@ -29,15 +29,15 @@ def load_config() -> dict:
 def save_config(cfg: dict) -> None:
     CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), "utf-8")
 
-st.set_page_config(page_title="Qrop – Récoltes", page_icon="🥕", layout="wide")
-st.title("🥕 Qrop – Récoltes, finances et rendement")
+st.set_page_config(page_title="DBGarden – Récoltes", page_icon="🥕", layout="wide")
+st.title("🥕 DBGarden – Récoltes, finances et rendement")
 
 # ---------------------------------------------------------------- source
 with st.sidebar:
     st.header("Base de données")
-    uploaded = st.file_uploader("Importer un fichier Qrop", type=["db", "sqlite", "sqlite3"])
+    uploaded = st.file_uploader("Importer un fichier DBGarden", type=["db", "sqlite", "sqlite3"])
     cfg = load_config()
-    default_path = cfg.get("db_path") or str(Path(__file__).with_name("qrop.db"))
+    default_path = cfg.get("db_path") or str(Path(__file__).with_name("dbgarden.db"))
     path = st.text_input("…ou chemin du fichier", default_path,
                          help="Mémorisé dans config.json dès qu'il pointe vers un fichier valide.").strip().strip('"')
     if path and Path(path).is_file() and path != cfg.get("db_path") and uploaded is None:
@@ -46,7 +46,7 @@ with st.sidebar:
                                          "aussi à chaque rafraîchissement de la page).")
 
     if uploaded is not None:
-        tmp = Path(tempfile.gettempdir()) / f"qrop_upload_{uploaded.file_id}.db"
+        tmp = Path(tempfile.gettempdir()) / f"dbgarden_upload_{uploaded.file_id}.db"
         tmp.write_bytes(uploaded.getvalue())
         path = str(tmp)
 
@@ -55,7 +55,7 @@ with st.sidebar:
         "Le prix de vente est exprimé…", ["base", "planting"],
         format_func=lambda x: {"base": "par kg (unité de base)",
                                "planting": "par unité de la plantation (ex. par g)"}[x],
-        help="Dans Qrop, le prix se rapporte à l'unité choisie sur la plantation. "
+        help="Dans DBGarden, le prix se rapporte à l'unité choisie sur la plantation. "
              "Si une culture est saisie en g avec un prix de 3, c'est presque sûrement "
              "3 €/kg : garde alors « par kg ».")
     include_paths = st.checkbox(
@@ -63,19 +63,19 @@ with st.sidebar:
         help="Surface = longueur × (largeur de planche + largeur d'allée).")
 
 
-# Pas de cache : la base peut être modifiée par une autre appli (Qrop) à tout moment,
+# Pas de cache : la base peut être modifiée par une autre appli (DBGarden) à tout moment,
 # et la relire prend quelques millisecondes. La connexion est fermée aussitôt après.
 def _load(p: str, basis: str, paths: bool) -> pd.DataFrame:
     return load_harvests(p, basis, paths)
 
 
 def _qprices(p: str, basis: str) -> pd.DataFrame:
-    return load_qrop_prices(p, basis)
+    return load_dbgarden_prices(p, basis)
 
 
 try:
     df = _load(path, price_basis, include_paths)
-except Exception as e:  # base absente, fichier non Qrop, etc.
+except Exception as e:  # base absente, fichier non DBGarden, etc.
     st.error(f"Impossible de lire la base : {e}")
     st.stop()
 
@@ -217,10 +217,10 @@ with tab5:
 
 # ---------------------------------------------------------------- prix marché bio
 with tab6:
-    st.subheader("Prix saisis dans Qrop vs prix bio du marché (RNM FranceAgriMer)")
+    st.subheader("Prix saisis dans DBGarden vs prix bio du marché (RNM FranceAgriMer)")
     qp = _qprices(path, price_basis)
     if qp.empty:
-        st.info("Aucun prix de vente saisi dans Qrop (champ « prix moyen » des plantations).")
+        st.info("Aucun prix de vente saisi dans DBGarden (champ « prix moyen » des plantations).")
     else:
 
         saved = json.loads(MAP_FILE.read_text("utf-8")) if MAP_FILE.exists() else {}
@@ -228,7 +228,7 @@ with tab6:
         map_df = pd.DataFrame({"Culture": crops_q,
                                "Code RNM ou nom": [saved.get(c, rnm.default_code(c))
                                                    for c in crops_q]})
-        with st.expander("🔗 Correspondance culture Qrop → produit RNM", expanded=not saved):
+        with st.expander("🔗 Correspondance culture DBGarden → produit RNM", expanded=not saved):
             st.caption("Saisis le code de la page RNM (ex. **M3027** pour "
                        "rnm.franceagrimer.fr/prix?M3027) ou le nom du produit. "
                        "Laisse vide pour ignorer une culture.")
@@ -287,14 +287,14 @@ with tab6:
                 ref = rnm.reference_price(d["rows"], stade, excl) if d else None
                 pm = ref["prix"] if ref else np.nan
                 out.append({"Culture": q["culture"], "Variété": q["variete"],
-                            "Prix Qrop (€/kg)": q["prix_qrop"],
+                            "Prix DBGarden (€/kg)": q["prix_dbgarden"],
                             "Prix marché bio (€/kg)": round(pm, 2) if ref else np.nan,
-                            "Écart (€)": round(q["prix_qrop"] - pm, 2) if ref else np.nan,
-                            "Écart (%)": round(100 * (q["prix_qrop"] - pm) / pm, 1) if ref else np.nan,
+                            "Écart (€)": round(q["prix_dbgarden"] - pm, 2) if ref else np.nan,
+                            "Écart (%)": round(100 * (q["prix_dbgarden"] - pm) / pm, 1) if ref else np.nan,
                             "Min–max marché": f"{ref['mini']:.2f} – {ref['maxi']:.2f}" if ref else "",
                             "Variantes": ref["n"] if ref else 0,
                             "Cotation du": ref["date"] if ref else None,
-                            "Suggestion": rnm.suggestion(q["prix_qrop"], pm if ref else None, seuil),
+                            "Suggestion": rnm.suggestion(q["prix_dbgarden"], pm if ref else None, seuil),
                             "Lien RNM": d["url"] if d else None})
             cmp_df = pd.DataFrame(out)
             shown = cmp_df.copy()
@@ -308,7 +308,7 @@ with tab6:
                         "Prix marché bio (€/kg) 🔗", display_text=r"#(.+)$",
                         help="Clique pour ouvrir la page d'origine sur le RNM "
                              "(toutes les variantes et l'historique)."),
-                    "Prix Qrop (€/kg)": st.column_config.NumberColumn(format="%.2f"),
+                    "Prix DBGarden (€/kg)": st.column_config.NumberColumn(format="%.2f"),
                     "Écart (%)": st.column_config.NumberColumn(format="%+.1f %%"),
                     "Écart (€)": st.column_config.NumberColumn(format="%+.2f")})
             skipped = qp[qp["unite"] != "kg"]
@@ -385,9 +385,9 @@ c1.download_button(
     to_excel_bytes({"Récoltes": report, "Financier": fin, "Rendement m2": yld,
                     **({"Prix marché bio": cmp_df} if cmp_df is not None else {}),
                     "Détail": detail}),
-    file_name="qrop_rapports.xlsx",
+    file_name="dbgarden_rapports.xlsx",
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 c2.download_button(
     "⬇️ Exporter le rapport financier (.csv)",
     fin.drop(columns="Type").to_csv(index=False, sep=";").encode("utf-8-sig"),
-    file_name="qrop_financier.csv", mime="text/csv")
+    file_name="dbgarden_financier.csv", mime="text/csv")

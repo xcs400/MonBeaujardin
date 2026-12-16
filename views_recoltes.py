@@ -7,8 +7,8 @@ from urllib.parse import quote
 from nicegui import ui
 
 import appstate
-from qrop_db import UNIT_TO_BASE
-from store import QropError, parse_date, parse_qty
+from dbgarden_db import UNIT_TO_BASE
+from store import DBGardenError, parse_date, parse_qty
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
 from variety_images import ImageCatalog, ImageMappingError
 
@@ -190,7 +190,7 @@ def render() -> None:
             def reload() -> None:
                 try:
                     d = parse_date(date_in.value)
-                except QropError:
+                except DBGardenError:
                     d = date.today().isoformat()
                 data = store.list_series(on_date=d, only_active=active_cb.value,
                                          crop_id=st["crop_id"], include_ids=tuple(st["selected"]))
@@ -224,7 +224,7 @@ def render() -> None:
                 crop = table.selected[0]["crop_id"] if table.selected else None
                 if not editing and crop != st["crop_id"]:
                     st["crop_id"] = crop
-                    reload()                                    # Qrop : on se limite à l'espèce
+                    reload()                                    # DBGarden : on se limite à l'espèce
                 else:
                     update_preview()
 
@@ -238,7 +238,7 @@ def render() -> None:
                 save_btn.enable()
                 try:
                     q = parse_qty(qty_in.value)
-                except QropError:
+                except DBGardenError:
                     preview.set_text(f"{n} série(s) sélectionnée(s)" if n else "Aucune série sélectionnée")
                     return
                 if n > 1:
@@ -251,17 +251,17 @@ def render() -> None:
                 try:
                     d, q = parse_date(date_in.value), parse_qty(qty_in.value)
                     if not st["selected"]:
-                        raise QropError("Sélectionne au moins une série.")
+                        raise DBGardenError("Sélectionne au moins une série.")
                     ok, _ = current_unit_ok()
                     if not ok:
-                        raise QropError("Les séries choisies n'ont pas la même unité.")
+                        raise DBGardenError("Les séries choisies n'ont pas la même unité.")
                     if editing:
                         store.update_harvest(harvest_id, d, q, st["selected"][0])
                         msg = "Récolte modifiée."
                     else:
                         n = store.add_harvests(d, q, st["selected"])
                         msg = f"{n} récolte(s) ajoutée(s)."
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()
@@ -271,7 +271,7 @@ def render() -> None:
             def delete_it() -> None:
                 try:
                     store.delete_harvest(harvest_id)
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()

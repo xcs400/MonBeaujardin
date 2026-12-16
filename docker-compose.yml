@@ -1,15 +1,15 @@
 services:
   app:
     build: .
-    working_dir: /opt/qrop
+    working_dir: /opt/dbgarden
     ports:
       - "9090:8080"
     environment:
-      QROP_UI_PASSWORD: "${QROP_UI_PASSWORD:-1234}"
+      DBGARDEN_UI_PASSWORD: "${DBGARDEN_UI_PASSWORD:-1234}"
     volumes:
-      - qrop_data:/data
+      - dbgarden_data:/data
       # Legacy volume used only to preserve existing JSON mappings during migration.
-      - qrop_source:/legacy-source:ro
+      - dbgarden_source:/legacy-source:ro
     restart: unless-stopped
 
   sftp:
@@ -26,12 +26,12 @@ services:
       - "3333:2222"
     volumes:
       - sftp_config:/config
-      - qrop_data:/config/data
+      - dbgarden_data:/config/data
     depends_on:
       - app
     restart: unless-stopped
 
 volumes:
-  qrop_data:
-  qrop_source:
+  dbgarden_data:
+  dbgarden_source:
   sftp_config:

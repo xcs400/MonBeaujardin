@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 import task_logic
-from store import QropError, Store
+from store import DBGardenError, Store
 
 
 def q(db, sql, *a):
@@ -112,7 +112,7 @@ def test_save_task_for_locations_and_kind_switch_refused(store, db):
     tid = store.save_task({"task_type_id": 16, "assigned_date": "2022-06-01", "location_ids": [lid]})
     t = store.get_task(tid)
     assert t["kind"] == "location" and t["location_ids"] == [lid]
-    with pytest.raises(QropError, match="Impossible de passer"):
+    with pytest.raises(DBGardenError, match="Impossible de passer"):
         store.save_task({"task_type_id": 16, "assigned_date": "2022-06-01", "planting_ids": [pid]}, tid)
     assert store.get_task(tid)["location_ids"] == [lid]                 # rien n'a changé
 
@@ -127,7 +127,7 @@ def test_save_task_for_locations_and_kind_switch_refused(store, db):
 ])
 def test_save_task_validation_writes_nothing(store, db, bad, msg):
     before = q(db, "SELECT COUNT(*) FROM task")[0][0]
-    with pytest.raises(QropError, match=msg):
+    with pytest.raises(DBGardenError, match=msg):
         store.save_task(bad)
     assert q(db, "SELECT COUNT(*) FROM task")[0][0] == before
 
@@ -139,7 +139,7 @@ def test_done_shift_and_delete(store, db):
     assert store.shift_task(tid, -14) == "2022-05-25"
     store.set_task_done(tid, "2022-05-26")
     assert store.get_task(tid)["completed_date"] == "2022-05-26"
-    with pytest.raises(QropError, match="déjà faite"):
+    with pytest.raises(DBGardenError, match="déjà faite"):
         store.shift_task(tid, 7)
     store.set_task_done(tid, None)
     assert store.get_task(tid)["completed_date"] is None
@@ -151,7 +151,7 @@ def test_done_shift_and_delete(store, db):
 def test_cannot_delete_planting_task_and_shift_moves_linked_task(store, db):
     row = q(db, "SELECT task_id FROM task WHERE task_type_id IN (1,2,3) AND link_task_id IS NULL "
                 "AND task_id IN (SELECT task_id FROM planting_task) LIMIT 1")[0]
-    with pytest.raises(QropError, match="définit les dates"):
+    with pytest.raises(DBGardenError, match="définit les dates"):
         store.delete_task(row[0])
     linked = q(db, "SELECT task_id, link_task_id, link_days, assigned_date FROM task "
                    "WHERE link_task_id IS NOT NULL AND completed_date IS NULL LIMIT 1")
@@ -164,7 +164,7 @@ def test_cannot_delete_planting_task_and_shift_moves_linked_task(store, db):
 
 def test_task_writes_blocked_when_read_only(store, db):
     store.read_only = True
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         store.set_task_done(1, "2022-05-20")
 
 
@@ -228,11 +228,11 @@ def test_set_task_date_moves_only_planned_tasks(store, db):
     tid = store.save_task({"task_type_id": 6, "assigned_date": "2030-01-10", "planting_ids": [pid]})
     assert store.set_task_date(tid, "2030-01-15") == "2030-01-15"
     assert store.get_task(tid)["assigned_date"] == "2030-01-15"
-    with pytest.raises(QropError, match="Date invalide"):
+    with pytest.raises(DBGardenError, match="Date invalide"):
         store.set_task_date(tid, "15/01/2030")
     assert store.get_task(tid)["assigned_date"] == "2030-01-15"
     store.set_task_done(tid, "2030-01-16")
-    with pytest.raises(QropError, match="déjà faite"):
+    with pytest.raises(DBGardenError, match="déjà faite"):
         store.set_task_date(tid, "2030-01-20")
-    with pytest.raises(QropError, match="n'existe plus"):
+    with pytest.raises(DBGardenError, match="n'existe plus"):
         store.set_task_date(987654, "2030-01-20")

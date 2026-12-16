@@ -87,15 +87,15 @@ def notes_panel(load, add, update, delete) -> None:
     """Liste de notes avec petits boutons ajouter / modifier / supprimer (à placer dans un conteneur).
 
     `load()` renvoie les notes (dicts note_id, content, date) ; `add(texte)`, `update(note_id, texte)`
-    et `delete(note_id)` écrivent en base et peuvent lever QropError."""
-    from store import QropError
+    et `delete(note_id)` écrivent en base et peuvent lever DBGardenError."""
+    from store import DBGardenError
 
     state = {"editing": None}
 
     def run(fn, *args, ok: str) -> bool:
         try:
             fn(*args)
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return False
         ui.notify(ok, type="positive")
@@ -194,7 +194,7 @@ def login_page() -> None:
 # ---------------------------------------------------------------- cadre de page
 @contextmanager
 def page_frame(active: str):
-    """En-tête, panneau latéral (comme Qrop) et raccourcis ; rend la zone de contenu."""
+    """En-tête, panneau latéral (comme DBGarden) et raccourcis ; rend la zone de contenu."""
     store = appstate.STORE
     ui.add_css(CSS)
     ui.colors(primary="#2e7d32")
@@ -306,8 +306,8 @@ def require_db() -> bool:
     if appstate.STORE.available:
         return True
     with ui.card().classes("p-6 items-start"):
-        ui.label("Aucune base Qrop sélectionnée").classes("text-xl font-bold")
-        ui.label("Indique l'emplacement de ton fichier Qrop dans les paramètres.")
+        ui.label("Aucune base DBGarden sélectionnée").classes("text-xl font-bold")
+        ui.label("Indique l'emplacement de ton fichier DBGarden dans les paramètres.")
         ui.button("Ouvrir les paramètres", icon="settings",
                   on_click=lambda: ui.navigate.to("/parametres"))
     return False

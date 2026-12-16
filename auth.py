@@ -4,7 +4,7 @@ L'application est mono-utilisateur : il n'y a pas de nom d'utilisateur, seulemen
 
 * Le mot de passe choisi dans Paramètres → User est enregistré **haché** (PBKDF2 + sel) dans
   `config.json` (clés `password_hash` et `password_enabled`).
-* Tant qu'aucun mot de passe n'a été choisi, la variable d'environnement `QROP_UI_PASSWORD`
+* Tant qu'aucun mot de passe n'a été choisi, la variable d'environnement `DBGARDEN_UI_PASSWORD`
   (Docker : `1234` par défaut) sert de mot de passe initial.
 * La case « Protéger par un mot de passe » (`password_enabled`) permet de le désactiver :
   l'application démarre alors directement, sans page de connexion.
@@ -23,7 +23,7 @@ MIN_LENGTH = 4
 
 
 def env_password() -> str:
-    return os.environ.get("QROP_UI_PASSWORD", "")
+    return os.environ.get("DBGARDEN_UI_PASSWORD", "")
 
 
 def hash_password(password: str, salt: bytes | None = None) -> str:

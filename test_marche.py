@@ -1,4 +1,4 @@
-"""Tests de la comparaison prix Qrop / prix bio du marché (sans réseau : pages fictives)."""
+"""Tests de la comparaison prix DBGarden / prix bio du marché (sans réseau : pages fictives)."""
 import io
 import os
 import time
@@ -26,7 +26,7 @@ def entries(net):
 
 @pytest.fixture
 def qp(db):
-    return marche.qrop_prices(db)
+    return marche.dbgarden_prices(db)
 
 
 def row(df, variete):
@@ -98,7 +98,7 @@ def test_compare_rows_french_format(qp, entries):
     cmp_df = marche.compare(qp, entries, "Grossistes")
     rows = {r["variete"]: r for r in marche.compare_rows(cmp_df, fixed)}
     g = rows["Géantes de Tilques"]
-    assert (g["prix_qrop"], g["prix_marche"], g["ecart"], g["ecart_pct"]) == ("3,00", "2,60", "+0,40", "+15,4 %")
+    assert (g["prix_dbgarden"], g["prix_marche"], g["ecart"], g["ecart_pct"]) == ("3,00", "2,60", "+0,40", "+15,4 %")
     assert g["date"] == "08/10/2026" and g["n"] == 1 and g["url"].endswith("?carotte")
     assert rows["Rothild"]["ecart"] == "−0,70" and rows["Rothild"]["ecart_pct"] == "−26,9 %"
     a = rows["Ail rose"]

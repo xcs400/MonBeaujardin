@@ -17,8 +17,8 @@ def init() -> None:
     global STORE, CFG
     CFG = config.load()
     path = CFG["db_path"] or ""
-    if not path and not os.environ.get("QROP_NO_SAMPLE"):   # repli : base d'exemple
-        sample = Path(__file__).with_name("qrop.db")
+    if not path and not os.environ.get("DBGARDEN_NO_SAMPLE"):   # repli : base d'exemple
+        sample = Path(__file__).with_name("dbgarden.db")
         path = str(sample) if sample.is_file() else ""
     STORE = Store(path, CFG["read_only"])
     try:

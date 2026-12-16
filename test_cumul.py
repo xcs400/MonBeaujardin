@@ -1,4 +1,4 @@
-"""Tests du cumul des récoltes (logique pure, sur copie de qrop.db)."""
+"""Tests du cumul des récoltes (logique pure, sur copie de dbgarden.db)."""
 import io
 
 import pandas as pd

@@ -38,14 +38,14 @@ Sous Windows, lancez `lancer_saisie.bat`.
 
 L'interface locale est disponible sur <http://localhost:8080> sur PC python, ou  http://serveur:9090>  si deployer sur serveur docker. 
 
-`qrop.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
+`dbgarden.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
 
 
 ## Docker Compose
 
-Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances et le code sont intégrés dans l'image. L'application s'exécute depuis `/opt/qrop`, pas depuis un volume : les mises à jour GitOps remplacent donc bien le code. Les données persistantes restent dans `qrop_data`.
+Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances et le code sont intégrés dans l'image. L'application s'exécute depuis `/opt/dbgarden`, pas depuis un volume : les mises à jour GitOps remplacent donc bien le code. Les données persistantes restent dans `dbgarden_data`.
 
-Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiquez `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez `QROP_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour choisir d'autres mots de passe.
+Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiquez `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez `DBGARDEN_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour choisir d'autres mots de passe.
 
 ```bash
 docker compose up --build -d
@@ -56,8 +56,8 @@ Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur u
 ### Mot de passe et démarrage
 
 - L'application est **mono-utilisateur** : il n'y a pas de nom d'utilisateur, seulement un mot de passe.
-- Le mot de passe initial est `QROP_UI_PASSWORD` (`1234` par défaut avec Docker). Dans **Paramètres → User**, tu peux le changer ;
-  le nouveau mot de passe est enregistré **haché** dans `config.json` (donc conservé dans le volume `qrop_data`) et remplace
+- Le mot de passe initial est `DBGARDEN_UI_PASSWORD` (`1234` par défaut avec Docker). Dans **Paramètres → User**, tu peux le changer ;
+  le nouveau mot de passe est enregistré **haché** dans `config.json` (donc conservé dans le volume `dbgarden_data`) et remplace
   celui de l'environnement. Les sessions ouvertes avec l'ancien mot de passe doivent se reconnecter.
 - La case **« Protéger l'application par un mot de passe »** (même onglet) permet de le désactiver : l'application démarre alors
   directement, sans page de connexion. Pour la réactiver il faut qu'un mot de passe existe.
@@ -66,10 +66,10 @@ Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur u
 
 Un serveur SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
-Au premier démarrage, le volume Docker `qrop_data` est initialisé avec `qrop.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
+Au premier démarrage, le volume Docker `dbgarden_data` est initialisé avec `dbgarden.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
 
 
- Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `qrop_source` sont récupérés au premier démarrage dans `qrop_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `qrop_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
+ Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `dbgarden_source` sont récupérés au premier démarrage dans `dbgarden_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `dbgarden_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
 
 Commandes utiles :
 
@@ -97,7 +97,7 @@ Installez les dépendances de développement puis lancez les tests :
 .venv/bin/python -m pytest test_store.py test_ui.py
 ```
 
-Les tests utilisent une copie de `qrop.db` comme base de données de test.
+Les tests utilisent une copie de `dbgarden.db` comme base de données de test.
 
 ## Cumul des récoltes
 
@@ -108,11 +108,11 @@ botanique ou par culture avec sous-totaux, **chiffre d'affaires**, **rendement a
 calcul (prix par kg ou par unité de la plantation, allées dans la surface) sont dans l'onglet ;
 les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes (kg, botte, pièce…)
 ne sont jamais additionnées. Le calcul est dans `cumul.py` (testable sans interface) et s'appuie
-sur `qrop_db.py` ; la base est lue en lecture seule.
+sur `dbgarden_db.py` ; la base est lue en lecture seule.
 
 ## Prix du marché bio (Paramètres)
 
-L'onglet **Paramètres → Prix du marché** compare les prix de vente saisis dans Qrop (champ « prix moyen » des
+L'onglet **Paramètres → Prix du marché** compare les prix de vente saisis dans DBGarden (champ « prix moyen » des
 plantations) aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>).
 On associe chaque culture à son produit RNM (code `M3027` ou nom), puis « Récupérer les prix en
 direct » lit les pages, une par culture, avec une barre de progression. Résultat : prix de
@@ -122,7 +122,7 @@ des variantes, d'afficher le conventionnel et de charger l'historique sur 12 moi
 
 - Les pages lues sont gardées 6 h dans `.rnm_cache` (ignoré par Git) ; à l'ouverture de la page,
   les prix encore frais s'affichent sans accès au site.
-- La correspondance est enregistrée dans `rnm_mapping.json` (variable `QROP_RNM_MAP` pour le
+- La correspondance est enregistrée dans `rnm_mapping.json` (variable `DBGARDEN_RNM_MAP` pour le
   déplacer). Elle ne perd plus les cultures qui n'ont plus de prix.
 - Le site n'a pas d'API : si son HTML change, `rnm.parse_prices` est le seul endroit à adapter.
 - Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
@@ -164,7 +164,7 @@ les séries restant à placer, ainsi que l'historique et les alertes de capacit�
 Une série peut être répartie sur un groupe de planches ou sur les emplacements suivants.
 Le mode édition permet d'ajouter, modifier, déplacer, dupliquer et supprimer des emplacements.
 Les onglets **Occupation** et **Assolement** montrent respectivement le calendrier annuel et
-les cultures par planche et par année. Le schéma SQLite Qrop n'est pas modifié.
+les cultures par planche et par année. Le schéma SQLite DBGarden n'est pas modifié.
 
 
 ## Paramètres et chargement des images

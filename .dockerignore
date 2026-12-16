@@ -3,7 +3,7 @@
 __pycache__
 .pytest_cache
 config.json
-qrop_backup.db
+dbgarden_backup.db
 *.db-shm
 *.db-wal
 test_*.py

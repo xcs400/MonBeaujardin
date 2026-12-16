@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 BASE_URL = "https://rnm.franceagrimer.fr/prix"
-CACHE_DIR = Path(os.environ.get("QROP_RNM_CACHE", Path(__file__).with_name(".rnm_cache")))
+CACHE_DIR = Path(os.environ.get("DBGARDEN_RNM_CACHE", Path(__file__).with_name(".rnm_cache")))
 CACHE_TTL_H = 6
 HEADERS = {
     "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"),
@@ -49,7 +49,7 @@ def product_url(code: str, history: bool = False) -> str:
 
 
 def default_code(crop: str) -> str:
-    """Nom de culture Qrop -> nom de produit RNM probable (sans accents, minuscule)."""
+    """Nom de culture DBGarden -> nom de produit RNM probable (sans accents, minuscule)."""
     s = unicodedata.normalize("NFKD", crop).encode("ascii", "ignore").decode()
     return re.sub(r"\s+", "-", s.strip().lower())
 
@@ -222,10 +222,10 @@ def reference_price(rows: pd.DataFrame, stade: str | None, exclude: set[str] | N
             "date": r["date"].dropna().max() if r["date"].notna().any() else None}
 
 
-def suggestion(prix_qrop: float, prix_marche: float | None, seuil_pct: float) -> str:
+def suggestion(prix_dbgarden: float, prix_marche: float | None, seuil_pct: float) -> str:
     if prix_marche is None or np.isnan(prix_marche):
         return "— pas de prix bio"
-    ecart = 100 * (prix_qrop - prix_marche) / prix_marche
+    ecart = 100 * (prix_dbgarden - prix_marche) / prix_marche
     if abs(ecart) <= seuil_pct:
         return "✅ cohérent"
     return (f"⬆️ à relever vers {prix_marche:.2f} €" if ecart < 0

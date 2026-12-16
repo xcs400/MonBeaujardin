@@ -1,9 +1,9 @@
-"""Qrop – saisie et suivi : point d'entrée.
+"""DBGarden – saisie et suivi : point d'entrée.
 
     python main.py                 # navigateur local, http://localhost:8080
     python main.py --native        # fenêtre dédiée (nécessite pywebview)
     python main.py --lan           # accessible depuis une tablette du réseau local
-                                   # (exige un mot de passe : Paramètres → User, ou QROP_UI_PASSWORD)
+                                   # (exige un mot de passe : Paramètres → User, ou DBGARDEN_UI_PASSWORD)
 """
 from __future__ import annotations
 
@@ -83,8 +83,8 @@ def main() -> None:
     args, _ = ap.parse_known_args()
     if args.lan and auth.enabled() and not auth.has_password():
         sys.exit("Refus : --lan donne accès en écriture à ta base. Définis d'abord un mot de passe :\n"
-                 "  Linux/macOS :  QROP_UI_PASSWORD=monmotdepasse python main.py --lan\n"
-                 "  Windows     :  set QROP_UI_PASSWORD=monmotdepasse  puis  python main.py --lan\n"
+                 "  Linux/macOS :  DBGARDEN_UI_PASSWORD=monmotdepasse python main.py --lan\n"
+                 "  Windows     :  set DBGARDEN_UI_PASSWORD=monmotdepasse  puis  python main.py --lan\n"
                  "(ou décoche la protection dans Paramètres → User si tu veux vraiment t'en passer)")
     if args.lan and not auth.enabled():
         print("Attention : le mot de passe est désactivé (Paramètres → User) et l'application est "

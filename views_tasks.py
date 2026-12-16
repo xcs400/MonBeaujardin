@@ -10,7 +10,7 @@ from nicegui import app, ui
 
 import appstate
 import task_logic
-from store import QropError
+from store import DBGardenError
 from ui_kit import confirm, notes_panel, notify_error, page_frame, require_db, serie_label
 from views_plan import image_urls, open_series_dialog
 
@@ -67,7 +67,7 @@ def render() -> None:
                 return False
             try:
                 fn(*args)
-            except QropError as e:
+            except DBGardenError as e:
                 notify_error(e)
                 content.refresh()
                 return False
@@ -328,7 +328,7 @@ def render() -> None:
                 return                                                  # déposée sur son propre jour
             try:
                 store.set_task_date(tid, day)
-            except QropError as err:
+            except DBGardenError as err:
                 notify_error(err)
             else:
                 ui.notify(f"Tâche déplacée au {fr_day(day)}", type="positive")
@@ -886,7 +886,7 @@ def render() -> None:
                 }
                 try:
                     store.save_task(values, task_id)
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()

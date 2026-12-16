@@ -1,7 +1,7 @@
-"""Import du journal « Calendrier des semis et plantations » (xlsx) dans la base Qrop.
+"""Import du journal « Calendrier des semis et plantations » (xlsx) dans la base DBGarden.
 
 Le classeur est un journal d'ACTIONS (semis, plantation, repiquage, récolte) avec leur date « Fait le » ;
-la base Qrop est organisée en SÉRIES (une culture : dates de semis/plantation, durées, emplacement).
+la base DBGarden est organisée en SÉRIES (une culture : dates de semis/plantation, durées, emplacement).
 L'import regroupe donc les actions par culture et en déduit des séries :
 
   * semis en place seul                    -> série de type 1 (semis direct)
@@ -15,9 +15,9 @@ seulement prévues, les cultures inconnues et les non-cultures (engrais vert…)
 Les 3 séries 2026 déjà en base sont MISES À JOUR (dates réelles, tâches faites), pas dupliquées.
 
 Usage :
-    python import_calendrier.py fichier.xlsx --db qrop.db                 # simulation (copie jetable)
-    python import_calendrier.py fichier.xlsx --db qrop.db --apply         # écrit dans la base (sauvegarde auto)
-    python import_calendrier.py fichier.xlsx --db qrop.db --report docs/IMPORT_CALENDRIER_2026.md
+    python import_calendrier.py fichier.xlsx --db dbgarden.db                 # simulation (copie jetable)
+    python import_calendrier.py fichier.xlsx --db dbgarden.db --apply         # écrit dans la base (sauvegarde auto)
+    python import_calendrier.py fichier.xlsx --db dbgarden.db --report docs/IMPORT_CALENDRIER_2026.md
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ CROPS: dict[str, tuple[str, str | None]] = {
     K("Céleri rave plant"): ("Céleri", "rave"),
     K("Epinard d'hivers"): ("Épinard", "d'hiver"),
 }
-# séries 2026 déjà saisies dans Qrop : clé du journal -> (culture, variété) à retrouver en base
+# séries 2026 déjà saisies dans DBGarden : clé du journal -> (culture, variété) à retrouver en base
 EXISTING: dict[str, tuple[str, str]] = {
     K("Tomate cerise"): ("Tomate", "Tomate cerise GH"),
     K("Courgette 1"): ("Courgette", "Verte non coureuse"),
@@ -660,7 +660,7 @@ def run(xlsx: str | Path, db: str | Path, apply: bool, report: str | Path | None
         shutil.copy(target, tmp)
         target = tmp
     import os
-    os.environ.setdefault("QROP_BACKUP_DIR", str(Path(tempfile.gettempdir()) / "qrop-import-backups"))
+    os.environ.setdefault("DBGARDEN_BACKUP_DIR", str(Path(tempfile.gettempdir()) / "dbgarden-import-backups"))
     results = apply_plan(target, plans)
     _checkpoint(target)
     created = _catalog_diff(before, _catalog_names(target))
@@ -705,7 +705,7 @@ def _catalog_diff(before, after) -> list[str]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("xlsx")
-    ap.add_argument("--db", default="qrop.db")
+    ap.add_argument("--db", default="dbgarden.db")
     ap.add_argument("--apply", action="store_true", help="écrit dans la base (sinon simulation sur une copie)")
     ap.add_argument("--report", help="écrit le rapport Markdown dans ce fichier")
     args = ap.parse_args(argv)

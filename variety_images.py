@@ -1,4 +1,4 @@
-"""Association des variétés aux illustrations locales, indépendante de la base Qrop."""
+"""Association des variétés aux illustrations locales, indépendante de la base DBGarden."""
 from __future__ import annotations
 
 import hashlib
@@ -16,9 +16,9 @@ from urllib.parse import urlparse
 import requests
 from PIL import Image, UnidentifiedImageError
 
-IMAGE_DIR = Path(os.environ.get("QROP_IMAGE_DIR") or
+IMAGE_DIR = Path(os.environ.get("DBGARDEN_IMAGE_DIR") or
                  Path(__file__).with_name("illustrations_potager"))
-MAPPING_FILE = Path(os.environ.get("QROP_VARIETY_MAPPING") or
+MAPPING_FILE = Path(os.environ.get("DBGARDEN_VARIETY_MAPPING") or
                     Path(__file__).with_name("variety_images.json"))
 MAX_IMAGE_SIZE = 10 * 1024 * 1024
 IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}

@@ -1,8 +1,8 @@
-"""Prix de vente saisis dans Qrop comparés aux prix bio du marché (RNM FranceAgriMer).
+"""Prix de vente saisis dans DBGarden comparés aux prix bio du marché (RNM FranceAgriMer).
 
 Port de l'onglet « Prix marché bio » de l'appli Streamlit `app.py`, sans interface :
 la vue (`views_analyses.py`) appelle ces fonctions, qui s'appuient sur `rnm.py` (lecture
-des pages du site) et `qrop_db.py` (prix saisis dans la base, lecture seule).
+des pages du site) et `dbgarden_db.py` (prix saisis dans la base, lecture seule).
 """
 from __future__ import annotations
 
@@ -16,20 +16,20 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-import qrop_db
+import dbgarden_db
 import rnm
 
-MAP_FILE = Path(os.environ.get("QROP_RNM_MAP", Path(__file__).with_name("rnm_mapping.json")))
+MAP_FILE = Path(os.environ.get("DBGARDEN_RNM_MAP", Path(__file__).with_name("rnm_mapping.json")))
 PRICE_BASES = {"base": "Par kg (unité de base)",
                "planting": "Par unité de la plantation (ex. par g)"}
 DEFAULT_STAGE = "Grossistes"
 NO_ROWS = "Page lue mais aucun tableau de prix reconnu (HTML brut dans le dossier .rnm_cache)."
 
 
-# ------------------------------------------------------------------ prix Qrop
-def qrop_prices(path: str | Path, price_basis: str = "base") -> pd.DataFrame:
-    """Prix de vente saisis dans Qrop (culture, variété, unité, prix en €/kg pour une masse)."""
-    return qrop_db.load_qrop_prices(path, price_basis)
+# ------------------------------------------------------------------ prix DBGarden
+def dbgarden_prices(path: str | Path, price_basis: str = "base") -> pd.DataFrame:
+    """Prix de vente saisis dans DBGarden (culture, variété, unité, prix en €/kg pour une masse)."""
+    return dbgarden_db.load_dbgarden_prices(path, price_basis)
 
 
 # ------------------------------------------------------------------ correspondance
@@ -130,14 +130,14 @@ def default_stage(stage_list: list[str]) -> str | None:
     return DEFAULT_STAGE if DEFAULT_STAGE in stage_list else (stage_list[0] if stage_list else None)
 
 
-COMPARE_COLUMNS = ["Culture", "Variété", "Prix Qrop (€/kg)", "Prix marché bio (€/kg)",
+COMPARE_COLUMNS = ["Culture", "Variété", "Prix DBGarden (€/kg)", "Prix marché bio (€/kg)",
                    "Écart (€)", "Écart (%)", "Min–max marché", "Variantes", "Cotation du",
                    "Suggestion", "Lien RNM"]
 
 
 def compare(qp: pd.DataFrame, entries: dict[str, Entry], stage: str | None,
             excluded: dict[str, set[str]] | None = None, tolerance_pct: float = 10) -> pd.DataFrame:
-    """Prix Qrop (en €/kg) face au prix bio de référence : médiane des variantes vendues au kg."""
+    """Prix DBGarden (en €/kg) face au prix bio de référence : médiane des variantes vendues au kg."""
     excluded = excluded or {}
     fetched = usable(entries)
     out = []
@@ -146,14 +146,14 @@ def compare(qp: pd.DataFrame, entries: dict[str, Entry], stage: str | None,
         ref = rnm.reference_price(d.rows, stage, set(excluded.get(q["culture"], ()))) if d else None
         pm = ref["prix"] if ref else np.nan
         out.append({"Culture": q["culture"], "Variété": q["variete"],
-                    "Prix Qrop (€/kg)": q["prix_qrop"],
+                    "Prix DBGarden (€/kg)": q["prix_dbgarden"],
                     "Prix marché bio (€/kg)": round(pm, 2) if ref else np.nan,
-                    "Écart (€)": round(q["prix_qrop"] - pm, 2) if ref else np.nan,
-                    "Écart (%)": round(100 * (q["prix_qrop"] - pm) / pm, 1) if ref else np.nan,
+                    "Écart (€)": round(q["prix_dbgarden"] - pm, 2) if ref else np.nan,
+                    "Écart (%)": round(100 * (q["prix_dbgarden"] - pm) / pm, 1) if ref else np.nan,
                     "Min–max marché": f"{ref['mini']:.2f} – {ref['maxi']:.2f}" if ref else "",
                     "Variantes": ref["n"] if ref else 0,
                     "Cotation du": ref["date"] if ref else None,
-                    "Suggestion": rnm.suggestion(q["prix_qrop"], pm if ref else None, tolerance_pct),
+                    "Suggestion": rnm.suggestion(q["prix_dbgarden"], pm if ref else None, tolerance_pct),
                     "Lien RNM": d.url if d else None})
     return pd.DataFrame(out, columns=COMPARE_COLUMNS)
 
@@ -175,7 +175,7 @@ def compare_rows(cmp_df: pd.DataFrame, fmt: Callable[[float, int], str]) -> list
     for i, r in cmp_df.iterrows():
         d = r["Cotation du"]
         rows.append({"_id": i, "culture": r["Culture"], "variete": r["Variété"],
-                     "prix_qrop": num(r["Prix Qrop (€/kg)"], 2),
+                     "prix_dbgarden": num(r["Prix DBGarden (€/kg)"], 2),
                      "prix_marche": num(r["Prix marché bio (€/kg)"], 2),
                      "ecart": num(r["Écart (€)"], 2, True),
                      "ecart_pct": num(r["Écart (%)"], 1, True) + (" %" if pd.notna(r["Écart (%)"]) else ""),
@@ -236,4 +236,4 @@ def history_series(hist: pd.DataFrame) -> tuple[list[str], dict[str, list[float 
 
 
 def excel(cmp_df: pd.DataFrame) -> bytes:
-    return qrop_db.to_excel_bytes({"Prix marché bio": cmp_df.drop(columns="Lien RNM")})
+    return dbgarden_db.to_excel_bytes({"Prix marché bio": cmp_df.drop(columns="Lien RNM")})

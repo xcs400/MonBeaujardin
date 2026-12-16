@@ -1,5 +1,5 @@
 @echo off
-rem Lance l'interface de saisie Qrop sous Windows (installe l'environnement au premier lancement).
+rem Lance l'interface de saisie DBGarden sous Windows (installe l'environnement au premier lancement).
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (
     py -3 -m venv .venv || goto erreur

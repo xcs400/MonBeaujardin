@@ -1,7 +1,7 @@
 import pytest
 
 import plan_logic
-from store import QropError
+from store import DBGardenError
 
 
 def test_compute_dates():
@@ -49,7 +49,7 @@ def test_validate_planting_errors(changes):
         "planting_date": "2022-05-15",
     }
     values.update(changes)
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         plan_logic.validate_planting(values)
 
 
@@ -141,7 +141,7 @@ def test_validate_accepts_optional_repotting(repot):
 
 @pytest.mark.parametrize("repot", [-3, 41, "abc"])
 def test_validate_refuses_bad_repotting(repot):
-    with pytest.raises(QropError):
+    with pytest.raises(DBGardenError):
         plan_logic.validate_planting(_valid_values(repot_days=repot))
 
 

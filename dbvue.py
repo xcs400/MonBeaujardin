@@ -6,15 +6,15 @@ import io
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="QROP — Administration", page_icon="🌱", layout="wide")
+st.set_page_config(page_title="DBGARDEN — Administration", page_icon="🌱", layout="wide")
 
-DB_PATH = Path(__file__).with_name("qrop.db")
+DB_PATH = Path(__file__).with_name("dbgarden.db")
 
-st.title("QROP — Administration de la base")
+st.title("DBGARDEN — Administration de la base")
 st.caption("Interface CRUD SQLite : consultation, ajout, modification et suppression des enregistrements.")
 
 if not DB_PATH.exists():
-    st.error(f"Base introuvable : {DB_PATH}. Placez qrop.db dans le même dossier que app.py.")
+    st.error(f"Base introuvable : {DB_PATH}. Placez dbgarden.db dans le même dossier que app.py.")
     st.stop()
 
 def connect():
@@ -295,7 +295,7 @@ st.divider()
 st.subheader("Sauvegarde")
 st.caption("Téléchargez une copie de la base avant toute opération importante.")
 try:
-    st.download_button("Télécharger qrop.db", DB_PATH.read_bytes(),
-                       file_name="qrop_backup.db", mime="application/octet-stream")
+    st.download_button("Télécharger dbgarden.db", DB_PATH.read_bytes(),
+                       file_name="dbgarden_backup.db", mime="application/octet-stream")
 except OSError as e:
     st.error(f"Impossible de lire la base : {e}")

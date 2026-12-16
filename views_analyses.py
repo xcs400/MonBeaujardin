@@ -1,4 +1,4 @@
-"""Page Analyses : prix de vente saisis dans Qrop comparés aux prix bio du marché (RNM).
+"""Page Analyses : prix de vente saisis dans DBGarden comparés aux prix bio du marché (RNM).
 
 Port de l'onglet « Prix marché bio » de l'appli Streamlit `app.py`. La lecture du site
 (réseau, pause de politesse) est bloquante : elle tourne dans un thread, produit par
@@ -12,7 +12,7 @@ import rnm
 from collections import Counter
 
 from nicegui import app, run, ui
-from store import QropError
+from store import DBGardenError
 from ui_kit import notify_error, page_frame, require_db
 import views_cumul
 from views_cumul import XLSX, fixed
@@ -20,7 +20,7 @@ from views_cumul import XLSX, fixed
 COMPARE_COLUMNS = [
     {"name": "culture", "label": "Culture", "field": "culture", "align": "left"},
     {"name": "variete", "label": "Variété", "field": "variete", "align": "left"},
-    {"name": "prix_qrop", "label": "Prix Qrop (€/kg)", "field": "prix_qrop", "align": "right"},
+    {"name": "prix_dbgarden", "label": "Prix DBGarden (€/kg)", "field": "prix_dbgarden", "align": "right"},
     {"name": "prix_marche", "label": "Prix marché bio (€/kg) 🔗", "field": "prix_marche",
      "align": "right"},
     {"name": "ecart", "label": "Écart (€)", "field": "ecart", "align": "right"},
@@ -74,15 +74,15 @@ def render_market_prices() -> None:
 
     def qprices():
         try:
-            return marche.qrop_prices(store.path, state["basis"])
-        except Exception as e:                                   # base absente, fichier non Qrop…
-            raise QropError(f"Impossible de lire la base : {e}") from e
+            return marche.dbgarden_prices(store.path, state["basis"])
+        except Exception as e:                                   # base absente, fichier non DBGarden…
+            raise DBGardenError(f"Impossible de lire la base : {e}") from e
 
-    ui.label("Prix de vente saisis dans Qrop comparés aux prix bio du marché "
+    ui.label("Prix de vente saisis dans DBGarden comparés aux prix bio du marché "
              "(RNM FranceAgriMer).").classes("text-grey-7")
     try:
         qp0 = qprices()
-    except QropError as e:
+    except DBGardenError as e:
         ui.label(str(e)).classes("text-negative p-4")
         return
 
@@ -90,18 +90,18 @@ def render_market_prices() -> None:
         ui.radio(marche.PRICE_BASES, value=state["basis"],
                  on_change=lambda e: (state.update(basis=e.value), results.refresh())
                  ).props("dense")
-        ui.label("Dans Qrop, le prix se rapporte à l'unité choisie sur la plantation. Si une "
+        ui.label("Dans DBGarden, le prix se rapporte à l'unité choisie sur la plantation. Si une "
                  "culture est saisie en g avec un prix de 3, c'est presque sûrement 3 €/kg : "
                  "garde alors « par kg ».").classes("text-caption text-grey-7")
     if qp0.empty:
-        ui.label("Aucun prix de vente saisi dans Qrop (champ « prix moyen » des plantations)."
+        ui.label("Aucun prix de vente saisi dans DBGarden (champ « prix moyen » des plantations)."
                  ).classes("text-grey-7 p-4")
         return
 
     # ------------------------------------------------------------ correspondance
     inputs: dict[str, ui.input] = {}
     crops = sorted(qp0["culture"].unique())
-    with ui.expansion("Correspondance culture Qrop → produit RNM", icon="link",
+    with ui.expansion("Correspondance culture DBGarden → produit RNM", icon="link",
                       value=not marche.load_mapping()).classes("w-full no-print").props("dense"):
         ui.label("Saisis le code de la page RNM (ex. M3027 pour rnm.franceagrimer.fr/prix?M3027) "
                  "ou le nom du produit. Laisse vide pour ignorer une culture."
@@ -120,7 +120,7 @@ def render_market_prices() -> None:
         try:
             marche.save_mapping(codes())
         except OSError as e:
-            notify_error(QropError(f"Enregistrement impossible : {e}"))
+            notify_error(DBGardenError(f"Enregistrement impossible : {e}"))
             return
         ui.notify("Correspondance enregistrée.", type="positive")
 
@@ -169,7 +169,7 @@ def render_market_prices() -> None:
         """Dialogue : prix actuel, prix du marché, nouveau prix, portée (toutes les séries ou une année)."""
         try:
             plantings = store.variety_price_plantings(crop, variety, state["basis"])
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         if not plantings:
@@ -240,7 +240,7 @@ def render_market_prices() -> None:
                 year = None if scope.value == "all" else int(scope.value)
                 try:
                     n = store.set_variety_price(crop, variety, price_in.value, state["basis"], year)
-                except QropError as e:
+                except DBGardenError as e:
                     notify_error(e)
                     return
                 dlg.close()
@@ -268,7 +268,7 @@ def render_market_prices() -> None:
     def results() -> None:
         try:
             qp = qprices()
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         if state["fatal"]:
@@ -303,7 +303,7 @@ def render_market_prices() -> None:
                  "Les variantes sont listées dans le détail ci-dessous."
                  ).classes("text-caption text-grey-7")
         ui.button("Exporter la comparaison (Excel)", icon="download",
-                  on_click=lambda: ui.download(marche.excel(cmp_df), "qrop_prix_marche.xlsx",
+                  on_click=lambda: ui.download(marche.excel(cmp_df), "dbgarden_prix_marche.xlsx",
                                                XLSX)).props("flat no-caps dense").classes("no-print")
         ui.separator()
         detail_section(fetched)

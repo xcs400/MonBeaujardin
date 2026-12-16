@@ -61,8 +61,8 @@ def compute_quantities(length: float, rows: int, spacing_plants: int,
     plants = math.ceil(length / (spacing / 100) * rows) if length > 0 and spacing > 0 else 0
     if int(planting_type) == 2:
         if loss >= 100:
-            from store import QropError
-            raise QropError("Perte en pépinière invalide.")
+            from store import DBGardenError
+            raise DBGardenError("Perte en pépinière invalide.")
         plants_to_start = math.ceil(plants / (1 - loss / 100)) if plants else 0
         seeds = plants_to_start * max(int(seeds_per_hole or 0), 1)
     elif int(planting_type) == 1:
@@ -76,18 +76,18 @@ def compute_quantities(length: float, rows: int, spacing_plants: int,
 
 def validate_planting(values: dict) -> None:
     """Valide les champs utilisateur essentiels d'une série."""
-    from store import QropError
+    from store import DBGardenError
 
     variety = values.get("variety_id")
     crop = values.get("crop_id")
     if crop in (None, "") or variety in (None, ""):
-        raise QropError("Choisis une espèce et une variété.")
+        raise DBGardenError("Choisis une espèce et une variété.")
     try:
         planting_type = int(values.get("planting_type"))
     except (TypeError, ValueError):
-        raise QropError("Choisis un type de série valide.") from None
+        raise DBGardenError("Choisis un type de série valide.") from None
     if planting_type not in (1, 2, 3):
-        raise QropError("Choisis un type de série valide.")
+        raise DBGardenError("Choisis un type de série valide.")
 
     for key, label in (("dtm", "Délai jusqu'à la récolte"),
                        ("harvest_window", "Fenêtre de récolte"), ("dtt", "Jours en pépinière"),
@@ -96,39 +96,39 @@ def validate_planting(values: dict) -> None:
         try:
             value = float(values.get(key, 0) or 0)
         except (TypeError, ValueError):
-            raise QropError(f"{label} invalide.") from None
+            raise DBGardenError(f"{label} invalide.") from None
         if key in ("dtm", "harvest_window", "dtt") and value < 0:
-            raise QropError(f"{label} ne peut pas être négatif.")
+            raise DBGardenError(f"{label} ne peut pas être négatif.")
     try:
         if float(values.get("length", 0) or 0) < 0:
-            raise QropError("La longueur de planche ne peut pas être négative.")
+            raise DBGardenError("La longueur de planche ne peut pas être négative.")
     except (TypeError, ValueError):
-        raise QropError("Longueur de planche invalide.") from None
+        raise DBGardenError("Longueur de planche invalide.") from None
     if float(values.get("rows", 0) or 0) < 1:
-        raise QropError("Le nombre de rangs doit être au moins 1.")
+        raise DBGardenError("Le nombre de rangs doit être au moins 1.")
     if float(values.get("length", 0) or 0) > 0 and int(float(values.get("spacing_plants", 0) or 0)) < 1:
-        raise QropError("L'espacement sur le rang doit être au moins 1 cm.")
+        raise DBGardenError("L'espacement sur le rang doit être au moins 1 cm.")
     try:
         loss = int(values.get("estimated_gh_loss", 0) or 0)
     except (TypeError, ValueError):
-        raise QropError("Perte en pépinière invalide.") from None
+        raise DBGardenError("Perte en pépinière invalide.") from None
     if planting_type == 2 and loss >= 100:
-        raise QropError("Perte en pépinière invalide.")
+        raise DBGardenError("Perte en pépinière invalide.")
     planting_date = values.get("planting_date")
     try:
         date.fromisoformat(str(planting_date).strip())
     except (TypeError, ValueError):
-        raise QropError("Date de plantation invalide.") from None
+        raise DBGardenError("Date de plantation invalide.") from None
     # Repiquage optionnel (Mes plants uniquement) : entre 1 jour et la durée de pépinière.
     try:
         repot = int(float(values.get("repot_days") or 0))
     except (TypeError, ValueError):
-        raise QropError("Délai de repiquage invalide.") from None
+        raise DBGardenError("Délai de repiquage invalide.") from None
     if repot < 0:
-        raise QropError("Le délai de repiquage ne peut pas être négatif.")
+        raise DBGardenError("Le délai de repiquage ne peut pas être négatif.")
     if planting_type == 2 and repot > 0:
         if repot > int(float(values.get("dtt", 0) or 0)):
-            raise QropError("Le repiquage doit avoir lieu avant la plantation "
+            raise DBGardenError("Le repiquage doit avoir lieu avant la plantation "
                             "(délai ≤ jours en pépinière).")
 
 

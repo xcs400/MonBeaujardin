@@ -4,9 +4,9 @@ Plan d'exécution pas à pas pour un agent IA. **Suivre les étapes dans l'ordre
 l'architecture.** Chaque étape est petite : fichiers, signatures, tests, message de commit.
 
 Source d'inspiration, **lue en entier** : <https://qrop.frama.io/fr/use/location-view/>
-(vue « Parcellaire et assolement » de Qrop). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée,).
+(vue « Parcellaire et assolement » de DBGarden). Ce module complète `docs/PLAN_DE_CULTURE.md` (phase 2, déjà livrée,).
 
-## Révision : ce que dit la page Qrop et ce qui a été retenu
+## Révision : ce que dit la page DBGarden et ce qui a été retenu
 
 La première version (archiver dans git) de ce document avait été écrite **sans lire la page**. Après lecture, voici les écarts.
 
@@ -16,7 +16,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 | **Affectation des séries par glisser-déposer** ; si on survole un emplacement sans place, le curseur est interdit. | **Adopté**, mais d'abord en **cliquer-placer** (plus simple et testable) ; le glisser-déposer est une étape bonus (étape 9). *Absent de ma première version : c'était le cœur de la vue.* |
 | Déposer sur un **groupe** : la série est répartie sur tous les sous-emplacements **disponibles et nécessaires**. | **Adopté** (algorithme de répartition, section 2). |
 | `Ctrl` + dépôt : affecte aux **emplacements suivants** celui visé. | **Adopté** (bouton « Placer ici et suivants » + `Ctrl` au glisser-déposer). |
-| Navigation par **année** (flèches extérieures) et **saison** (flèches intérieures) ; le tableau montre **toute l'année** ; la saison choisie est seulement matérialisée par une **bande grisée** sur le calendrier (pas de filtre). | **Adopté** (saisons de 3 mois, section 2). Les saisons ne sont **pas** dans `qrop.db` : état de l'interface uniquement. |
+| Navigation par **année** (flèches extérieures) et **saison** (flèches intérieures) ; le tableau montre **toute l'année** ; la saison choisie est seulement matérialisée par une **bande grisée** sur le calendrier (pas de filtre). | **Adopté** (saisons de 3 mois, section 2). Les saisons ne sont **pas** dans `dbgarden.db` : état de l'interface uniquement. |
 | **Icône de conflit** sur l'emplacement (survol = liste) quand une série **ne respecte pas l'intervalle de rotation** de sa famille. | **Adopté**. La page **ne donne pas la formule** : ma règle (section 2) reste un choix **non vérifié**. |
 | **Icône d'historique** : séries passées de l'emplacement. | **Adopté** (*absent de ma première version*). |
 | Édition : **ajouter, dupliquer, supprimer** des emplacements ; « Ajouter des emplacements » (racine) et « Ajouter des sous-emplacements » (sélection, éventuellement **plusieurs** à la fois). | **Adopté** (*la duplication manquait*). |
@@ -24,11 +24,11 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 | Fond coloré selon le niveau pour les groupes, **blanc** pour les emplacements sans enfants. | **Adopté** (style de l'arbre). |
 | Raccourcis : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année. | **Adopté** (étape 10, optionnel). |
 
-**Libertés prises (améliorations par rapport à Qrop)** :
+**Libertés prises (améliorations par rapport à DBGarden)** :
 - Onglet **Occupation** : diagramme des planches sur 12 mois (comme le plan de culture).
 - Onglet **Assolement** : tableau planches × années avec alertes.
 - Alertes de **sur-occupation** (en plus de la rotation) et alertes **dans le dialogue de série** du plan de culture.
-- Surface, surface avec allées, serre, largeur d'allée (non présents dans le dialogue de création de Qrop).
+- Surface, surface avec allées, serre, largeur d'allée (non présents dans le dialogue de création de DBGarden).
 
 ---
 
@@ -36,7 +36,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 
 1. **Ne jamais modifier le schéma SQLite** (ni table, ni colonne, ni vue). `EXPECTED_SCHEMA = 19`.
 2. **Écritures uniquement via `Store.write()`**, lectures via `Store.read()`. Aucun `sqlite3.connect` ailleurs.
-3. **Erreurs utilisateur = `QropError`** (message français), affichées avec `notify_error`.
+3. **Erreurs utilisateur = `DBGardenError`** (message français), affichées avec `notify_error`.
 4. **Interface en français** ; dates via `ui_kit.fmt_date`, nombres via `ui_kit.fr_num`.
 5. **Logique pure dans `parcel_logic.py`** (sans base ni NiceGUI), l'UI ne fait que l'appeler.
 6. **Chaque étape se termine par `pytest` vert puis un commit.** Ne pas enchaîner deux étapes sans commit.
@@ -52,7 +52,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 | Seule la création était testée | Pour chaque fonction d'écriture : tests de **création, modification, suppression, refus en lecture seule**, puis `PRAGMA integrity_check` et `foreign_key_check`. |
 | Le helper `rows()` de `test_store.py` ne valide pas la transaction | Pour écrire dans une base de test, utiliser `run(db, sql, *args)` (déjà dans `test_store.py`). |
 | Texte de la base échappé deux fois dans le SVG | `html.escape` **une seule fois**, au moment d'écrire dans le SVG. |
-| Code non mis à jour en Docker (volume `qrop_source`) | À la fin, rappeler dans le README comment mettre à jour le code déployé. |
+| Code non mis à jour en Docker (volume `dbgarden_source`) | À la fin, rappeler dans le README comment mettre à jour le code déployé. |
 
 ### Environnement de test
 
@@ -61,11 +61,11 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requiremen
 .venv/bin/python -m pytest -q      # état actuel : 44 tests verts
 ```
 
-Les tests copient `qrop.db` dans un dossier temporaire (`conftest.py`). **Ne jamais écrire dans le `qrop.db` du dépôt.**
+Les tests copient `dbgarden.db` dans un dossier temporaire (`conftest.py`). **Ne jamais écrire dans le `dbgarden.db` du dépôt.**
 
 ---
 
-## 1. Ce que contient la base (vérifié sur `qrop.db`)
+## 1. Ce que contient la base (vérifié sur `dbgarden.db`)
 
 ### Tables
 
@@ -73,13 +73,13 @@ Les tests copient `qrop.db` dans un dossier temporaire (`conftest.py`). **Ne jam
 |---|---|
 | `location` | Un emplacement. Colonnes : `name`, `bed_length` (m, entier), `bed_width` (m), `path_width` (**cm**), `surface` (m²), `parent_id`, `greenhouse` (0/1). |
 | `planting_location` | Série ↔ emplacement : `length` (m occupés), `surface` (m²). Clé primaire `(planting_id, location_id)`. |
-| `location_task`, `location_note`, `location_expense` | Tâches, notes, dépenses rattachées à un emplacement (**vides** sur `qrop.db`). |
-| `family.interval` | Rotation minimale en **années** (0 = aucune contrainte). Sur `qrop.db` : Alliacées 4, Apiacées 3, Astéracées 2, Chénopodiacées 3, Cucurbitacées 4, Fabacées 2, Solanacées 4 ; Brassicacées, Valérianacées, Lamiacée 0. |
+| `location_task`, `location_note`, `location_expense` | Tâches, notes, dépenses rattachées à un emplacement (**vides** sur `dbgarden.db`). |
+| `family.interval` | Rotation minimale en **années** (0 = aucune contrainte). Sur `dbgarden.db` : Alliacées 4, Apiacées 3, Astéracées 2, Chénopodiacées 3, Cucurbitacées 4, Fabacées 2, Solanacées 4 ; Brassicacées, Valérianacées, Lamiacée 0. |
 | `planting_view` (vue, lecture seule) | Dates calculées d'une série : `planting_date`, `end_harvest_date`, `family`, `family_id`, `family_interval`, `crop`, `crop_color`. |
 
 ### Hiérarchie
 
-`location.parent_id` forme un arbre de profondeur libre (24 emplacements, 2 niveaux sur `qrop.db`) :
+`location.parent_id` forme un arbre de profondeur libre (24 emplacements, 2 niveaux sur `dbgarden.db`) :
 
 ```
 Parcelle Centre        (groupe)        Zone F          (groupe)
@@ -93,16 +93,16 @@ serre (groupe, greenhouse=1)
 - Une **planche** = un emplacement **sans enfant** (« feuille »).
 - ⚠️ **Piège** : les groupes ont aussi `bed_length`/`bed_width` (ex. « Parcelle Centre » 8 × 4 = 32 m²), mais
   ces valeurs **ne sont pas la somme des enfants** (4 planches = 12,8 m²). **Ne jamais utiliser les dimensions d'un groupe** :
-  la surface d'un groupe = somme des surfaces de ses feuilles. Sur `qrop.db` : 19 feuilles, **89,8 m²** au total.
+  la surface d'un groupe = somme des surfaces de ses feuilles. Sur `dbgarden.db` : 19 feuilles, **89,8 m²** au total.
 - Surface d'une planche : `bed_length × bed_width` (m²). « Avec allées » : `bed_length × (bed_width + path_width/100)`
-  (même règle que `qrop_db.load_surfaces`). Si `bed_length` ou `bed_width` est NULL : surface inconnue (`None`), jamais 0.
+  (même règle que `dbgarden_db.load_surfaces`). Si `bed_length` ou `bed_width` est NULL : surface inconnue (`None`), jamais 0.
 - Seules **7 séries sur 38** ont un emplacement (6 emplacements) : tolérer des séries sans emplacement.
-- Aucune série n'est posée sur un groupe sur `qrop.db`, mais c'est permis par le schéma : le code doit le tolérer.
+- Aucune série n'est posée sur un groupe sur `dbgarden.db`, mais c'est permis par le schéma : le code doit le tolérer.
 - Les clés étrangères en cascade : supprimer un emplacement supprime **ses enfants** et ses lignes
   `planting_location`, `location_task`, `location_note`, `location_expense`. Les **séries ne sont pas supprimées**
   (elles perdent seulement leur emplacement).
 
-### Requête d'arbre validée (testée sur `qrop.db`, 24 lignes)
+### Requête d'arbre validée (testée sur `dbgarden.db`, 24 lignes)
 
 ```sql
 WITH RECURSIVE tree(location_id, name, parent_id, depth, path, root_id) AS (
@@ -122,7 +122,7 @@ ORDER BY t.root_id, t.path
 
 ### Saisons (état de l'interface, **pas** dans la base)
 
-Qrop navigue par année et par saison ; `qrop.db` ne contient pas de table de saisons. Ce projet définit 4 saisons fixes de 3 mois :
+DBGarden navigue par année et par saison ; `dbgarden.db` ne contient pas de table de saisons. Ce projet définit 4 saisons fixes de 3 mois :
 0 = janv.–mars, 1 = avr.–juin, 2 = juil.–sept., 3 = oct.–déc.
 `parcel_logic.season_range(year, index) -> (debut_iso, fin_iso)` (fin = dernier jour du mois, années bissextiles comprises).
 Une série appartient à la saison si son intervalle d'occupation chevauche cette plage.
@@ -150,13 +150,13 @@ Une série posée sur un groupe occupe donc tous ses descendants.
   où `occupation(t)` = somme des `length` des séries liées à la planche dont l'intervalle contient `t`.
   `L` inconnu (`None`) → place libre **infinie** (pas de limite).
 
-### Affectation d'une série à un emplacement (comportement de Qrop)
+### Affectation d'une série à un emplacement (comportement de DBGarden)
 
 `distribute(rows, occupations, planting, target_id, following=False) -> list[{location_id, length}]` :
 1. `cibles` = planches (feuilles) sous `target_id`, dans l'ordre de l'arbre ; si `target_id` est lui-même une planche : `[target_id]`.
 2. Si `following` (équivalent de `Ctrl`) : ajouter, après, les planches des **frères suivants** de `target_id` (même parent, ordre de l'arbre), groupes développés.
 3. Parcourir `cibles` ; pour chaque planche, allouer `min(place_libre, reste)` (entier, > 0) ; s'arrêter quand `reste == 0`.
-4. S'il reste une longueur après la dernière cible : `QropError("Pas assez de place : il manque N m.")` et **rien n'est écrit**.
+4. S'il reste une longueur après la dernière cible : `DBGardenError("Pas assez de place : il manque N m.")` et **rien n'est écrit**.
 5. Sans `following` et cible = planche : la série entière doit tenir, sinon erreur (équivalent du curseur « interdit »).
 6. Si la série a déjà une affectation sur une planche de la cible, la réutiliser (cumuler) plutôt que dupliquer la ligne.
 
@@ -168,7 +168,7 @@ la longueur totale et `bed_length`.
 
 ### Alerte 2 : rotation (assolement)
 
-La page Qrop dit seulement qu'un conflit apparaît quand une série « ne respecte pas l'intervalle de rotation de sa famille ».
+La page DBGarden dit seulement qu'un conflit apparaît quand une série « ne respecte pas l'intervalle de rotation de sa famille ».
 **La formule n'est pas donnée** ; règle retenue ici (à confirmer, voir `docs/QUESTIONS.md`) :
 
 Pour une série affichée `S` et une série `A` de **même famille**, sur des emplacements **liés**, avec `family_interval > 0` :
@@ -177,14 +177,14 @@ conflit si `A` est **antérieure** à `S` (ou la même année, `A` démarrant av
 Exemple : Solanacées (intervalle 4) en 2022 puis 2025 → conflit (3 < 4) ; en 2026 → pas de conflit (4).
 Le conflit est porté par la série **la plus récente** (celle qui s'affiche dans la saison). Il n'existe que dans `parcel_logic.rotation_conflicts`.
 
-### Nommage automatique (comme Qrop)
+### Nommage automatique (comme DBGarden)
 
 `parcel_logic.generate_names(base: str, count: int) -> list[str]` :
 - `base` entièrement numérique (`"3"`, `count=6`) → `3, 4, 5, 6, 7, 8` ;
 - 1 ou 2 lettres (`"SA"`, 6) → `SA, SB, SC, SD, SE, SF` (on incrémente la **dernière** lettre, casse conservée ;
-  dépasser `Z` → `QropError("Pas assez de lettres pour numéroter.")`) ;
+  dépasser `Z` → `DBGardenError("Pas assez de lettres pour numéroter.")`) ;
 - sinon (nom libre, `"Planche"`) → `Planche 1, Planche 2, …` (espace avant le chiffre : choix de ce projet) ;
-- `count` entre 1 et 100 ; nom vide → `QropError`.
+- `count` entre 1 et 100 ; nom vide → `DBGardenError`.
 
 ---
 
@@ -194,7 +194,7 @@ Le conflit est porté par la série **la plus récente** (celle qui s'affiche da
 
 Page `/parcellaire` avec **trois onglets** :
 
-1. **Parcellaire** (vue principale, calquée sur Qrop) :
+1. **Parcellaire** (vue principale, calquée sur DBGarden) :
    - barre : case « Séries à placer », recherche, flèches année/saison, bouton « Mode édition » ;
    - **panneau des emplacements** : arbre avec, pour chaque emplacement, les séries de la saison (pastilles couleur d'espèce),
      la place restante, l'icône de **conflit** (survol = liste) et l'icône d'**historique** ;
@@ -263,7 +263,7 @@ Formes des données :
 
 Contraintes :
 - Aucune division par zéro ; dimensions `None` → surface `None`, place libre infinie.
-- `distribute` ne modifie rien et **lève `QropError` sans résultat partiel**.
+- `distribute` ne modifie rien et **lève `DBGardenError` sans résultat partiel**.
 - Une série n'est jamais en conflit avec elle-même ; chaque conflit n'est signalé qu'une fois.
 - Détecter les **cycles** dans `parent_id` (base corrompue) : `build_tree` ignore un nœud déjà visité au lieu de boucler.
 
@@ -275,7 +275,7 @@ Contraintes :
 - `linked` : même planche, parent/enfant, frères (non liés) ; `following_siblings` ;
 - `free_length` : planche de 4 m avec une série de 3 m qui chevauche → 1 m ; qui ne chevauche pas → 4 m ; `bed_length=None` → infini ;
 - `distribute` : série de 6 m sur un groupe de 3 planches de 4 m libres → `[4, 2]` ; planche 1 déjà pleine → `[0 ignoré, 4, 2]` ;
-  série de 20 m sur 3 planches de 4 m → `QropError` ; cible = planche trop petite → `QropError` ; `following=True` continue chez les frères ;
+  série de 20 m sur 3 planches de 4 m → `DBGardenError` ; cible = planche trop petite → `DBGardenError` ; `following=True` continue chez les frères ;
   longueur 4.5 → dernier emplacement `ceil` ;
 - capacité : 2 séries de 3 m qui se chevauchent sur 4 m → 1 alerte ; non chevauchantes → aucune ; série sur le groupe parent compte pour ses planches ;
 - rotation : Solanacées 2022/2025 → conflit sur la série de 2025 ; 2022/2026 → aucun ; intervalle 0 → aucun ; même année → conflit ;
@@ -339,9 +339,9 @@ def delete_location(self, location_id: int) -> None: ...
 def location_delete_impact(self, location_id: int) -> dict: ...
 ```
 
-**`create_locations`** (équivalent des boutons « Ajouter des emplacements » et « Ajouter des sous-emplacements » de Qrop) :
+**`create_locations`** (équivalent des boutons « Ajouter des emplacements » et « Ajouter des sous-emplacements » de DBGarden) :
 - `parent_ids = [None]` → emplacements de premier niveau ; plusieurs parents → **les mêmes sous-emplacements sous chacun** (sélection multiple).
-- Noms = `generate_names(base_name, count)`, calculés **par parent** ; si un nom existe déjà chez ce parent : `QropError("Ce nom existe déjà ici : « X ».")`
+- Noms = `generate_names(base_name, count)`, calculés **par parent** ; si un nom existe déjà chez ce parent : `DBGardenError("Ce nom existe déjà ici : « X ».")`
   et **rien n'est créé** (une seule transaction pour tous les parents).
 - `bed_length` entier ≥ 0, `bed_width` ≥ 0, vides → NULL. Les enfants héritent de `greenhouse` du parent.
 - Retourne tous les ids créés.
@@ -370,7 +370,7 @@ L'UI l'affiche avant de confirmer.
 - `move_location` valide, puis refusé sous un descendant ;
 - `delete_location(13)` : enfants supprimés, séries **conservées** sans emplacement, récoltes intactes ;
 - tâche liée à deux emplacements : reste après suppression d'un seul ;
-- `store.read_only = True` → `QropError` pour chaque écriture ;
+- `store.read_only = True` → `DBGardenError` pour chaque écriture ;
 - `_assert_db_ok(db)` (déjà dans `test_store.py`) après chaque scénario.
 
 Commit : `parcellaire: création, duplication, déplacement, suppression des emplacements`
@@ -386,8 +386,8 @@ def unassign_planting(self, planting_id: int, location_id: int | None = None) ->
 
 **`assign_planting`** : lit la série (`get_planting`), ses affectations actuelles et `location_occupations()`, appelle
 `parcel_logic.distribute(...)`, puis **dans une seule transaction** écrit les lignes `planting_location` (`INSERT` ou `UPDATE` de `length` si la
-paire existe déjà). Retourne la liste `[{location_id, length}]` ajoutée. Erreur de place → `QropError` et **rien n'est écrit**.
-Une série sans dates (donc sans intervalle) → `QropError("Cette série n'a pas de dates : impossible de la placer.")`.
+paire existe déjà). Retourne la liste `[{location_id, length}]` ajoutée. Erreur de place → `DBGardenError` et **rien n'est écrit**.
+Une série sans dates (donc sans intervalle) → `DBGardenError("Cette série n'a pas de dates : impossible de la placer.")`.
 
 **`unassign_planting(planting_id, location_id=None)`** : supprime la liaison pour cet emplacement (et ses descendants), ou **toutes**
 les liaisons de la série si `location_id` est `None`.
@@ -397,10 +397,10 @@ les liaisons de la série si `location_id` est `None`.
 
 **Tests** :
 - série de 6 m **datée de 2022** (créée par `save_planting`) sur « Parcelle Gauche » : ses 7 planches sont libres en 2022 (les séries déjà placées y sont en 2026) → 2 liaisons (4 + 2) ; relire avec `get_planting` ;
-- deuxième série qui chevauche, sur la même planche déjà pleine → `QropError("Pas assez de place…")`, base inchangée ;
-- `following=True` à partir de T2R6 : 8 m → T2R6 (4) + T2R7 (4) ; 10 m → `QropError("… il manque 2 m.")` et base inchangée ;
+- deuxième série qui chevauche, sur la même planche déjà pleine → `DBGardenError("Pas assez de place…")`, base inchangée ;
+- `following=True` à partir de T2R6 : 8 m → T2R6 (4) + T2R7 (4) ; 10 m → `DBGardenError("… il manque 2 m.")` et base inchangée ;
 - `unassign_planting(pid)` retire tout ; `unassign_planting(pid, 28)` retire seulement T1R4 ;
-- lecture seule → `QropError` ; intégrité de la base ;
+- lecture seule → `DBGardenError` ; intégrité de la base ;
 - éditer une série affectée via `save_planting` sans toucher aux emplacements → longueurs inchangées.
 
 Commit : `parcellaire: affectation et retrait des séries`
@@ -441,7 +441,7 @@ Commit : `parcellaire: alertes de capacité et de rotation`
 Les vues « Parcellaire » et « Assolement » se choisissent dans les sous-entrées du menu latéral.
 État : `view = {"year", "season", "search", "show_plantings": True, "edit": False, "selected": None, "picked": None}`.
 
-**Barre** (comme Qrop) : case « Séries à placer » ; champ de recherche ; flèches `«` `‹` `›` `»` = année précédente, saison précédente,
+**Barre** (comme DBGarden) : case « Séries à placer » ; champ de recherche ; flèches `«` `‹` `›` `»` = année précédente, saison précédente,
 saison suivante, année suivante (libellé « 2022 · Printemps ») ; bouton « Mode édition » (désactivé si `not store.writable`).
 
 **Panneau des emplacements** (gauche) :
@@ -458,7 +458,7 @@ saison suivante, année suivante (libellé « 2022 · Printemps ») ; bouton « 
 - clic sur une carte = la **choisit** (`view["picked"]`, surbrillance) ; clic à nouveau = annule ;
 - quand une série est choisie, chaque ligne d'emplacement affiche deux boutons : **« Placer ici »** et **« Placer ici et suivants »** ;
   les boutons sont **grisés** avec l'infobulle « Pas de place » si `parcel_logic.free_length(...) <= 0` sur toutes les planches cibles ;
-- clic sur un bouton → `store.assign_planting(...)` dans `try/except QropError` → `notify_error(e)` ou `ui.notify(...)` puis `content.refresh()`.
+- clic sur un bouton → `store.assign_planting(...)` dans `try/except DBGardenError` → `notify_error(e)` ou `ui.notify(...)` puis `content.refresh()`.
 
 **Mode édition** (barre d'outils en plus) :
 - « Ajouter des emplacements » (racine) et « Ajouter des sous-emplacements » (sous l'emplacement **ou les emplacements cochés**) →
@@ -534,7 +534,7 @@ Commit : `parcellaire: onglets occupation et assolement`
 - cartes de séries : `.props("draggable=true")` ; `on("dragstart", ...)` mémorise `view["picked"]` côté serveur ;
 - lignes d'emplacements : `.on("dragover.prevent", ...)` et `.on("drop", handler, args=["ctrlKey"])` ;
 - le gestionnaire appelle `store.assign_planting(picked, location_id, following=e.args["ctrlKey"])` ;
-- survol : afficher en infobulle les dates de plantation et de fin de récolte (équivalent des « deux barres » de Qrop).
+- survol : afficher en infobulle les dates de plantation et de fin de récolte (équivalent des « deux barres » de DBGarden).
 Tester par appel direct du gestionnaire (le glisser réel n'est pas testable avec l'utilisateur simulé).
 
 Commit : `parcellaire: glisser-déposer des séries`
@@ -543,10 +543,10 @@ Commit : `parcellaire: glisser-déposer des séries`
 
 ### Étape 10 : finitions
 
-1. **Raccourcis** (comme Qrop, dans la vue Parcellaire uniquement) : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année
+1. **Raccourcis** (comme DBGarden, dans la vue Parcellaire uniquement) : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année
    (`ui.keyboard`, voir `ui_kit.py` ligne ~138 pour le motif ; ne pas entrer en conflit avec `Ctrl+1…6` déjà utilisés). Mettre à jour le texte de `ui_kit.about()`.
 2. README : section « Parcellaire et assolement » (5 à 8 lignes) **et** rappel pour le déploiement Docker : le code vit dans le volume
-   `qrop_source`, initialisé une seule fois ; après une mise à jour, remplacer les fichiers par SFTP puis redémarrer `app`
+   `dbgarden_source`, initialisé une seule fois ; après une mise à jour, remplacer les fichiers par SFTP puis redémarrer `app`
    (ne jamais utiliser `docker compose down -v`, il efface aussi la base).
 3. Impression : `@media print` existe déjà ; masquer les boutons avec `no-print`.
 4. `docs/QUESTIONS.md` : consigner la règle de rotation (section 2), les saisons de 3 mois, le nommage libre avec espace, et toute autre hypothèse.
@@ -559,9 +559,9 @@ Commit : `parcellaire: raccourcis, finitions, README, questions ouvertes`
 
 - [ ] `pytest` entièrement vert (anciens et nouveaux tests).
 - [ ] `PRAGMA integrity_check` = `ok` et `PRAGMA foreign_key_check` vide après chaque scénario d'écriture.
-- [ ] `user_version` inchangé, aucun changement de schéma ; la base reste ouvrable dans Qrop.
-- [ ] `/parcellaire` : 24 emplacements, surface totale des planches **89,8 m²** sur `qrop.db`.
-- [ ] **Comme dans Qrop** : navigation année/saison ; panneau des séries à placer avec recherche ; affectation d'une série à une planche,
+- [ ] `user_version` inchangé, aucun changement de schéma ; la base reste ouvrable dans DBGarden.
+- [ ] `/parcellaire` : 24 emplacements, surface totale des planches **89,8 m²** sur `dbgarden.db`.
+- [ ] **Comme dans DBGarden** : navigation année/saison ; panneau des séries à placer avec recherche ; affectation d'une série à une planche,
   à un groupe (répartition automatique) et « et suivants » ; impossibilité de placer sans place libre ; icônes de conflit et d'historique.
 - [ ] Ajouter des emplacements et des sous-emplacements (plusieurs parents à la fois), nommage automatique numérique / lettres / libre,
   dupliquer, modifier, déplacer, supprimer ; la suppression ne supprime jamais de série ni de récolte.

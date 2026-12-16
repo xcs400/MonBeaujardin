@@ -5,10 +5,10 @@ import json
 import os
 from pathlib import Path
 
-CONFIG_FILE = Path(os.environ.get("QROP_CONFIG", Path(__file__).with_name("config.json")))
+CONFIG_FILE = Path(os.environ.get("DBGARDEN_CONFIG", Path(__file__).with_name("config.json")))
 
 DEFAULTS = {
-    "db_path": "",             # chemin du fichier Qrop
+    "db_path": "",             # chemin du fichier DBGarden
     "date_display": "week",    # "week" (S41) ou "full" (12/10)
     "show_supplier": False,    # afficher le fournisseur à côté de la variété
     "read_only": False,        # verrou d'écriture manuel

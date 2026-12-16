@@ -3,7 +3,7 @@ import math
 import pytest
 
 import parcel_logic
-from store import QropError
+from store import DBGardenError
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def test_names_and_seasons():
     assert parcel_logic.generate_names("Planche", 2) == ["Planche 1", "Planche 2"]
     assert parcel_logic.season_range(2024, 0) == ("2024-01-01", "2024-03-31")
     assert parcel_logic.season_range(2024, 1) == ("2024-04-01", "2024-06-30")
-    with pytest.raises(QropError, match="lettres"):
+    with pytest.raises(DBGardenError, match="lettres"):
         parcel_logic.generate_names("Z", 2)
 
 
@@ -62,7 +62,7 @@ def test_free_length_and_distribution(tree):
         "planting_id": 8, "length": 6, "start": "2024-01-01",
         "end": "2024-01-31", "existing": [],
     }, 2, following=True) == [{"location_id": 2, "length": 4}, {"location_id": 3, "length": 2}]
-    with pytest.raises(QropError, match="manque 8 m"):
+    with pytest.raises(DBGardenError, match="manque 8 m"):
         parcel_logic.distribute(tree, [], {
             "planting_id": 8, "length": 20, "start": "2024-01-01",
             "end": "2024-01-31", "existing": [],

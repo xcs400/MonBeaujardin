@@ -12,7 +12,7 @@ from nicegui import app, ui
 import appstate
 import parcel_logic
 from views_plan import open_series_dialog
-from store import QropError
+from store import DBGardenError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
@@ -380,7 +380,7 @@ def render() -> None:
                 def assign(location_id: int, following: bool) -> None:
                     try:
                         store.assign_planting(int(view["picked"]), location_id, following)
-                    except QropError as error:
+                    except DBGardenError as error:
                         notify_error(error)
                         return
                     view["picked"] = None
@@ -418,7 +418,7 @@ def render() -> None:
                             try:
                                 preview.set_text(" · ".join(parcel_logic.generate_names(
                                     name.value, int(count.value or 1))))
-                            except QropError as error:
+                            except DBGardenError as error:
                                 preview.set_text(str(error))
 
                         def create() -> None:
@@ -426,7 +426,7 @@ def render() -> None:
                                 store.create_locations(
                                     parent_ids, name.value, int(count.value),
                                     length.value, width.value)
-                            except QropError as error:
+                            except DBGardenError as error:
                                 notify_error(error)
                                 return
                             dialog.close()
@@ -463,7 +463,7 @@ def render() -> None:
                                     "bed_width": width.value, "path_width": path.value,
                                     "greenhouse": greenhouse.value, "surface": surface.value,
                                 }, view["selected"])
-                            except QropError as error:
+                            except DBGardenError as error:
                                 notify_error(error)
                                 return
                             dialog.close()
@@ -479,7 +479,7 @@ def render() -> None:
                 def duplicate_selected() -> None:
                     try:
                         store.duplicate_location(view["selected"])
-                    except QropError as error:
+                    except DBGardenError as error:
                         notify_error(error)
                         return
                     parcel_content.refresh()
@@ -501,7 +501,7 @@ def render() -> None:
                                 store.move_location(
                                     view["selected"],
                                     int(parent.value) if parent.value not in ("", None) else None)
-                            except QropError as error:
+                            except DBGardenError as error:
                                 notify_error(error)
                                 return
                             dialog.close()
@@ -522,7 +522,7 @@ def render() -> None:
                     def remove() -> None:
                         try:
                             store.delete_location(view["selected"])
-                        except QropError as error:
+                        except DBGardenError as error:
                             notify_error(error)
                             return
                         view["selected"] = None

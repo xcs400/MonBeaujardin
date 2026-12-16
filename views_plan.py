@@ -11,7 +11,7 @@ import appstate
 import parcel_logic
 import plan_logic
 import plan_sheet
-from store import QropError
+from store import DBGardenError
 from ui_kit import (confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
                     require_db)
 from variety_images import ImageCatalog, ImageMappingError
@@ -517,7 +517,7 @@ def open_series_dialog(store, planting_id: int | None,
                     free_preview.set_text("")
             else:
                 free_preview.set_text("")
-        except (QropError, ValueError, TypeError):
+        except (DBGardenError, ValueError, TypeError):
             plants_preview.set_text("Renseigne une date et des valeurs valides.")
             planting_week_out.set_value("")
             sowing_date_out.set_value("")
@@ -589,7 +589,7 @@ def open_series_dialog(store, planting_id: int | None,
         try:
             pid = store.save_planting(values_from_form(),
                                       planting_id=planting_id)
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         dlg.close()
@@ -605,7 +605,7 @@ def open_series_dialog(store, planting_id: int | None,
         def do_delete() -> None:
             try:
                 store.delete_planting(planting_id)
-            except QropError as e:
+            except DBGardenError as e:
                 notify_error(e)
                 return
             dlg.close()
@@ -619,7 +619,7 @@ def open_series_dialog(store, planting_id: int | None,
     def duplicate_it() -> None:
         try:
             store.duplicate_planting(planting_id, 365)
-        except QropError as e:
+        except DBGardenError as e:
             notify_error(e)
             return
         dlg.close()
@@ -786,7 +786,7 @@ def render() -> None:
                 return
             try:
                 new_date = store.shift_planting(planting_id, days)
-            except QropError as err:
+            except DBGardenError as err:
                 notify_error(err)
                 return
             try:
@@ -815,12 +815,12 @@ def render() -> None:
                     for planting_id in selected:
                         source = store.get_planting(planting_id)
                         if source is None:
-                            raise QropError("Une série sélectionnée n'existe plus.")
+                            raise DBGardenError("Une série sélectionnée n'existe plus.")
                         try:
                             source_date = date.fromisoformat(
                                 str(source["planting_date"])[:10])
                         except (TypeError, ValueError) as exc:
-                            raise QropError(
+                            raise DBGardenError(
                                 f"Date de plantation invalide pour la série {planting_id}.") from exc
                         try:
                             target_date = source_date.replace(year=target_year)
@@ -829,7 +829,7 @@ def render() -> None:
                         shift_days = (target_date - source_date).days
                         store.duplicate_planting(planting_id, shift_days)
                         copied += 1
-                except QropError as exc:
+                except DBGardenError as exc:
                     view["copy_mode"] = False
                     view["copy_selected_ids"] = []
                     if copied:
