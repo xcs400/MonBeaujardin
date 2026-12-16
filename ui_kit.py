@@ -251,11 +251,6 @@ def page_frame(active: str):
         ui.space()
         ui.separator()
         with ui.column().classes("w-full gap-1 pt-2"):
-            ui.label("Base de données").classes("text-xs text-grey-7")
-            name = store.path.name if store.path else "— aucune —"
-            with ui.row().classes("items-center gap-1"):
-                ui.icon("storage", size="sm")
-                ui.label(name).classes("font-medium break-all")
             if store.status:
                 ui.badge("lecture seule" if store.available else "non sélectionnée",
                          color="orange" if store.available else "red")
