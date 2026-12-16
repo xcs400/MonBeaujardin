@@ -64,6 +64,16 @@
           "orientation": "horizontal"
         },
         {
+          "id": "aisle-mxqjxd0wu4m2a5",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 4.6,
+          "y": 0.0,
+          "w": 0.4,
+          "h": 4.0,
+          "orientation": "horizontal"
+        },
+        {
           "id": "20",
           "type": "bed",
           "name": "T1R1",
@@ -102,16 +112,6 @@
           "w": 1.0,
           "h": 4.0,
           "orientation": "vertical"
-        },
-        {
-          "id": "aisle-mxqjxd0wu4m2a5",
-          "type": "aisle",
-          "name": "Allée",
-          "x": 4.6,
-          "y": 0.0,
-          "w": 0.4,
-          "h": 4.0,
-          "orientation": "horizontal"
         }
       ],
       "global": {
@@ -418,6 +418,16 @@
       },
       "elements": [
         {
+          "id": "aisle-mxqkkvzd488r6n",
+          "type": "aisle",
+          "name": "Allée",
+          "x": 0.0,
+          "y": 2.4,
+          "w": 5.0,
+          "h": 0.4,
+          "orientation": "horizontal"
+        },
+        {
           "id": "70",
           "type": "bed",
           "name": "Framboisiers",
@@ -434,7 +444,7 @@
           "x": 0.0,
           "y": 0.0,
           "w": 5.0,
-          "h": 3.0,
+          "h": 2.4,
           "orientation": "horizontal"
         }
       ],
