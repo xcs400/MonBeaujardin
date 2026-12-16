@@ -50,7 +50,16 @@ def render() -> None:
     with page_frame("analyses"):
         if not require_db():
             return
-        ui.label("Analyses").classes("text-2xl font-bold no-print")
+        def open_market_settings() -> None:
+            app.storage.user["settings_tab"] = "Prix du marché"
+            ui.navigate.to("/parametres")
+
+        with ui.row().classes("w-full items-center gap-3 no-print"):
+            ui.label("Analyses").classes("text-2xl font-bold")
+            ui.space()
+            ui.button("Prix du marché", icon="storefront",
+                      on_click=open_market_settings).props("flat no-caps").tooltip(
+                "Ouvrir Paramètres → Prix du marché").mark("analyses-market-link")
         box = ui.column().classes("w-full gap-2")
         years = store.harvest_years()
         with box:

@@ -925,7 +925,8 @@ async def test_analyses_has_a_cumul_subpage(user: User, db):
     await user.should_see("Cumul")                          # sous-items directement dépliés
     await user.should_see("Familles")
     await user.should_see("Options de calcul")
-    await user.should_not_see("Prix du marché")             # déplacé dans Paramètres
+    user.find(marker="analyses-market-link").click()         # lien direct vers Paramètres
+    await user.should_see("Prix de vente saisis dans Qrop")
 
 
 async def test_market_prices_moved_to_settings(user: User, db):
