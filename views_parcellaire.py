@@ -16,7 +16,7 @@ from store import QropError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
 
-PARCEL_LABEL_WIDTH = 210
+PARCEL_LABEL_WIDTH = 168
 TIMELINE_WIDTH = 1200
 TIMELINE_BAR_HEIGHT = 14
 TIMELINE_ROW_GAP = 2
