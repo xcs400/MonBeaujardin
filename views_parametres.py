@@ -11,6 +11,7 @@ from nicegui import app, ui
 import appstate
 import auth
 from store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, QropError, Store
+import views_analyses
 from ui_kit import confirm, notify_error, page_frame
 from variety_images import ImageCatalog, ImageMappingError
 
@@ -225,13 +226,23 @@ def render() -> None:
     with page_frame("parametres"):
         ui.label("Paramètres").classes("text-2xl font-bold")
         tab_values = ("Général", "Familles, espèces, variétés", "Tâches",
-                      "Unités", "Sauvegardes", "User")
+                      "Unités", "Prix du marché", "Sauvegardes", "User")
         selected_tab = app.storage.user.get("settings_tab", "Général")
         if selected_tab not in tab_values:
             selected_tab = "Général"
 
+        market = {"box": None, "built": False}
+
+        def build_market() -> None:                 # construit à la première ouverture (lecture du cache RNM)
+            if not market["built"] and market["box"] is not None:
+                market["built"] = True
+                with market["box"]:
+                    views_analyses.render_market_prices()
+
         def save_tab(event) -> None:
             app.storage.user["settings_tab"] = event.value
+            if event.value == "Prix du marché":
+                build_market()
 
         with ui.tabs(value=selected_tab, on_change=save_tab).classes(
                 "w-full").props("align=left") as tabs:
@@ -239,6 +250,7 @@ def render() -> None:
             t_plant = ui.tab("Familles, espèces, variétés", icon="eco")
             t_task = ui.tab("Tâches", icon="task_alt")
             t_unit = ui.tab("Unités", icon="straighten")
+            t_market = ui.tab("Prix du marché", icon="storefront")
             t_bak = ui.tab("Sauvegardes", icon="backup")
             t_user = ui.tab("User", icon="person")
         tab_objects = {
@@ -246,6 +258,7 @@ def render() -> None:
             "Familles, espèces, variétés": t_plant,
             "Tâches": t_task,
             "Unités": t_unit,
+            "Prix du marché": t_market,
             "Sauvegardes": t_bak,
             "User": t_user,
         }
@@ -272,6 +285,10 @@ def render() -> None:
                         RefPanel("unit")
                         ui.label("Les analyses reconnaissent les unités « g » et « kg ».").classes(
                             "text-xs text-grey-7")
+            with ui.tab_panel(t_market):
+                market["box"] = ui.column().classes("w-full gap-2")
+                if selected_tab == "Prix du marché":
+                    build_market()
             with ui.tab_panel(t_bak):
                 backups_tab()
             with ui.tab_panel(t_user):

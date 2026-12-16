@@ -110,9 +110,9 @@ les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes 
 ne sont jamais additionnées. Le calcul est dans `cumul.py` (testable sans interface) et s'appuie
 sur `qrop_db.py` ; la base est lue en lecture seule.
 
-## Analyses : prix du marché bio
+## Prix du marché bio (Paramètres)
 
-La page **Analyses** compare les prix de vente saisis dans Qrop (champ « prix moyen » des
+L'onglet **Paramètres → Prix du marché** compare les prix de vente saisis dans Qrop (champ « prix moyen » des
 plantations) aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>).
 On associe chaque culture à son produit RNM (code `M3027` ou nom), puis « Récupérer les prix en
 direct » lit les pages, une par culture, avec une barre de progression. Résultat : prix de

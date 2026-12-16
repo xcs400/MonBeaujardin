@@ -53,10 +53,16 @@ async def test_harvests_page_lists_data(user: User, db):
     assert {r["serie"] for r in table.rows} == {"Carotte — Géantes de Tilques", "Tomate — Tomate cerise GH"}
 
 
+async def open_market(user: User) -> None:
+    """Les prix du marché sont dans Paramètres, onglet « Prix du marché »."""
+    await user.open("/parametres")
+    user.find("Prix du marché").click()
+
+
 async def test_navigation_has_no_seeds_page(user: User, db):
     await user.open("/recoltes")
     await user.should_not_see("Semences et plants")
-    await user.open("/analyses")
+    await open_market(user)
     await user.should_see("Prix de vente saisis dans Qrop")
 
 
@@ -402,7 +408,6 @@ def pick(user: User, kind, **props):
 
 async def open_cumul(user: User):
     await user.open("/analyses")
-    user.find(marker="analysis-tab-cumul").click()
     await until(lambda: len(cumul_tables(user)) == 1)
 
 
@@ -500,7 +505,7 @@ async def test_analyses_empty_state_and_fetch(user: User, db, monkeypatch):
     import rnm
     import rnm_fixtures as fx
     monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
-    await user.open("/analyses")
+    await open_market(user)
     await user.should_see("Clique sur « Récupérer les prix en direct »")
     assert market_tables(user) == []
     await click_fetch(user)
@@ -518,7 +523,7 @@ async def test_analyses_stage_tolerance_and_exclusion(user: User, db, monkeypatc
     import rnm
     import rnm_fixtures as fx
     monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
-    await user.open("/analyses")
+    await open_market(user)
     await click_fetch(user)
     await until(lambda: len(market_tables(user)) == 2)
     pick(user, ui.select, label="Stade de référence").set_value("Expédition")
@@ -543,7 +548,7 @@ async def test_analyses_history(user: User, db, monkeypatch):
     import rnm
     import rnm_fixtures as fx
     monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT}))
-    await user.open("/analyses")
+    await open_market(user)
     await click_fetch(user)
     await until(lambda: len(market_tables(user)) == 2)
     user.find(kind=ui.button, content="Charger l'historique 12 mois").click()
@@ -560,7 +565,7 @@ async def test_analyses_network_down_stops_early(user: User, db, monkeypatch):
         calls.append(url)
         raise rnm.RnmError("Connexion impossible : réseau coupé", fatal=True)
     monkeypatch.setattr(rnm, "fetch_html", down)
-    await user.open("/analyses")
+    await open_market(user)
     await click_fetch(user)
     await user.should_see("Arrêt : Connexion impossible : réseau coupé")
     assert len(calls) == 1                                       # inutile d'insister sur les autres
@@ -575,7 +580,7 @@ async def test_analyses_uses_fresh_cache_without_network(user: User, db, monkeyp
     monkeypatch.setattr(rnm, "fetch_html", boom)
     rnm.CACHE_DIR.mkdir()
     rnm._cache_path(rnm.product_url("carotte")).write_text(fx.CARROT, "utf-8")
-    await user.open("/analyses")
+    await open_market(user)
     await user.should_see("Prix chargés depuis le cache local")
     assert market_rows(user)["Géantes de Tilques"]["prix_marche"] == "2,60"
     await user.should_see("(cache local)")
@@ -584,7 +589,7 @@ async def test_analyses_uses_fresh_cache_without_network(user: User, db, monkeyp
 async def test_analyses_mapping_is_saved_without_losing_others(user: User, db):
     import marche
     marche.MAP_FILE.write_text('{"Cultures absentes": "x"}', "utf-8")
-    await user.open("/analyses")
+    await open_market(user)
     inp = next(i for i in user.find(kind=ui.input).elements if i.value == "tomate")
     inp.set_value("M3027")
     user.find(kind=ui.button, content="Enregistrer la correspondance").click()
@@ -594,7 +599,7 @@ async def test_analyses_mapping_is_saved_without_losing_others(user: User, db):
 
 
 async def test_analyses_price_basis_option(user: User, db):
-    await user.open("/analyses")
+    await open_market(user)
     radio = next(r for r in user.find(kind=ui.radio).elements if "planting" in r.options)
     assert radio.value == "base"
 
@@ -605,7 +610,7 @@ async def test_analyses_without_any_price(user: User, db):
     c.execute("UPDATE planting SET average_price = NULL")
     c.commit()
     c.close()
-    await user.open("/analyses")
+    await open_market(user)
     await user.should_see("Aucun prix de vente saisi dans Qrop")
 
 
@@ -629,7 +634,7 @@ async def open_price_dialog(user: User, db, variety: str, monkeypatch):
     import rnm
     import rnm_fixtures as fx
     monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
-    await user.open("/analyses")
+    await open_market(user)
     await click_fetch(user)
     await until(lambda: len(market_tables(user)) == 2)
     click_row(market_table(user, "comparison"), market_rows(user)[variety]["_id"])
@@ -918,12 +923,15 @@ async def test_tasks_are_grouped_by_nature(user: User, db):
 # ---------------------------------------------------------------- analyses : sous-page Cumul
 async def test_analyses_has_a_cumul_subpage(user: User, db):
     await user.open("/analyses")
-    await user.should_see("Prix du marché")
-    await user.should_see("Cumul")
-    user.find(marker="analysis-tab-cumul").click()
+    await user.should_see("Cumul")                          # sous-items directement dépliés
     await user.should_see("Familles")
     await user.should_see("Options de calcul")
-    user.find(marker="analysis-tab-prix").click()
+    await user.should_not_see("Prix du marché")             # déplacé dans Paramètres
+
+
+async def test_market_prices_moved_to_settings(user: User, db):
+    await user.open("/parametres")
+    user.find("Prix du marché").click()
     await user.should_see("Prix de vente saisis dans Qrop")
 
 
