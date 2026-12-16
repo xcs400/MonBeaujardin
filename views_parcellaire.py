@@ -18,7 +18,7 @@ from variety_images import ImageCatalog, ImageMappingError
 
 PARCEL_LABEL_WIDTH = 168
 TIMELINE_WIDTH = 1200
-TIMELINE_BAR_HEIGHT = 14
+TIMELINE_BAR_HEIGHT = 28
 TIMELINE_ROW_GAP = 2
 OCC_STRIP_HEIGHT = 12           # barre « % d'occupation » en bas de chaque planche
 PARCEL_PRINT_CSS = """
@@ -146,7 +146,7 @@ def render() -> None:
                                               ("#fff8e1" if int(row["depth"]) == 0 else "#fffdf5"))
                                 line_items = assigned.get(location_id, [])
                                 line_height = max(
-                                    34, len(line_items) * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP) + 4)
+                                    64 if is_leaf else 34, len(line_items) * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP) + 4)
                                 has_strip = is_leaf and row.get("bed_length") is not None
                                 strip_offset = OCC_STRIP_HEIGHT + 3 if has_strip else 0
                                 line_height += strip_offset          # bande d'occupation = en-tête de ligne
@@ -228,7 +228,7 @@ def render() -> None:
                                                 f"left:{left:.2f}px;"
                                                 f"top:{2 + strip_offset + slot * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP)}px;"
                                                 f"width:{bar_width:.2f}px;height:{TIMELINE_BAR_HEIGHT}px;"
-                                                f"background:{color};z-index:1;font-size:10px;line-height:12px"
+                                                f"background:{color};z-index:1;font-size:20px;line-height:24px"
                                             ).mark("parcel-table-calendar-bar")
                                             bar.on(
                                                 "click.stop",
