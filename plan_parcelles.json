@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "parcelles": {
+    "13": {
+      "sous_parcelles": {
+        "20": {
+          "orientation": "vertical",
+          "position_x": 0.0,
+          "position_y": 0.0,
+          "ordre": 0,
+          "position_initialisee": true
+        },
+        "26": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 1.8,
+          "ordre": 1,
+          "position_initialisee": true
+        },
+        "27": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 3.6,
+          "ordre": 2,
+          "position_initialisee": true
+        },
+        "28": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 5.4,
+          "ordre": 3,
+          "position_initialisee": true
+        }
+      },
+      "elements": [
+        {
+          "id": "20",
+          "type": "bed",
+          "name": "T1R1",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
+        },
+        {
+          "id": "26",
+          "type": "bed",
+          "name": "T1R2",
+          "x": 1.63,
+          "y": -0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
+        },
+        {
+          "id": "27",
+          "type": "bed",
+          "name": "T1R3",
+          "x": 0.8,
+          "y": -0.0,
+          "w": 0.8,
+          "h": 4.0,
+          "orientation": "vertical"
+        },
+        {
+          "id": "28",
+          "type": "bed",
+          "name": "T1R4",
+          "x": 3.41,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 1.0,
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    "49": {
+      "sous_parcelles": {
+        "50": {
+          "orientation": "horizontal",
+          "position_x": 0.0,
+          "position_y": 0.0,
+          "ordre": 0,
+          "position_initialisee": true
+        },
+        "51": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 1.8,
+          "ordre": 1,
+          "position_initialisee": true
+        },
+        "52": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 3.6,
+          "ordre": 2,
+          "position_initialisee": true
+        },
+        "53": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 5.4,
+          "ordre": 3,
+          "position_initialisee": true
+        },
+        "63": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 7.2,
+          "ordre": 4,
+          "position_initialisee": true
+        },
+        "64": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 9.0,
+          "ordre": 5,
+          "position_initialisee": true
+        },
+        "65": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 10.8,
+          "ordre": 6,
+          "position_initialisee": true
+        }
+      },
+      "elements": [
+        {
+          "id": "50",
+          "type": "bed",
+          "name": "T2R1",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "51",
+          "type": "bed",
+          "name": "T2R2",
+          "x": 4.0,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "52",
+          "type": "bed",
+          "name": "T2R3",
+          "x": 0.0,
+          "y": 0.8,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "53",
+          "type": "bed",
+          "name": "T2R4",
+          "x": 4.0,
+          "y": 0.8,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "63",
+          "type": "bed",
+          "name": "T2R5",
+          "x": 0.0,
+          "y": 1.6,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "64",
+          "type": "bed",
+          "name": "T2R6",
+          "x": 4.0,
+          "y": 1.6,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "65",
+          "type": "bed",
+          "name": "T2R7",
+          "x": 0.0,
+          "y": 2.4,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    "58": {
+      "sous_parcelles": {
+        "59": {
+          "orientation": "horizontal",
+          "position_x": 0.0,
+          "position_y": 0.0,
+          "ordre": 0,
+          "position_initialisee": true
+        },
+        "60": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 1.8,
+          "ordre": 1,
+          "position_initialisee": true
+        },
+        "61": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 3.6,
+          "ordre": 2,
+          "position_initialisee": true
+        }
+      },
+      "elements": [
+        {
+          "id": "59",
+          "type": "bed",
+          "name": "S1",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "60",
+          "type": "bed",
+          "name": "S2",
+          "x": 0.0,
+          "y": 0.8,
+          "w": 3.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "61",
+          "type": "bed",
+          "name": "S3",
+          "x": 0.0,
+          "y": 1.6,
+          "w": 4.0,
+          "h": 0.8,
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    "68": {
+      "sous_parcelles": {
+        "70": {
+          "orientation": "horizontal",
+          "position_x": 0.0,
+          "position_y": 0.0,
+          "ordre": 0,
+          "position_initialisee": true
+        },
+        "71": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 2.2,
+          "ordre": 1,
+          "position_initialisee": true
+        }
+      },
+      "elements": [
+        {
+          "id": "70",
+          "type": "bed",
+          "name": "Framboisiers",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 5.0,
+          "h": 1.2,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "71",
+          "type": "bed",
+          "name": "F1",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 5.0,
+          "h": 3.0,
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    "69": {
+      "sous_parcelles": {
+        "72": {
+          "orientation": "horizontal",
+          "position_x": 0.0,
+          "position_y": 0.0,
+          "ordre": 0,
+          "position_initialisee": true
+        },
+        "73": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 2.0,
+          "ordre": 1,
+          "position_initialisee": true
+        },
+        "74": {
+          "orientation": "horizontal",
+          "position_x": 0,
+          "position_y": 4.0,
+          "ordre": 2,
+          "position_initialisee": true
+        }
+      },
+      "elements": [
+        {
+          "id": "72",
+          "type": "bed",
+          "name": "Rhubarbe",
+          "x": 0.0,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 1.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "73",
+          "type": "bed",
+          "name": "Artichaut",
+          "x": 4.0,
+          "y": 0.0,
+          "w": 4.0,
+          "h": 1.0,
+          "orientation": "horizontal"
+        },
+        {
+          "id": "74",
+          "type": "bed",
+          "name": "B1",
+          "x": 0.0,
+          "y": 1.0,
+          "w": 8.0,
+          "h": 2.0,
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  }
+}

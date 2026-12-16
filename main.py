@@ -23,6 +23,8 @@ import views_tasks
 import views_recoltes
 import views_plan
 import views_parcellaire
+import views_plan_parcelles
+
 from ui_kit import secured
 
 from variety_images import IMAGE_DIR
@@ -73,7 +75,12 @@ def taches() -> None:
 def analyses() -> None:
     views_analyses.render()
 
+@ui.page("/parametres/plan-parcelles")
+@secured
+def plan_parcelles() -> None:
+    views_plan_parcelles.render()
 
+    
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--port", type=int, default=8080)
