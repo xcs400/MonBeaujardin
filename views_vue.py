@@ -74,22 +74,23 @@ SCRIPT = """
     const tip = document.createElement('div');
     tip.className = 'vue-tip';
     tip.style.cssText = 'position:fixed;z-index:9999;display:none;pointer-events:none;'
-        + 'background:#222;color:#fff;padding:4px 8px;border-radius:4px;font-size:13px';
+        + 'white-space:pre;background:#222;color:#fff;padding:4px 8px;border-radius:4px;font-size:13px';
     document.body.appendChild(tip);
-    const culture = e => e.target.closest && e.target.closest('.vue-culture');
+    const cultures = e => [...new Set(document.elementsFromPoint(e.clientX, e.clientY)
+        .map(n => n.closest('.vue-culture')).filter(Boolean))];
     document.addEventListener('pointermove', e => {
-        const item = culture(e);
-        tip.style.display = item ? 'block' : 'none';
-        if (!item) return;
-        tip.textContent = item.dataset.info;
+        const items = e.target.closest?.('.vue-culture') ? cultures(e) : [];
+        tip.style.display = items.length ? 'block' : 'none';
+        if (!items.length) return;
+        tip.textContent = items.map(i => i.dataset.info).join('\\n');
         tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 4) + 'px';
         tip.style.top = (e.clientY + 14) + 'px';
     });
     document.addEventListener('click', e => {
-        const item = culture(e);
-        if (!item) return;
+        if (!e.target.closest?.('.vue-culture')) return;
         tip.style.display = 'none';
-        emitEvent('vue_serie', Number(item.dataset.serie));
+        emitEvent('vue_serie', cultures(e).map(
+            i => [Number(i.dataset.serie), i.dataset.info]));
     });
 })();
 </script>
@@ -110,42 +111,68 @@ def overload_svg(bed: dict, series: list[dict]) -> str:
             f'{round(total / length * 100)} %</text>')
 
 
+def segments(lengths: list[float], bed: float) -> list[tuple[float, float]]:
+    """(début, longueur) à l'échelle : bout à bout, puis calé sur l'autre extrémité."""
+    result, cursor = [], 0.0
+    for length in lengths:
+        start = max(0.0, min(cursor, bed - length))
+        result.append((start, length))
+        cursor = start + length
+    return result
+
+
+def conflict_zones(parts: list[tuple[float, float]], bed: float) -> list[tuple[float, float]]:
+    """Intervalles occupés par plusieurs séries, ou dépassant de la planche."""
+    cuts = sorted({bed, *(a for a, _ in parts), *(a + n for a, n in parts)})
+    zones: list[tuple[float, float]] = []
+    for a, b in zip(cuts, cuts[1:]):
+        middle = (a + b) / 2
+        covering = sum(start < middle < start + n for start, n in parts)
+        if b - a > .001 and (covering > 1 or (covering and middle > bed)):
+            if zones and abs(zones[-1][1] - a) < .001:
+                zones[-1] = (zones[-1][0], b)
+            else:
+                zones.append((a, b))
+    return zones
+
+
 def bed_svg(bed: dict, series: list[dict], image_of) -> str:
     w, h = bed["w"], bed["h"]
     horizontal = w >= h
     long_side, short_side = (w, h) if horizontal else (h, w)
-    total = sum(float(s["length"] or 0) for s in series)
-    # Plus de longueur que la planche (cultures associées) : on resserre.
-    ratio = min(1.0, long_side / total) if total else 1.0
+    placed = segments([float(i["length"] or 0) for i in series], long_side)
+    zones = conflict_zones(placed, long_side)
+
+    def box(a, c, da, dc):
+        x, y, bw, bh = (a, c, da, dc) if horizontal else (c, a, dc, da)
+        return f'x="{x:.3f}" y="{y:.3f}" width="{bw:.3f}" height="{bh:.3f}"'
+
     parts = [f'<g transform="translate({bed["x"]},{bed["y"]})">',
              f'<rect width="{w}" height="{h}" fill="#c8a97e" stroke="#6d5535" stroke-width="0.02"/>']
-    start = 0.0
-    for item in series:
-        real = float(item["length"] or 0)
-        size = real * ratio
-
-        def box(a, c, da, dc):
-            x, y, bw, bh = (a, c, da, dc) if horizontal else (c, a, dc, da)
-            return f'x="{x:.3f}" y="{y:.3f}" width="{bw:.3f}" height="{bh:.3f}"'
-
+    for index, (item, (start, real)) in enumerate(zip(series, placed)):
         color = html.escape(item["crop_color"] or "#4caf50")
         dots = plant_positions(real, short_side, item["rows"], item["spacing_plants"])
         name = f'{item["crop"]} — {item["variety"] or ""}'
         parts.append(f'<g class="vue-culture" data-serie="{item.get("planting_id", "")}" style="cursor:pointer" '
                      f'data-info="{html.escape(name)} · {real:g} m · {len(dots)} plants">'
-                     f'<rect {box(start, 0, size, short_side)} fill="{color}" fill-opacity="0.3"/>')
+                     f'<rect {box(start, 0, real, short_side)} fill="{color}" fill-opacity="0.3"/>')
         image = image_of(item)
         if image:
+            side = "Mid" if not zones else ("Min", "Max", "Mid")[index % 3]
+            align = f"x{side}YMid" if horizontal else f"xMidY{side}"
             parts.append(f'<image href="/illustrations_potager/{quote(image)}" '
-                         f'{box(start, 0, size, short_side)} opacity="0.85"/>')
+                         f'preserveAspectRatio="{align} meet" '
+                         f'{box(start, 0, real, short_side)} opacity="0.85"/>')
         radius = min(.05, (item["spacing_plants"] or 10) / 300)
         for along, across in dots:
-            a = start + along * ratio
+            a = start + along
             x, y = (a, across) if horizontal else (across, a)
             parts.append(f'<circle cx="{x:.3f}" cy="{y:.3f}" r="{radius:.3f}" fill="{color}" '
                          'stroke="#1b2a12" stroke-width="0.012"/>')
         parts.append("</g>")
-        start += size
+    for a, b in zones:
+        parts.append(f'<rect class="vue-overlap" {box(a, 0, b - a, short_side)} '
+                     'fill="url(#vue-hatch)" pointer-events="none"/>')
     parts.append(f'<text x="0.05" y="0.2" font-size="0.18" fill="#1b2a12" stroke="#fff" '
                  f'stroke-width="0.04" paint-order="stroke">{html.escape(bed["name"])}</text></g>')
     return "".join(parts)
@@ -185,7 +212,11 @@ def garden_svg(store, day: str, image_of, zoom: int = 100) -> str:
     width = max(p["x"] + p["w"] for p in plots) + .3 - left
     height = max(p["y"] + p["h"] for p in plots) + .5 - top
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" '
-            f'style="width:{zoom}%;height:auto;display:block">{"".join(parts)}</svg>')
+            f'style="width:{zoom}%;height:auto;display:block">'
+            '<defs><pattern id="vue-hatch" width="0.16" height="0.16" patternUnits="userSpaceOnUse" '
+            'patternTransform="rotate(45)"><rect width="0.05" height="0.16" fill="#d32f2f" '
+            'fill-opacity="0.75"/></pattern></defs>'
+            f'{"".join(parts)}</svg>')
 
 
 def render() -> None:
@@ -247,15 +278,27 @@ def render() -> None:
             return
         ui.html(svg, sanitize=False).classes("w-full overflow-auto")
         ui.label("Un point = un plant (selon les rangs et l'espacement de la série). "
-                 "Survole une culture pour son détail, clique pour ouvrir la série. Cadre rouge : planche suroccupée.").classes("text-caption text-grey-7")
+                 "Survole une culture pour son détail, clique pour ouvrir la série. Cadre rouge : planche suroccupée ; hachures : zone de recouvrement.").classes("text-caption text-grey-7")
 
     content()
     # Le formulaire vit hors de la zone redessinée, pour ne pas disparaître avec elle.
     dialogs = ui.column()
 
-    def open_serie(event) -> None:
+    def edit_serie(planting_id: int) -> None:
         with dialogs:
-            open_series_dialog(store, int(event.args), content.refresh)
+            open_series_dialog(store, planting_id, content.refresh)
+
+    def open_serie(event) -> None:
+        series = event.args
+        if len(series) == 1:
+            edit_serie(int(series[0][0]))
+            return
+        with dialogs, ui.dialog() as choice, ui.card():
+            ui.label("Quelle série ouvrir ?").classes("font-bold")
+            for planting_id, info in series:
+                ui.button(info, on_click=lambda _e, pid=planting_id: (
+                    choice.close(), edit_serie(int(pid)))).props("flat no-caps")
+        choice.open()
 
     ui.on("vue_serie", open_serie)
     ui.add_body_html(SCRIPT)

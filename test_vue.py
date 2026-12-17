@@ -43,3 +43,11 @@ def test_culture_carries_its_series_and_description():
             "crop": "Chou", "variety": "Rouge", "crop_color": None}
     out = views_vue.bed_svg(bed, [item], lambda _item: None)
     assert 'data-serie="7"' in out and "Chou — Rouge · 4 m · 4 plants" in out
+
+
+def test_overloaded_series_stay_to_scale_and_overlap():
+    placed = views_vue.segments([4, 1.8], 4)
+    assert placed == [(0, 4), (2.2, 1.8)]
+    assert views_vue.conflict_zones(placed, 4) == [(2.2, 4)]
+    assert views_vue.conflict_zones(views_vue.segments([1, 2], 4), 4) == []
+    assert views_vue.conflict_zones(views_vue.segments([5], 4), 4) == [(4, 5)]
