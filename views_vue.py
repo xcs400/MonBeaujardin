@@ -66,6 +66,20 @@ def plant_positions(length: float, across: float, rows: int, spacing_cm: float) 
             for r in range(rows) for i in range(count)]
 
 
+def overload_svg(bed: dict, series: list[dict]) -> str:
+    """Cadre rouge et taux sous la planche si les séries demandent plus que sa longueur."""
+    length = max(bed["w"], bed["h"])
+    total = sum(float(s["length"] or 0) for s in series)
+    if not length or total <= length + .001:
+        return ""
+    return (f'<rect class="vue-conflict" x="{bed["x"]}" y="{bed["y"]}" width="{bed["w"]}" '
+            f'height="{bed["h"]}" fill="none" stroke="#d32f2f" stroke-width="0.08"/>'
+            f'<text x="{bed["x"] + bed["w"] / 2}" y="{bed["y"] + bed["h"] + .24}" '
+            'font-size="0.22" font-weight="bold" text-anchor="middle" fill="#d32f2f" '
+            'stroke="#fff" stroke-width="0.07" paint-order="stroke">'
+            f'{round(total / length * 100)} %</text>')
+
+
 def bed_svg(bed: dict, series: list[dict], image_of) -> str:
     w, h = bed["w"], bed["h"]
     horizontal = w >= h
@@ -124,18 +138,21 @@ def garden_svg(store, day: str, image_of, zoom: int = 100) -> str:
         parts.append(f'<g transform="translate({plot["x"]},{plot["y"]})">'
                      f'<rect width="{plot["w"]}" height="{plot["h"]}" fill="#dcebd4" '
                      'stroke="#477b3d" stroke-width="0.05"/>')
+        overloads = []              # dessinées en dernier, au-dessus des voisines
         for e in elements:
             if e["type"] == "aisle":
                 parts.append(f'<rect x="{e["x"]}" y="{e["y"]}" width="{e["w"]}" '
                              f'height="{e["h"]}" fill="#c9c9c9"/>')
             else:
                 parts.append(bed_svg(e, series.get(int(e["id"]), []), image_of))
+                overloads.append(overload_svg(e, series.get(int(e["id"]), [])))
+        parts.extend(overloads)
         parts.append(f'<text x="0" y="-0.12" font-size="0.32" font-weight="bold">'
                      f'{html.escape(plot["name"])}</text></g>')
     left = min(p["x"] for p in plots) - .3
     top = min(p["y"] for p in plots) - .6
     width = max(p["x"] + p["w"] for p in plots) + .3 - left
-    height = max(p["y"] + p["h"] for p in plots) + .3 - top
+    height = max(p["y"] + p["h"] for p in plots) + .5 - top
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left} {top} {width} {height}" '
             f'style="width:{zoom}%;height:auto;display:block">{"".join(parts)}</svg>')
 
@@ -199,6 +216,6 @@ def render() -> None:
             return
         ui.html(svg, sanitize=False).classes("w-full overflow-auto")
         ui.label("Un point = un plant (selon les rangs et l'espacement de la série). "
-                 "Survole une culture pour son détail.").classes("text-caption text-grey-7")
+                 "Survole une culture pour son détail. Cadre rouge : planche suroccupée.").classes("text-caption text-grey-7")
 
     content()

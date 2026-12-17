@@ -28,3 +28,10 @@ async def test_vue_shows_the_week(user, db):
     await user.open("/analyses")
     await user.should_see("Semaine ")
     assert views_vue.change_days(views_vue.appstate.STORE)
+
+
+def test_overloaded_bed_gets_a_red_frame_and_rate():
+    bed = {"x": 0, "y": 0, "w": 0.8, "h": 4}
+    assert views_vue.overload_svg(bed, [{"length": 2}, {"length": 2}]) == ""
+    out = views_vue.overload_svg(bed, [{"length": 4}, {"length": 1.8}])
+    assert "vue-conflict" in out and "145 %" in out
