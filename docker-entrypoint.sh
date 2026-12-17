@@ -11,7 +11,7 @@ if [ ! -f /data/config.json ]; then
     chown app:app /data/config.json
 fi
 
-for file in variety_images.json rnm_mapping.json plan_parcelles.json; do
+for file in variety_images.json rnm_mapping.json; do
     if [ ! -f "/data/$file" ]; then
         seed_file="/opt/dbgarden/$file"
         if [ -f "/legacy-source/$file" ]; then

@@ -502,7 +502,8 @@ def open_series_dialog(store, planting_id: int | None,
             chosen = list(location_select.value or [])
             if len(chosen) == 1:
                 location_id = int(chosen[0])
-                rows = store.location_tree()
+                rows = store.location_tree(
+                    int(str(dates["planting"])[:4]) if dates["planting"] else None)
                 selected_row = next((r for r in rows
                                      if int(r["location_id"]) == location_id), None)
                 if selected_row and selected_row["is_leaf"]:

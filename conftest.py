@@ -1,8 +1,12 @@
 import shutil
+import sqlite3
+from datetime import date
 import sys
 from pathlib import Path
 
 import pytest
+
+import parcel_store
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -16,6 +20,11 @@ def db(tmp_path, monkeypatch):
     # Jeu de test figé (ancienne base d'exemple) : les tests vérifient ses chiffres. La vraie `dbgarden.db`
     # évolue avec les saisies : elle ne doit jamais servir de fixture.
     shutil.copy(ROOT / "tests_data" / "dbgarden_test.db", dst)
+    con = sqlite3.connect(dst)          # même conversion qu'au démarrage de l'application
+    con.row_factory = sqlite3.Row
+    parcel_store.migrate(con, date.today().year)
+    con.commit()
+    con.close()
     import config
     import marche
     import rnm

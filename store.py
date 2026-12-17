@@ -13,6 +13,7 @@ import re
 import shutil
 import sqlite3
 import unicodedata
+from datetime import date
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -24,6 +25,8 @@ DATABASE_IMPORT_DIR = Path(os.environ.get(
     "DBGARDEN_IMPORT_DIR", Path(__file__).with_name("imports")))
 KEEP_BACKUPS = 15
 
+
+import parcel_store
 
 class DBGardenError(Exception):
     """Erreur affichable telle quelle à l'utilisateur."""
@@ -329,6 +332,7 @@ class Store:
         ou d'un autre schéma. Retourne les messages des corrections effectuées."""
         if not self.writable:
             return []
+        self._parcels()
         with self.read() as con:
             todo = con.execute("SELECT 1 FROM task_type WHERE type = 'Plantation' "
                                "COLLATE NOCASE").fetchone()
@@ -641,30 +645,66 @@ class Store:
             places.setdefault(planting_id, []).append((parcel, bed))
         return places
 
-    def location_rows(self) -> list[dict]:
+    def _parcels(self) -> None:
+        """Convertit à la première utilisation une base de l'ancien format."""
+        with self.read() as con:
+            old = parcel_store.needs_migration(con)
+        if old:
+            with self.write() as con:
+                if parcel_store.needs_migration(con):
+                    parcel_store.migrate(con, date.today().year)
+
+    def location_rows(self, year: int | None = None) -> list[dict]:
+        """Emplacements du plan d'une année (None : le plus récent)."""
+        self._parcels()
         with self.read() as con:
             rows = con.execute("""
-                WITH RECURSIVE tree(location_id, name, parent_id, depth, path, root_id) AS (
+                WITH RECURSIVE plan AS (
+                    SELECT l.location_id, l.name, l.parent_id, l.path_width, l.surface,
+                           l.greenhouse, ly.bed_length, ly.bed_width
+                    FROM location l JOIN location_year ly USING (location_id)
+                    WHERE ly.year=?
+                ), tree(location_id, name, parent_id, depth, path, root_id) AS (
                     SELECT location_id, name, parent_id, 0, name, location_id
-                    FROM location WHERE parent_id IS NULL
+                    FROM plan WHERE parent_id IS NULL
                     UNION ALL
                     SELECT l.location_id, l.name, l.parent_id, t.depth+1,
                            t.path || ' › ' || l.name, t.root_id
-                    FROM location l JOIN tree t ON l.parent_id=t.location_id
+                    FROM plan l JOIN tree t ON l.parent_id=t.location_id
                 )
                 SELECT t.*, l.bed_length, l.bed_width, l.path_width, l.surface, l.greenhouse,
-                       NOT EXISTS (SELECT 1 FROM location k WHERE k.parent_id=t.location_id) AS is_leaf
-                FROM tree t JOIN location l USING (location_id)
+                       NOT EXISTS (SELECT 1 FROM plan k WHERE k.parent_id=t.location_id) AS is_leaf
+                FROM tree t JOIN plan l USING (location_id)
                 ORDER BY t.root_id, t.path
-            """).fetchall()
+            """, (parcel_store.effective_year(con, year),)).fetchall()
         return [dict(row) for row in rows]
 
-    def location_tree(self) -> list[dict]:
-        import parcel_logic
-        return parcel_logic.build_tree(self.location_rows())
+    def layout(self, year: int) -> dict:
+        self._parcels()
+        with self.read() as con:
+            return parcel_store.load_layout(con, year)
 
-    def get_location(self, location_id: int) -> dict | None:
-        rows = self.location_tree()
+    def plan_source_year(self, year: int) -> int:
+        self._parcels()
+        with self.read() as con:
+            return parcel_store.effective_year(con, year)
+
+    def save_layout(self, year: int, plot_id: int | None, elements: list[dict]) -> None:
+        """Positions d'une parcelle, ou de la vue d'ensemble si `plot_id` est None."""
+        self._parcels()
+        with self.write() as con:
+            year = parcel_store.ensure_year(con, year)
+            if plot_id is None:
+                parcel_store.save_global(con, year, elements)
+            else:
+                parcel_store.save_elements(con, year, plot_id, elements)
+
+    def location_tree(self, year: int | None = None) -> list[dict]:
+        import parcel_logic
+        return parcel_logic.build_tree(self.location_rows(year))
+
+    def get_location(self, location_id: int, year: int | None = None) -> dict | None:
+        rows = self.location_tree(year)
         location = next((dict(row) for row in rows
                          if int(row["location_id"]) == int(location_id)), None)
         if location is None:
@@ -793,37 +833,41 @@ class Store:
         return parsed
 
     def create_locations(self, parent_ids: list[int | None], base_name: str, count: int,
-                         bed_length: int | None, bed_width: float | None) -> list[int]:
+                         bed_length: int | None, bed_width: float | None,
+                         year: int | None = None) -> list[int]:
         import parcel_logic
         names = parcel_logic.generate_names(base_name, count)
-        length = self._location_value(bed_length, "Longueur", "int")
+        length = self._location_value(bed_length, "Longueur", "float")
         width = self._location_value(bed_width, "Largeur", "float")
         parent_ids = list(dict.fromkeys(parent_ids))
         if not parent_ids:
             raise DBGardenError("Choisis au moins un emplacement parent.")
         ids: list[int] = []
+        self._parcels()
         with self.write() as con:
+            year = parcel_store.ensure_year(con, year)
+            present = "SELECT 1 FROM location_year WHERE year=? AND location_id=?"
             for parent_id in parent_ids:
-                if parent_id is not None and con.execute(
-                        "SELECT 1 FROM location WHERE location_id=?", (parent_id,)).fetchone() is None:
+                if parent_id is not None and con.execute(present, (year, parent_id)).fetchone() is None:
                     raise DBGardenError("L'emplacement parent n'existe plus.")
-                for name in names:
-                    duplicate = con.execute(
-                        "SELECT 1 FROM location WHERE name=? AND parent_id IS ?",
-                        (name, parent_id)).fetchone()
-                    if duplicate:
-                        raise DBGardenError(f"Ce nom existe déjà ici : « {name} ».")
                 greenhouse = (con.execute("SELECT greenhouse FROM location WHERE location_id=?",
                                           (parent_id,)).fetchone()[0] if parent_id is not None else 0)
                 for name in names:
-                    cur = con.execute("""
-                        INSERT INTO location (name, bed_length, bed_width, parent_id, greenhouse)
-                        VALUES (?,?,?,?,?)
-                    """, (name, length, width, parent_id, greenhouse))
-                    ids.append(cur.lastrowid)
+                    known = [r[0] for r in con.execute(
+                        "SELECT location_id FROM location WHERE name=? AND parent_id IS ?",
+                        (name, parent_id))]
+                    if any(con.execute(present, (year, i)).fetchone() for i in known):
+                        raise DBGardenError(f"Ce nom existe déjà ici : « {name} ».")
+                    # Un emplacement d'une autre année portant ce nom est repris (même historique).
+                    new_id = known[0] if known else con.execute(
+                        "INSERT INTO location (name, parent_id, greenhouse) VALUES (?,?,?)",
+                        (name, parent_id, greenhouse)).lastrowid
+                    con.execute("INSERT INTO location_year (year, location_id, bed_length, bed_width) "
+                                "VALUES (?,?,?,?)", (year, new_id, length, width))
+                    ids.append(new_id)
         return ids
 
-    def save_location(self, values: dict, location_id: int) -> int:
+    def save_location(self, values: dict, location_id: int, year: int | None = None) -> int:
         allowed = {"name", "bed_length", "bed_width", "path_width", "surface", "greenhouse"}
         data = {}
         for key in allowed.intersection(values):
@@ -838,10 +882,11 @@ class Store:
                 value = self._location_value(value, {
                     "bed_length": "Longueur", "bed_width": "Largeur",
                     "path_width": "Largeur d'allée", "surface": "Surface",
-                }[key], "int" if key in ("bed_length", "path_width") else "float")
+                }[key], "int" if key == "path_width" else "float")
             data[key] = value
         if not data:
             return int(location_id)
+        self._parcels()
         with self.write() as con:
             row = con.execute("SELECT parent_id FROM location WHERE location_id=?",
                               (location_id,)).fetchone()
@@ -851,44 +896,45 @@ class Store:
                     "SELECT 1 FROM location WHERE name=? AND parent_id IS ? AND location_id<>?",
                     (data["name"], row["parent_id"], location_id)).fetchone():
                 raise DBGardenError(f"Ce nom existe déjà ici : « {data['name']} ».")
-            con.execute(f"UPDATE location SET {','.join(f'{key}=?' for key in data)} "
-                        "WHERE location_id=?", (*data.values(), location_id))
+            size = {k: data.pop(k) for k in ("bed_length", "bed_width") if k in data}
+            for table, values, extra, args in (
+                    ("location", data, "", ()),
+                    ("location_year", size, " AND year=?",
+                     (parcel_store.ensure_year(con, year),) if size else ())):
+                if values:
+                    con.execute(f"UPDATE {table} SET {','.join(f'{k}=?' for k in values)} "
+                                f"WHERE location_id=?{extra}", (*values.values(), location_id, *args))
         return int(location_id)
 
-    def duplicate_location(self, location_id: int) -> int:
+    def duplicate_location(self, location_id: int, year: int | None = None) -> int:
+        self._parcels()
         with self.write() as con:
-            source = con.execute("SELECT * FROM location WHERE location_id=?",
-                                 (location_id,)).fetchone()
+            year = parcel_store.ensure_year(con, year)
+            sql = ("SELECT l.*, ly.bed_length, ly.bed_width FROM location l "
+                   "JOIN location_year ly USING (location_id) WHERE ly.year=? AND ")
+            source = con.execute(sql + "l.location_id=?", (year, location_id)).fetchone()
             if source is None:
                 raise DBGardenError("Cet emplacement n'existe plus.")
-            root = dict(source)
-            existing_names = {r[0] for r in con.execute(
-                "SELECT name FROM location WHERE parent_id IS ?", (root["parent_id"],))}
-            base, name, number = f"{root['name']} (copie)", f"{root['name']} (copie)", 2
-            while name in existing_names:
+            existing = {r[0] for r in con.execute(
+                "SELECT name FROM location WHERE parent_id IS ?", (source["parent_id"],))}
+            base, name, number = f"{source['name']} (copie)", f"{source['name']} (copie)", 2
+            while name in existing:
                 name = f"{base[:-1]} {number})"
                 number += 1
-            root["name"] = name
-            cur = con.execute("""
-                INSERT INTO location(name,bed_length,bed_width,path_width,surface,parent_id,greenhouse)
-                VALUES(?,?,?,?,?,?,?)
-            """, tuple(root[key] for key in
-                       ("name", "bed_length", "bed_width", "path_width", "surface", "parent_id", "greenhouse")))
-            new_root = cur.lastrowid
-            pending = [(int(location_id), new_root)]
-            while pending:
-                original_parent, copied_parent = pending.pop()
-                child_rows = con.execute("SELECT * FROM location WHERE parent_id=? "
-                                         "ORDER BY location_id", (original_parent,)).fetchall()
-                for child in child_rows:
-                    child = dict(child)
-                    cur = con.execute("""
-                        INSERT INTO location(name,bed_length,bed_width,path_width,surface,parent_id,greenhouse)
-                        VALUES(?,?,?,?,?,?,?)
-                    """, (child["name"], child["bed_length"], child["bed_width"], child["path_width"],
-                          child["surface"], copied_parent, child["greenhouse"]))
-                    pending.append((child["location_id"], cur.lastrowid))
-        return new_root
+
+            def copy(row, name, parent_id) -> int:
+                new_id = con.execute(
+                    "INSERT INTO location(name,path_width,surface,parent_id,greenhouse) "
+                    "VALUES(?,?,?,?,?)", (name, row["path_width"], row["surface"], parent_id,
+                                          row["greenhouse"])).lastrowid
+                con.execute("INSERT INTO location_year (year, location_id, bed_length, bed_width) "
+                            "VALUES (?,?,?,?)", (year, new_id, row["bed_length"], row["bed_width"]))
+                for child in con.execute(sql + "l.parent_id=? ORDER BY l.location_id",
+                                         (year, row["location_id"])).fetchall():
+                    copy(child, child["name"], new_id)
+                return new_id
+
+            return copy(source, name, source["parent_id"])
 
     def move_location(self, location_id: int, new_parent_id: int | None) -> None:
         import parcel_logic
@@ -910,9 +956,9 @@ class Store:
             con.execute("UPDATE location SET parent_id=? WHERE location_id=?",
                         (new_parent_id, location_id))
 
-    def location_delete_impact(self, location_id: int) -> dict:
+    def location_delete_impact(self, location_id: int, year: int | None = None) -> dict:
         import parcel_logic
-        rows = self.location_tree()
+        rows = self.location_tree(year)
         if int(location_id) not in {int(row["location_id"]) for row in rows}:
             raise DBGardenError("Cet emplacement n'existe plus.")
         ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
@@ -934,12 +980,14 @@ class Store:
                     tuple(ids)).fetchone()[0],
             }
 
-    def delete_location(self, location_id: int) -> None:
+    def delete_location(self, location_id: int, year: int | None = None) -> None:
+        import parcel_logic
+        rows = self.location_tree(year)
+        if int(location_id) not in {int(row["location_id"]) for row in rows}:
+            raise DBGardenError("Cet emplacement n'existe plus.")
+        ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
         with self.write() as con:
-            deleted = con.execute("DELETE FROM location WHERE location_id=?",
-                                  (location_id,)).rowcount
-            if not deleted:
-                raise DBGardenError("Cet emplacement n'existe plus.")
+            parcel_store.remove(con, parcel_store.ensure_year(con, year), ids)
             con.execute("""
                 DELETE FROM task WHERE NOT EXISTS (
                     SELECT 1 FROM location_task WHERE location_task.task_id=task.task_id
@@ -959,7 +1007,7 @@ class Store:
             raise DBGardenError("Cette série n'a pas de dates : impossible de la placer.")
         existing = [{"location_id": row["location_id"], "length": row["length"]}
                     for row in planting["emplacements"]]
-        rows = self.location_tree()
+        rows = self.location_tree(int(str(start)[:4]))
         occupations = self.location_occupations()
         placements = parcel_logic.distribute(
             rows, occupations,

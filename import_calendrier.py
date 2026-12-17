@@ -389,7 +389,9 @@ class Catalog:
 
     def beds(self) -> dict[str, tuple[int, float]]:
         return {r["name"].upper(): (r["location_id"], float(r["bed_length"] or 0))
-                for r in self.con.execute("SELECT location_id, name, bed_length FROM location")}
+                for r in self.con.execute(          # la dernière année l'emporte
+                    "SELECT l.location_id, l.name, ly.bed_length FROM location l "
+                    "LEFT JOIN location_year ly USING (location_id) ORDER BY ly.year")}
 
     def reference(self, crop_id: int) -> dict:
         """Valeurs de la série la plus récente de la même culture (durées, espacements, rendement…)."""

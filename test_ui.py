@@ -354,7 +354,7 @@ async def test_backup_button_creates_a_copy(user: User, db):
     await user.open("/parametres")
     user.find("Sauvegardes").click()
     user.find("Sauvegarder maintenant").click()
-    assert len(list(store.BACKUP_DIR.glob("dbgarden-*.db"))) == 1
+    assert len(list(store.BACKUP_DIR.glob("dbgarden-*manuelle.db"))) == 1
 
 
 async def test_password_protection(user: User, db, monkeypatch):

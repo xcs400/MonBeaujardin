@@ -326,8 +326,8 @@ def test_location_crud_is_transactional_and_preserves_unedited_fields(db):
         s.create_locations([None], "J", 1, 4, 0.8)
     assert rows(db, "SELECT COUNT(*) FROM location")[0][0] == before
     s.save_location({"name": "T1R1 modifiée"}, 20)
-    assert rows(db, "SELECT name,bed_length,bed_width FROM location WHERE location_id=20")[0] == (
-        "T1R1 modifiée", 4, 0.8)
+    bed = next(r for r in s.location_rows() if r["location_id"] == 20)
+    assert (bed["name"], bed["bed_length"], bed["bed_width"]) == ("T1R1 modifiée", 4, 0.8)
     duplicated = s.duplicate_location(13)
     assert rows(db, "SELECT name FROM location WHERE location_id=?", duplicated)[0][0] == \
         "Parcelle Centre (copie)"
@@ -370,9 +370,10 @@ def test_location_delete_keeps_plantings_and_harvests(db):
     assert impact["locations"] == 5 and impact["plantings"] == 5
     before_harvests = rows(db, "SELECT COUNT(*) FROM harvest")[0][0]
     s.delete_location(13)
-    assert rows(db, "SELECT COUNT(*) FROM location WHERE location_id IN (13,20,26,27,28)")[0][0] == 0
+    assert 13 not in {r["location_id"] for r in s.location_rows()}
+    assert 13 in {r["location_id"] for r in s.location_rows(2022)}     # le passé est conservé
     assert rows(db, "SELECT COUNT(*) FROM planting WHERE planting_id IN (1,17)")[0][0] == 2
-    assert rows(db, "SELECT COUNT(*) FROM planting_location WHERE location_id IN (13,20,26,27,28)")[0][0] == 0
+    assert rows(db, "SELECT COUNT(*) FROM planting_location WHERE location_id IN (13,20,26,27,28)")[0][0] > 0
     assert rows(db, "SELECT COUNT(*) FROM harvest")[0][0] == before_harvests
     _assert_db_ok(db)
 

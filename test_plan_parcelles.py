@@ -1,3 +1,6 @@
+from datetime import date
+
+from store import Store
 import views_plan_parcelles as vpp
 
 
@@ -23,8 +26,7 @@ def test_bed_too_large_is_still_drawn():
     assert (result[0]["x"], result[0]["y"], result[0]["w"]) == (0, 0, 3)
 
 
-async def test_settings_tab_opens_the_editor(user, db, tmp_path, monkeypatch):
-    monkeypatch.setattr(vpp, "JSON_PATH", tmp_path / "plan.json")
+async def test_settings_tab_opens_the_editor(user, db):
     await user.open("/parametres")
     user.find("Plan des parcelles").click()
     await user.should_see("Ajouter une parcelle")
@@ -36,3 +38,20 @@ def test_global_view_keeps_positions_and_places_new_plots_below():
     first, second = vpp.prepare_global(plots, data)
     assert (first["x"], first["y"]) == (-2.0, 1.0)
     assert (second["x"], second["y"]) == (0, 5)
+
+
+def test_each_year_keeps_its_own_plan(db):
+    store = Store(db)
+
+    def length(year):
+        return next(r["bed_length"] for r in store.location_rows(year) if r["location_id"] == 20)
+
+    base = date.today().year
+    store.save_location({"bed_length": 6}, 20, base + 1)
+    assert (length(base), length(base + 1), length(base + 5)) == (4, 6, 6)
+    store.save_layout(base, 13, [{"id": "a", "type": "aisle", "x": 1, "y": 0, "w": 2, "h": 0.4}])
+    assert store.layout(base)["parcelles"]["13"]["elements"][0]["id"] == "a"
+    assert "13" not in store.layout(base + 1)["parcelles"]
+    store.delete_location(20, base + 1)
+    assert 20 in {r["location_id"] for r in store.location_rows(base)}
+    assert 20 not in {r["location_id"] for r in store.location_rows(base + 1)}

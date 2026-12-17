@@ -37,4 +37,8 @@ def set_option(**changes) -> None:
 
 def use_database(path: str) -> None:
     STORE.set_path(path)
+    try:
+        STORE.apply_data_fixes()        # convertit aussi une base à l'ancien format
+    except Exception:
+        logging.getLogger(__name__).exception("Correction de données impossible")
     set_option(db_path=str(path))

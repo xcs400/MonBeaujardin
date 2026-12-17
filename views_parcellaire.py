@@ -82,7 +82,7 @@ def render() -> None:
                     ui.label(
                         f"Parcellaire — {view['year']}"
                     ).classes("parcel-print-title")
-                    rows = store.location_tree()
+                    rows = store.location_tree(view["year"])
                     occupations = store.location_occupations()
                     # Le tableau montre toute l'année ; la saison choisie n'est qu'une bande grisée.
                     yearly = store.location_occupations(view["year"])
@@ -386,7 +386,7 @@ def render() -> None:
                             try:
                                 store.create_locations(
                                     parent_ids, name.value, int(count.value),
-                                    length.value, width.value)
+                                    length.value, width.value, year=view["year"])
                             except DBGardenError as error:
                                 notify_error(error)
                                 return
@@ -405,7 +405,7 @@ def render() -> None:
                     dialog.open()
 
                 def edit_selected() -> None:
-                    location = store.get_location(view["selected"])
+                    location = store.get_location(view["selected"], view["year"])
                     if location is None:
                         return
                     with ui.dialog() as dialog, ui.card().classes("w-[420px]"):
@@ -423,7 +423,7 @@ def render() -> None:
                                     "name": name.value, "bed_length": length.value,
                                     "bed_width": width.value, "path_width": path.value,
                                     "greenhouse": greenhouse.value, "surface": surface.value,
-                                }, view["selected"])
+                                }, view["selected"], year=view["year"])
                             except DBGardenError as error:
                                 notify_error(error)
                                 return
@@ -439,14 +439,14 @@ def render() -> None:
 
                 def duplicate_selected() -> None:
                     try:
-                        store.duplicate_location(view["selected"])
+                        store.duplicate_location(view["selected"], view["year"])
                     except DBGardenError as error:
                         notify_error(error)
                         return
                     parcel_content.refresh()
 
                 def move_selected() -> None:
-                    rows = store.location_tree()
+                    rows = store.location_tree(view["year"])
                     options = {"": "Racine", **{
                         str(row["location_id"]): row["path"] for row in rows
                         if int(row["location_id"]) != int(view["selected"])
@@ -473,7 +473,7 @@ def render() -> None:
                     dialog.open()
 
                 def delete_selected() -> None:
-                    impact = store.location_delete_impact(view["selected"])
+                    impact = store.location_delete_impact(view["selected"], view["year"])
                     message = (
                         f"Supprimer {impact['locations']} emplacement(s), "
                         f"{impact['plantings']} liaison(s) de série, {impact['tasks']} tâche(s), "
@@ -482,7 +482,7 @@ def render() -> None:
 
                     def remove() -> None:
                         try:
-                            store.delete_location(view["selected"])
+                            store.delete_location(view["selected"], view["year"])
                         except DBGardenError as error:
                             notify_error(error)
                             return
@@ -528,7 +528,7 @@ def render() -> None:
             with ui.tab_panel(rotation_tab):
                 @ui.refreshable
                 def rotation_content():
-                    tree_rows = store.location_tree()
+                    tree_rows = store.location_tree(view["year"])
                     rows = [r for r in tree_rows if r.get("is_leaf")]
                     occupations = store.location_occupations()
                     dates = [str(row["start"])[:4] for row in occupations if row.get("start")]

@@ -1,21 +1,12 @@
 
-"""Plan interactif des parcelles MonBeauJardin.
-
-Les données métier restent dans SQLite.
-Les positions, orientations et allées sont enregistrées dans
-plan_parcelles.json.
-
-Aucune modification du schéma SQLite.
-"""
+"""Plan interactif des parcelles, par année (données dans la base principale : parcel_store)."""
 
 from __future__ import annotations
 
 import json
 import math
-import os
 import secrets
-import sqlite3
-from pathlib import Path
+from datetime import date
 from typing import Any
 
 from fastapi import Request
@@ -26,11 +17,7 @@ import appstate
 import html
 import json
 import secrets
-import sqlite3
 
-# Sous Docker le code n'est pas modifiable : le plan est rangé dans /data.
-JSON_PATH = Path(os.environ.get(
-    "DBGARDEN_PLAN", Path(__file__).resolve().with_name("plan_parcelles.json")))
 API_PATH = "/api/plan-parcelles/save"
 
 _API_REGISTERED = False
@@ -41,102 +28,8 @@ _PAGE_TOKENS: set[str] = set()
 # SQLITE
 # ============================================================
 
-def connect_db(write=False):
-    """Ouvre la base choisie dans les paramètres, comme le reste de l'application."""
-    store = appstate.STORE
-
-    if not store.available:
-        raise RuntimeError("Aucune base sélectionnée (Paramètres → Général).")
-
-    if write and store.read_only:
-        raise RuntimeError("Base en lecture seule.")
-
-    db = sqlite3.connect(store.path)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
-
-
-def get_locations():
-    with connect_db() as db:
-        return db.execute("""
-            SELECT location_id, name, bed_length, bed_width,
-                   path_width, surface, parent_id, greenhouse
-            FROM location
-            ORDER BY location_id
-        """).fetchall()
-
-
-def create_location(name, length, width, parent_id=None):
-    with connect_db(write=True) as db:
-        cursor = db.execute("""
-            INSERT INTO location
-                (name, bed_length, bed_width, parent_id)
-            VALUES (?, ?, ?, ?)
-        """, (name, length, width, parent_id))
-        return cursor.lastrowid
-
-
-def update_location(location_id, name, length, width):
-    with connect_db(write=True) as db:
-        db.execute("""
-            UPDATE location
-            SET name = ?, bed_length = ?, bed_width = ?
-            WHERE location_id = ?
-        """, (name, length, width, location_id))
-
-
-def delete_location(location_id):
-    with connect_db(write=True) as db:
-        db.execute(
-            "DELETE FROM location WHERE location_id = ?",
-            (location_id,),
-        )
-
-
-# ============================================================
-# JSON
-# ============================================================
-
-def empty_json():
-    return {
-        "version": 3,
-        "parcelles": {},
-    }
-
-
-def load_json():
-    if not JSON_PATH.exists():
-        data = empty_json()
-        save_json(data)
-        return data
-
-    try:
-        data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
-
-        if not isinstance(data, dict):
-            raise ValueError("Format JSON incorrect.")
-
-        data.setdefault("version", 3)
-        data.setdefault("parcelles", {})
-
-        return data
-
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
-        raise RuntimeError(
-            f"Impossible de lire {JSON_PATH.name} : {exc}"
-        ) from exc
-
-
-def save_json(data):
-    temporary = JSON_PATH.with_suffix(".tmp")
-
-    temporary.write_text(
-        json.dumps(data, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-    temporary.replace(JSON_PATH)
+def get_locations(year):
+    return appstate.STORE.location_rows(year)
 
 
 def get_plot_data(data, plot_id):
@@ -315,21 +208,6 @@ def prepare_elements(plot, children, plot_data):
 # VUE D'ENSEMBLE
 # ============================================================
 
-def save_global_positions(elements):
-    known = {str(r["location_id"]) for r in get_locations() if r["parent_id"] is None}
-    data = load_json()
-
-    for element in elements:
-        plot_id = str(element["id"])
-        x, y = float(element["x"]), float(element["y"])
-
-        if plot_id in known and math.isfinite(x) and math.isfinite(y):
-            get_plot_data(data, plot_id)["global"] = {
-                "x": round(x, 2), "y": round(y, 2)}
-
-    save_json(data)
-
-
 def prepare_global(parents, data):
     """Parcelles de la vue d'ensemble ; les nouvelles sont alignées en dessous."""
     result, new = [], []
@@ -381,41 +259,26 @@ async def save_plan_api(request: Request):
                 "error": "Session non autorisée.",
             }
 
+        year = int(payload["year"])
+        elements = payload["elements"]
+
         if payload.get("plot_id") == "global":
-            save_global_positions(payload["elements"])
+            appstate.STORE.save_layout(year, None, [
+                {"id": int(e["id"]), "x": round(coordinate(e["x"]), 2),
+                 "y": round(coordinate(e["y"]), 2)} for e in elements])
             return {"ok": True}
 
         plot_id = int(payload["plot_id"])
-        elements = payload["elements"]
-
-        with connect_db() as db:
-            plot = db.execute("""
-                SELECT bed_length, bed_width
-                FROM location
-                WHERE location_id = ?
-                  AND parent_id IS NULL
-            """, (plot_id,)).fetchone()
-
-            children = db.execute("""
-                SELECT location_id
-                FROM location
-                WHERE parent_id = ?
-            """, (plot_id,)).fetchall()
+        locations = get_locations(year)
+        plot = next((r for r in locations if r["location_id"] == plot_id
+                     and r["parent_id"] is None), None)
+        children = [r for r in locations if r["parent_id"] == plot_id]
 
         if plot is None:
-            return {
-                "ok": False,
-                "error": "Parcelle introuvable.",
-            }
+            return {"ok": False, "error": "Parcelle introuvable."}
 
-        length = positive_number(plot["bed_length"])
-        width = positive_number(plot["bed_width"])
-
-        if not length or not width:
-            return {
-                "ok": False,
-                "error": "Dimensions de parcelle incorrectes.",
-            }
+        if not positive_number(plot["bed_length"]) or not positive_number(plot["bed_width"]):
+            return {"ok": False, "error": "Dimensions de parcelle incorrectes."}
 
         if not isinstance(elements, list):
             return {
@@ -486,11 +349,7 @@ async def save_plan_api(request: Request):
 
             clean.append(item)
 
-        data = load_json()
-        plot_data = get_plot_data(data, plot_id)
-        plot_data["elements"] = clean
-
-        save_json(data)
+        appstate.STORE.save_layout(year, plot_id, clean)
 
         return {"ok": True}
 
@@ -519,7 +378,7 @@ def register_api():
 # ============================================================
 # HTML DU PLAN
 # ============================================================
-def make_svg(plot, elements, ref, mode="plot"):
+def make_svg(plot, elements, ref, mode="plot", year=0):
     """Plan d'une parcelle, ou vue d'ensemble (mode "global").
 
     `ref` est la longueur (m) qui occupe toute la largeur de l'écran :
@@ -554,7 +413,7 @@ def make_svg(plot, elements, ref, mode="plot"):
           stroke-width="3" vector-effect="non-scaling-stroke"/>""" if is_plot else ""
 
     return f"""
-<div class="garden-editor" data-mode="{mode}" data-plot-id="{plot_id}"
+<div class="garden-editor" data-mode="{mode}" data-plot-id="{plot_id}" data-year="{year}"
      data-length="{length}" data-width="{width}" data-ref="{ref}">
   <div class="garden-toolbar">{aisle_buttons}
     <button class="garden-zoom" data-factor="0.8">Zoom −</button>
@@ -718,6 +577,7 @@ GARDEN_SCRIPT = r"""
                         method: 'POST',
                         headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({token: window.__gardenPlanToken,
+                            year: Number(editor.dataset.year),
                             plot_id: isPlot ? Number(plotId) : 'global', elements})
                     });
                     const result = await response.json();
@@ -879,7 +739,7 @@ GARDEN_SCRIPT = r"""
 # FORMULAIRES
 # ============================================================
 
-def location_dialog(refresh, location=None, parent_id=None):
+def location_dialog(year, refresh, location=None, parent_id=None):
     editing = location is not None
 
     with ui.dialog() as dialog, ui.card().classes("w-96"):
@@ -920,11 +780,12 @@ def location_dialog(refresh, location=None, parent_id=None):
                 w = float(width.value) if width.value else None
 
                 if editing:
-                    update_location(
-                        location["location_id"], title, l, w
-                    )
+                    appstate.STORE.save_location(
+                        {"name": title, "bed_length": l, "bed_width": w},
+                        location["location_id"], year)
                 else:
-                    create_location(title, l, w, parent_id)
+                    appstate.STORE.create_locations(
+                        [parent_id], title, 1, l, w, year)
 
             except Exception as exc:
                 ui.notify(str(exc), type="negative")
@@ -942,41 +803,14 @@ def location_dialog(refresh, location=None, parent_id=None):
     dialog.open()
 
 
-def confirm_delete(location, refresh, parent_id=None):
+def confirm_delete(year, location, refresh):
     with ui.dialog() as dialog, ui.card():
-        ui.label(
-            f"Supprimer « {location['name']} » ?"
-        ).classes("text-h6")
-
-        ui.label(
-            "Cette opération supprime l'enregistrement SQLite."
-        )
+        ui.label(f"Retirer « {location['name']} » du plan {year} ?").classes("text-h6")
+        ui.label("Les années précédentes ne changent pas.")
 
         def delete():
             try:
-                delete_location(location["location_id"])
-
-                data = load_json()
-
-                if parent_id is None:
-                    data.get("parcelles", {}).pop(
-                        str(location["location_id"]), None
-                    )
-                else:
-                    plot_data = get_plot_data(data, parent_id)
-
-                    plot_data["elements"] = [
-                        item
-                        for item in plot_data["elements"]
-                        if not (
-                            item.get("type") == "bed"
-                            and str(item.get("id"))
-                            == str(location["location_id"])
-                        )
-                    ]
-
-                save_json(data)
-
+                appstate.STORE.delete_location(location["location_id"], year)
             except Exception as exc:
                 ui.notify(str(exc), type="negative")
                 return
@@ -987,11 +821,7 @@ def confirm_delete(location, refresh, parent_id=None):
 
         with ui.row().classes("w-full justify-end"):
             ui.button("Annuler", on_click=dialog.close).props("flat")
-            ui.button(
-                "Supprimer",
-                color="negative",
-                on_click=delete,
-            )
+            ui.button("Supprimer", color="negative", on_click=delete)
 
     dialog.open()
 
@@ -1136,9 +966,12 @@ def panel():
     def refresh():
         root.clear()
 
+        year = int(app.storage.user.get("garden_year", date.today().year))
+
         try:
-            locations = get_locations()
-            data = load_json()
+            locations = get_locations(year)
+            data = appstate.STORE.layout(year)
+            source = appstate.STORE.plan_source_year(year)
         except Exception as exc:
             with root:
                 ui.label(str(exc)).classes("text-negative")
@@ -1160,11 +993,29 @@ def panel():
             ):
                 ui.label("Plan des parcelles").classes("text-h5")
 
+                def set_year(value):
+                    if value and 1900 <= value <= 2200 and int(value) != year:
+                        app.storage.user["garden_year"] = int(value)
+                        refresh()
+
+                with ui.row().classes("items-center"):
+                    ui.button(icon="chevron_left",
+                              on_click=lambda: set_year(year - 1)).props("flat round dense")
+                    field = ui.number("Année", value=year, format="%d").classes("w-24")
+                    for event in ("blur", "keydown.enter"):
+                        field.on(event, lambda: set_year(field.value))
+                    ui.button(icon="chevron_right",
+                              on_click=lambda: set_year(year + 1)).props("flat round dense")
+
                 ui.button(
                     "Ajouter une parcelle",
                     icon="add",
-                    on_click=lambda: location_dialog(refresh),
+                    on_click=lambda: location_dialog(year, refresh),
                 )
+
+            if source != year:
+                ui.label(f"Plan {year} : reprend celui de {source} tant qu'il n'est pas modifié."
+                         ).classes("text-caption text-grey-7")
 
             if not parents:
                 ui.label("Aucune parcelle enregistrée.")
@@ -1191,10 +1042,6 @@ def panel():
                     plot_data,
                 )
 
-                # Enregistrement des positions calculées.
-                plot_data["elements"] = elements
-                save_json(data)
-
                 with ui.card().classes("w-full"):
                     with ui.row().classes(
                         "w-full items-center justify-between"
@@ -1206,16 +1053,14 @@ def panel():
                                 "Modifier",
                                 icon="edit",
                                 on_click=lambda p=plot:
-                                    location_dialog(refresh, p),
+                                    location_dialog(year, refresh, p),
                             ).props("outline")
 
                             ui.button(
                                 "Ajouter une planche",
                                 icon="add",
                                 on_click=lambda p=plot:
-                                    location_dialog(
-                                        refresh,
-                                        parent_id=p["location_id"],
+                                    location_dialog(year, refresh, parent_id=p["location_id"],
                                     ),
                             ).props("outline")
 
@@ -1229,7 +1074,7 @@ def panel():
                         ).classes("text-warning")
                     else:
                         ui.html(
-                            make_svg(plot, elements, ref),
+                            make_svg(plot, elements, ref, year=year),
                             sanitize=False,
                         ).classes("w-full")
 
@@ -1252,18 +1097,14 @@ def panel():
                                         ui.button(
                                             icon="edit",
                                             on_click=lambda c=child:
-                                                location_dialog(
-                                                    refresh, c
-                                                ),
+                                                location_dialog(year, refresh, c),
                                         ).props("flat round")
 
                                         ui.button(
                                             icon="delete",
                                             color="negative",
                                             on_click=lambda c=child, p=plot_id:
-                                                confirm_delete(
-                                                    c, refresh, p
-                                                ),
+                                                confirm_delete(year, c, refresh),
                                         ).props("flat round")
 
                     ui.button(
@@ -1271,21 +1112,20 @@ def panel():
                         icon="delete",
                         color="negative",
                         on_click=lambda p=plot:
-                            confirm_delete(p, refresh),
+                            confirm_delete(year, p, refresh),
                     ).props("outline")
 
             # Remplie après les parcelles, pour montrer leurs planches à jour.
             items = prepare_global(parents, data)
 
             if items:
-                save_json(data)
                 with overview, ui.card().classes("w-full"):
                     ui.label("Vue d'ensemble").classes("text-h6")
                     ui.html(
                         make_svg(
                             {"location_id": "global", "bed_length": 0,
                              "bed_width": 0},
-                            items, ref, mode="global"),
+                            items, ref, mode="global", year=year),
                         sanitize=False,
                     ).classes("w-full")
 

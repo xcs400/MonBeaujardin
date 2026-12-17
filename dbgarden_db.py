@@ -42,11 +42,16 @@ SELECT p.planting_id,
        p.surface  AS p_surface,
        pl.length  AS pl_length,
        pl.surface AS pl_surface,
-       l.bed_width,
+       ly.bed_width,
        l.path_width
 FROM planting p
 LEFT JOIN planting_location pl ON pl.planting_id = p.planting_id
 LEFT JOIN location l           ON l.location_id  = pl.location_id
+LEFT JOIN location_year ly     ON ly.location_id = pl.location_id AND ly.year = COALESCE(
+     (SELECT MAX(y.year) FROM location_year y WHERE y.location_id = pl.location_id
+         AND y.year <= CAST(substr((SELECT pv.planting_date FROM planting_view pv
+                                  WHERE pv.planting_id = p.planting_id), 1, 4) AS INTEGER)),
+     (SELECT MIN(y.year) FROM location_year y WHERE y.location_id = pl.location_id))
 """
 
 
