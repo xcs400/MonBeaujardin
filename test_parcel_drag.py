@@ -34,3 +34,16 @@ def test_move_to_another_bed_keeps_length_and_dates(db):
     after = store.get_planting(before["planting_id"])
     assert [r["location_id"] for r in after["emplacements"]] == [target]
     assert after["planting_date"] == before["planting_date"]
+
+
+def test_series_without_length_is_still_to_place(db):
+    store = Store(db)
+    planting, _ = placed(store, 2)
+    pid, year = planting["planting_id"], day(planting["planting_date"]).year
+    store.unassign_planting(pid)
+    store.set_planting_length(pid, 0)
+    row = next(r for r in store.plantings_to_place(year) if r["planting_id"] == pid)
+    assert row["no_length"]
+    store.set_planting_length(pid, 3)
+    after = store.get_planting(pid)
+    assert after["length"] == 3 and after["planting_date"] == planting["planting_date"]

@@ -312,7 +312,7 @@ def test_location_read_methods_and_season_filters(db):
     assert len(s.location_history(28)) == 2
     not_placed = s.plantings_to_place(2022)
     assert all(row["planting_id"] != 1 for row in not_placed)
-    assert all(row["to_place"] > 0 for row in not_placed)
+    assert all(row["to_place"] > 0 or row["no_length"] for row in not_placed)
     assert any(row["crop"] == "Tomate" for row in s.plantings_to_place(2022, search="tomate"))
 
 

@@ -791,7 +791,9 @@ class Store:
             row["assigned"] = assignments.get(int(row["planting_id"]), [])
             row["to_place"] = max(0.0, float(row.get("length") or 0) -
                                   float(row.get("placed_length") or 0))
-            if not include_placed and row["to_place"] <= 0:
+            # Sans longueur ni planche, la série reste à placer (longueur à définir).
+            row["no_length"] = not float(row.get("length") or 0) and not row["assigned"]
+            if not include_placed and row["to_place"] <= 0 and not row["no_length"]:
                 continue
             haystack = " ".join(str(row.get(key) or "") for key in ("crop", "variety", "family"))
             haystack = unicodedata.normalize("NFKD", haystack.casefold())
@@ -1494,6 +1496,23 @@ class Store:
                 con.execute("INSERT OR IGNORE INTO planting_keyword (planting_id, keyword_id) "
                             "VALUES (?,?)", (pid, keyword_id))
         return pid
+
+    def set_planting_length(self, planting_id: int, length: float) -> None:
+        """Change la longueur et les quantités qui en découlent, sans toucher aux dates ni aux tâches."""
+        import plan_logic
+        with self.write() as con:
+            row = con.execute("SELECT rows, spacing_plants, estimated_gh_loss, seeds_per_hole, "
+                              "planting_type FROM planting WHERE planting_id=?",
+                              (planting_id,)).fetchone()
+            if row is None:
+                raise DBGardenError("Cette série n'existe plus.")
+            q = plan_logic.compute_quantities(
+                length, row["rows"] or 1, row["spacing_plants"] or 0, row["estimated_gh_loss"] or 0,
+                row["seeds_per_hole"] or 0, row["planting_type"])
+            con.execute("UPDATE planting SET length=?, plants_needed=?, plants_to_start=?, "
+                        "seeds_number=? WHERE planting_id=?",
+                        (length, q["plants_needed"], q["plants_to_start"], q["seeds_number"],
+                         planting_id))
 
     def delete_planting(self, planting_id: int) -> None:
         self.delete_plantings([planting_id])

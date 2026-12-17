@@ -290,7 +290,8 @@ def render() -> None:
                                         ui.label(
                                             f"{fmt_date(planting.get('start'))} → "
                                             f"{fmt_date(planting.get('end'))} · "
-                                            f"reste {fr_num(planting['to_place'], 1)} m"
+                                            + ("longueur à définir" if planting["no_length"]
+                                               else f"reste {fr_num(planting['to_place'], 1)} m")
                                         ).classes("text-sm text-grey-7")
                                 if not plantings:
                                     ui.label("Aucune série à placer pour cette année.").classes(
@@ -359,15 +360,7 @@ def render() -> None:
                     return total >= math.ceil(float(planting["to_place"]))
 
                 def assign(location_id: int, following: bool) -> None:
-                    try:
-                        store.assign_planting(int(view["picked"]), location_id, following)
-                    except DBGardenError as error:
-                        notify_error(error)
-                        return
-                    view["picked"] = None
-                    ui.notify("Série placée.", type="positive")
-                    parcel_content.refresh()
-                    rotation_content.refresh()
+                    place(int(view["picked"]), location_id, following)
 
                 def open_create(parent_ids: list[int | None]) -> None:
                     if not store.writable:
@@ -631,13 +624,58 @@ def render() -> None:
             parcel_content.refresh()
             rotation_content.refresh()
 
+        dialogs = ui.column()           # hors des zones redessinées
+
+        def place(planting_id: int, target: int, following: bool = False) -> None:
+            def done() -> None:
+                view["picked"] = None
+                ui.notify("Série placée.", type="positive")
+                refresh_parcel_views()
+
+            planting = store.get_planting(planting_id)
+            if planting is None or float(planting["length"] or 0) > 0 or planting["emplacements"]:
+                try:
+                    store.assign_planting(planting_id, target, following)
+                except DBGardenError as error:
+                    notify_error(error)
+                    return
+                done()
+                return
+
+            with dialogs, ui.dialog() as dialog, ui.card():
+                ui.label(f"{planting['crop']} — longueur à définir").classes("font-bold")
+                length = ui.number("Longueur (m)", min=1, step=1, format="%d").props("autofocus")
+
+                def confirm_length() -> None:
+                    if not length.value or length.value < 1:
+                        ui.notify("Saisis une longueur d'au moins 1 m.", type="warning")
+                        return
+                    try:
+                        store.set_planting_length(planting_id, int(length.value))
+                        try:
+                            store.assign_planting(planting_id, target, following)
+                        except DBGardenError:
+                            store.set_planting_length(planting_id, 0)   # rien n'est changé
+                            raise
+                    except DBGardenError as error:
+                        notify_error(error)
+                        return
+                    dialog.close()
+                    done()
+
+                length.on("keydown.enter", confirm_length)
+                with ui.row().classes("w-full justify-end"):
+                    ui.button("Annuler", on_click=dialog.close).props("flat")
+                    ui.button("Placer", on_click=confirm_length).props("color=primary")
+            dialog.open()
+
         def on_drop(event) -> None:
             args = event.args
             planting_id, source, target = int(args["planting"]), args["from"], int(args["to"])
             try:
                 if source is None:                  # venue des « Séries à placer »
-                    store.assign_planting(planting_id, target)
-                    message = "Série placée."
+                    place(planting_id, int(target))
+                    return
                 elif int(source) == target:         # même ligne : date de plantation
                     day = store.shift_planting(planting_id, int(args["days"]), keep_sowing=True)
                     message = f"Plantation déplacée au {fmt_date(day)}."
