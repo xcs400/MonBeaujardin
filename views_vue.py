@@ -10,6 +10,7 @@ from nicegui import app, ui
 import appstate
 import views_plan_parcelles as editor
 from variety_images import ImageCatalog, ImageMappingError
+from views_plan import open_series_dialog
 
 MAX_DOTS = 2000          # par série et par planche
 
@@ -18,7 +19,7 @@ def plantings_on(store, day: str) -> dict[int, list[dict]]:
     """location_id → séries en terre à la date `day` (plantation → fin de récolte)."""
     with store.read() as con:
         rows = con.execute("""
-            SELECT pl.location_id, COALESCE(pl.length, pv.length) AS length, pv.rows,
+            SELECT pl.location_id, pl.planting_id, COALESCE(pl.length, pv.length) AS length, pv.rows,
                    pv.spacing_plants, pv.crop, pv.variety, pv.crop_color
             FROM planting_location pl JOIN planting_view pv USING (planting_id)
             WHERE substr(pv.planting_date,1,10) <= ? AND substr(pv.end_harvest_date,1,10) >= ?
@@ -66,6 +67,35 @@ def plant_positions(length: float, across: float, rows: int, spacing_cm: float) 
             for r in range(rows) for i in range(count)]
 
 
+# Bulle au survol et ouverture de la série au clic (ou au toucher).
+SCRIPT = """
+<script>
+(() => {
+    const tip = document.createElement('div');
+    tip.className = 'vue-tip';
+    tip.style.cssText = 'position:fixed;z-index:9999;display:none;pointer-events:none;'
+        + 'background:#222;color:#fff;padding:4px 8px;border-radius:4px;font-size:13px';
+    document.body.appendChild(tip);
+    const culture = e => e.target.closest && e.target.closest('.vue-culture');
+    document.addEventListener('pointermove', e => {
+        const item = culture(e);
+        tip.style.display = item ? 'block' : 'none';
+        if (!item) return;
+        tip.textContent = item.dataset.info;
+        tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 4) + 'px';
+        tip.style.top = (e.clientY + 14) + 'px';
+    });
+    document.addEventListener('click', e => {
+        const item = culture(e);
+        if (!item) return;
+        tip.style.display = 'none';
+        emitEvent('vue_serie', Number(item.dataset.serie));
+    });
+})();
+</script>
+"""
+
+
 def overload_svg(bed: dict, series: list[dict]) -> str:
     """Cadre rouge et taux sous la planche si les séries demandent plus que sa longueur."""
     length = max(bed["w"], bed["h"])
@@ -101,7 +131,8 @@ def bed_svg(bed: dict, series: list[dict], image_of) -> str:
         color = html.escape(item["crop_color"] or "#4caf50")
         dots = plant_positions(real, short_side, item["rows"], item["spacing_plants"])
         name = f'{item["crop"]} — {item["variety"] or ""}'
-        parts.append(f'<g><title>{html.escape(name)} · {real:g} m · {len(dots)} plants</title>'
+        parts.append(f'<g class="vue-culture" data-serie="{item.get("planting_id", "")}" style="cursor:pointer" '
+                     f'data-info="{html.escape(name)} · {real:g} m · {len(dots)} plants">'
                      f'<rect {box(start, 0, size, short_side)} fill="{color}" fill-opacity="0.3"/>')
         image = image_of(item)
         if image:
@@ -216,6 +247,15 @@ def render() -> None:
             return
         ui.html(svg, sanitize=False).classes("w-full overflow-auto")
         ui.label("Un point = un plant (selon les rangs et l'espacement de la série). "
-                 "Survole une culture pour son détail. Cadre rouge : planche suroccupée.").classes("text-caption text-grey-7")
+                 "Survole une culture pour son détail, clique pour ouvrir la série. Cadre rouge : planche suroccupée.").classes("text-caption text-grey-7")
 
     content()
+    # Le formulaire vit hors de la zone redessinée, pour ne pas disparaître avec elle.
+    dialogs = ui.column()
+
+    def open_serie(event) -> None:
+        with dialogs:
+            open_series_dialog(store, int(event.args), content.refresh)
+
+    ui.on("vue_serie", open_serie)
+    ui.add_body_html(SCRIPT)

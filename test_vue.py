@@ -35,3 +35,11 @@ def test_overloaded_bed_gets_a_red_frame_and_rate():
     assert views_vue.overload_svg(bed, [{"length": 2}, {"length": 2}]) == ""
     out = views_vue.overload_svg(bed, [{"length": 4}, {"length": 1.8}])
     assert "vue-conflict" in out and "145 %" in out
+
+
+def test_culture_carries_its_series_and_description():
+    bed = {"x": 0, "y": 0, "w": 4, "h": 0.8, "name": "A"}
+    item = {"planting_id": 7, "length": 4, "rows": 1, "spacing_plants": 100,
+            "crop": "Chou", "variety": "Rouge", "crop_color": None}
+    out = views_vue.bed_svg(bed, [item], lambda _item: None)
+    assert 'data-serie="7"' in out and "Chou — Rouge · 4 m · 4 plants" in out
