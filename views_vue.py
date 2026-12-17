@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import html
-from datetime import date, timedelta
+from datetime import date
 from urllib.parse import quote
 
 from nicegui import app, ui
@@ -28,6 +28,31 @@ def plantings_on(store, day: str) -> dict[int, list[dict]]:
     for row in rows:
         result.setdefault(row["location_id"], []).append(dict(row))
     return result
+
+
+def change_days(store) -> list[str]:
+    """Jours où le jardin change : mise en terre, lendemain d'une fin de récolte, nouveau plan."""
+    with store.read() as con:
+        rows = con.execute("""
+            WITH placed AS (
+                SELECT pv.planting_date AS start, pv.end_harvest_date AS end
+                FROM planting_view pv
+                WHERE pv.planting_id IN (SELECT planting_id FROM planting_location)
+                  AND substr(pv.planting_date,1,10) <= substr(pv.end_harvest_date,1,10)
+            )
+            SELECT substr(start,1,10) AS day FROM placed
+            UNION SELECT date(substr(end,1,10), '+1 day') FROM placed
+            UNION SELECT year || '-01-01' FROM plan_year
+            ORDER BY day
+        """).fetchall()
+    return [r["day"] for r in rows if r["day"]]
+
+
+def next_change(days: list[str], current: str, direction: int) -> str | None:
+    """Changement suivant (direction 1) ou précédent (-1), None s'il n'y en a plus."""
+    if direction > 0:
+        return next((d for d in days if d > current), None)
+    return next((d for d in reversed(days) if d < current), None)
 
 
 def plant_positions(length: float, across: float, rows: int, spacing_cm: float) -> list[tuple]:
@@ -138,21 +163,31 @@ def render() -> None:
         if not 1900 <= day.year <= 2200:
             return
         view["day"] = app.storage.user["vue_date"] = day.isoformat()
+        week.set_text(week_label())
         if field.value != view["day"]:
             field.set_value(view["day"])
         else:
             content.refresh()
 
-    def shift(days: int) -> None:
-        set_day(date.fromisoformat(view["day"]) + timedelta(days=days))
+    def jump(direction: int) -> None:
+        day = next_change(change_days(store), view["day"], direction)
+        if day:
+            set_day(day)
+        else:
+            ui.notify("Plus aucun changement dans ce sens.")
+
+    def week_label() -> str:
+        year, week, _ = date.fromisoformat(view["day"]).isocalendar()
+        return f"Semaine {week} ({year})"
 
     with ui.row().classes("items-center gap-2"):
-        ui.button(icon="chevron_left", on_click=lambda: shift(-7)).props("flat round").tooltip(
-            "Une semaine avant")
+        ui.button(icon="chevron_left", on_click=lambda: jump(-1)).props("flat round").tooltip(
+            "Changement précédent")
         field = ui.input("Date", value=view["day"],
                          on_change=lambda e: set_day(e.value)).props("type=date dense outlined")
-        ui.button(icon="chevron_right", on_click=lambda: shift(7)).props("flat round").tooltip(
-            "Une semaine après")
+        ui.button(icon="chevron_right", on_click=lambda: jump(1)).props("flat round").tooltip(
+            "Changement suivant")
+        week = ui.label(week_label()).classes("font-bold")
         ui.toggle({100: "100 %", 200: "200 %", 400: "400 %"}, value=100,
                   on_change=lambda e: (view.update(zoom=e.value), content.refresh()))
 
