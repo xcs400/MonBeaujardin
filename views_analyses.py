@@ -15,6 +15,7 @@ from nicegui import app, run, ui
 from store import DBGardenError
 from ui_kit import notify_error, page_frame, require_db
 import views_cumul
+import views_vue
 from views_cumul import XLSX, fixed
 
 COMPARE_COLUMNS = [
@@ -61,6 +62,10 @@ def render() -> None:
                       on_click=open_market_settings).props("flat no-caps").tooltip(
                 "Ouvrir Paramètres → Prix du marché").mark("analyses-market-link")
         box = ui.column().classes("w-full gap-2")
+        if app.storage.user.get("analysis_cumul_subtab") == "vue":
+            with box:
+                views_vue.render()
+            return
         years = store.harvest_years()
         with box:
             views_cumul.render(views_cumul.new_state(

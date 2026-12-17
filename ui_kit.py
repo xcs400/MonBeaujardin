@@ -31,7 +31,8 @@ NAV_TABS = {
                  (("cumul", "Cumul", "summarize"),
                   ("financier", "Financier", "payments"),
                   ("rendement", "Rendement au m²", "square_foot"),
-                  ("evolution", "Évolution", "trending_up"))),
+                  ("evolution", "Évolution", "trending_up"),
+                  ("vue", "Vue", "map"))),
 }
 
 CSS = """
