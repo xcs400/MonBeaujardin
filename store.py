@@ -1507,7 +1507,41 @@ class Store:
                 con.execute("DELETE FROM task WHERE task_id=?", (row["task_id"],))
             con.execute("DELETE FROM planting WHERE planting_id=?", (planting_id,))
 
-    def shift_planting(self, planting_id: int, days: int) -> str:
+    def move_assignment(self, planting_id: int, source_id: int, target_id: int,
+                        year: int) -> int:
+        """Déplace ce qu'une série occupe sur `source_id` vers `target_id` (dates inchangées).
+
+        Sur une parcelle, la première planche assez libre est choisie. Renvoie la planche.
+        """
+        import parcel_logic
+        planting = self.get_planting(planting_id)
+        if planting is None:
+            raise DBGardenError("Cette série n'existe plus.")
+        held = {int(r["location_id"]): r["length"] for r in planting["emplacements"]}
+        if int(source_id) not in held:
+            raise DBGardenError("Cette série n'est plus sur cet emplacement.")
+        length = float(held[int(source_id)] or planting["length"] or 0)
+        rows = self.location_tree(year)
+        leaves = parcel_logic.leaves_under(rows, target_id)
+        if int(target_id) not in leaves:
+            occupations = self.location_occupations()
+            leaves = [i for i in leaves if parcel_logic.free_length(
+                rows, occupations, i, str(planting["planting_date"])[:10],
+                str(planting["end_harvest_date"])[:10], planting_id) >= length]
+            if not leaves:
+                raise DBGardenError("Aucune planche assez libre ici : dépose sur une planche précise.")
+        target = int(leaves[0])
+        if target != int(source_id):
+            total = length + float(held.get(target) or 0)
+            with self.write() as con:
+                con.execute("DELETE FROM planting_location WHERE planting_id=? AND location_id=?",
+                            (planting_id, source_id))
+                con.execute("INSERT INTO planting_location(planting_id,location_id,length) "
+                            "VALUES(?,?,?) ON CONFLICT(planting_id,location_id) "
+                            "DO UPDATE SET length=excluded.length", (planting_id, target, total))
+        return target
+
+    def shift_planting(self, planting_id: int, days: int, keep_sowing: bool = False) -> str:
         """Décale toute la série de `days` jours (plantation, semis, récolte et tâches liées).
 
         Retourne la nouvelle date de plantation (ISO).
@@ -1522,6 +1556,11 @@ class Store:
             return source["planting_date"]
         values = dict(source)
         values["planting_date"] = plan_logic.add_days(source["planting_date"], days)
+        # Plant élevé en pépinière : le semis reste, la durée en pépinière absorbe le décalage.
+        if keep_sowing and int(source["planting_type"]) == 2:
+            values["dtt"] = int(source["dtt"] or 0) + days
+            if values["dtt"] < 1:
+                raise DBGardenError("La plantation ne peut pas précéder le semis.")
         values["locations"] = [
             {"location_id": x["location_id"], "length": x["length"]}
             for x in source["emplacements"]

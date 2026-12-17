@@ -12,6 +12,7 @@ from nicegui import app, ui
 import appstate
 import parcel_logic
 from views_plan import open_series_dialog
+import parcel_drag
 from store import DBGardenError
 from ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from variety_images import ImageCatalog, ImageMappingError
@@ -119,7 +120,7 @@ def render() -> None:
                     for item in yearly:
                         assigned.setdefault(int(item["location_id"]), []).append(item)
 
-                    with ui.row().classes("w-full items-start gap-4"):
+                    with ui.row().classes("parcel-main w-full items-start gap-4"):
                         with ui.element("div").classes(
                                 "parcel-calendar-scroll grow min-w-0 overflow-x-auto"):
                             with ui.row().classes(
@@ -158,6 +159,7 @@ def render() -> None:
                                     f"{PARCEL_LABEL_WIDTH + TIMELINE_WIDTH}px;background:{background}"
                                 )
                                 line.on("click", lambda e, lid=location_id: select_location(lid))
+                                line.props(f"data-loc={location_id}")
                                 with line:
                                     with ui.row().classes(
                                             "relative shrink-0 items-center no-wrap gap-1 px-2"
@@ -204,7 +206,7 @@ def render() -> None:
                                             "relative shrink-0 overflow-hidden"
                                     ).style(
                                         f"width:{TIMELINE_WIDTH}px;height:{line_height}px"
-                                    ).mark("parcel-table-calendar-row"):
+                                    ).mark("parcel-table-calendar-row").props("data-timeline=1"):
                                         ui.html(parcel_logic.build_parcel_calendar_row_grid_svg(
                                             view["year"], TIMELINE_WIDTH, line_height
                                         ), sanitize=False).classes(
@@ -229,7 +231,10 @@ def render() -> None:
                                                 f"top:{2 + strip_offset + slot * (TIMELINE_BAR_HEIGHT + TIMELINE_ROW_GAP)}px;"
                                                 f"width:{bar_width:.2f}px;height:{TIMELINE_BAR_HEIGHT}px;"
                                                 f"background:{color};z-index:1;font-size:20px;line-height:24px"
-                                            ).mark("parcel-table-calendar-bar")
+                                            ).mark("parcel-table-calendar-bar").props(
+                                                f"data-drag-planting={item['planting_id']} "
+                                                f"data-from={location_id} "
+                                                f"data-start={str(item.get('start'))[:10]}")
                                             bar.on(
                                                 "click.stop",
                                                 lambda e, pid=item["planting_id"]:
@@ -266,6 +271,7 @@ def render() -> None:
                                     card = ui.card().classes(
                                         "w-full cursor-pointer " +
                                         ("bg-green-1" if picked else ""))
+                                    card.props(f"data-drag-planting={int(planting['planting_id'])}")
                                     card.on("click", lambda e, pid=int(planting["planting_id"]):
                                             pick_planting(pid))
                                     with card:
@@ -624,3 +630,26 @@ def render() -> None:
         def refresh_parcel_views() -> None:
             parcel_content.refresh()
             rotation_content.refresh()
+
+        def on_drop(event) -> None:
+            args = event.args
+            planting_id, source, target = int(args["planting"]), args["from"], int(args["to"])
+            try:
+                if source is None:                  # venue des « Séries à placer »
+                    store.assign_planting(planting_id, target)
+                    message = "Série placée."
+                elif int(source) == target:         # même ligne : date de plantation
+                    day = store.shift_planting(planting_id, int(args["days"]), keep_sowing=True)
+                    message = f"Plantation déplacée au {fmt_date(day)}."
+                else:
+                    store.move_assignment(planting_id, int(source), target, view["year"])
+                    message = "Série déplacée."
+            except (DBGardenError, ValueError) as error:
+                notify_error(error)
+                return
+            view["picked"] = None
+            ui.notify(message, type="positive")
+            refresh_parcel_views()
+
+        ui.on("parcel_drop", on_drop)
+        ui.add_body_html(parcel_drag.SCRIPT)
