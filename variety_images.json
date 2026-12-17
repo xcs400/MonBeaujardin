@@ -356,6 +356,12 @@
     },
     {
       "espece": "Patate douce",
+      "variete": "-",
+      "image": "patate_douce.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Patate douce",
       "variete": "Inconnue",
       "image": "patate_douce.webp",
       "source": "automatique"
