@@ -192,7 +192,9 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
                  copy_mode: bool, selected_ids: list[int],
                  on_start_copy: Callable[[], object], on_cancel_copy: Callable[[], object],
                  on_selection_change: Callable[[list[int]], object],
-                 on_copy: Callable[[], object]) -> None:
+                 on_copy: Callable[[], object], delete_mode: bool,
+                 on_start_delete: Callable[[], object],
+                 on_delete: Callable[[], object]) -> None:
     """Onglet « Tableur » : les séries filtrées en tableau triable, exportable, éditable au clic."""
     rows = plan_sheet.sheet_rows(shown)
     with ui.row().classes("items-center gap-2 no-print"):
@@ -202,7 +204,12 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
         ui.button("CSV", icon="download", on_click=lambda: ui.download(
             plan_sheet.to_csv(rows, keys), f"plan_de_culture_{year}.csv", "text/csv")
         ).props("flat no-caps dense")
-        if copy_mode:
+        if delete_mode:
+            ui.button("Supprimer la sélection", icon="delete",
+                      on_click=on_delete).props("color=negative no-caps dense")
+            ui.button("Annuler", on_click=on_cancel_copy).props("flat dense")
+            ui.label("Sélectionne les séries à supprimer.").classes("text-xs text-grey-7")
+        elif copy_mode:
             ui.button(f"Valider la copie vers {year + 1}", icon="content_copy",
                       on_click=on_copy).props("color=primary dense")
             ui.button("Annuler", on_click=on_cancel_copy).props("flat dense")
@@ -210,6 +217,8 @@ def render_sheet(shown: list[dict], keys: list[str], year: int, on_open: Callabl
         else:
             ui.button("Dupliquer vers année n+1", icon="content_copy",
                       on_click=on_start_copy).props("flat no-caps dense")
+            ui.button("Supprimer par lot", icon="delete",
+                      on_click=on_start_delete).props("flat no-caps dense color=negative")
             ui.label("Clique sur un en-tête pour trier, sur une ligne pour modifier la série."
                      ).classes("text-xs text-grey-7")
     images = image_urls(rows)
@@ -746,6 +755,7 @@ def render() -> None:
             "order_column": columns[0],
             "copy_mode": False,
             "copy_selected_ids": [],
+            "delete_mode": False,
         }
         ui.add_css(SHEET_CSS)
 
@@ -758,12 +768,40 @@ def render() -> None:
             }
 
         def start_copy() -> None:
-            view["copy_mode"] = True
+            view["copy_mode"] = True            # mode sélection
+            view["delete_mode"] = False
             view["copy_selected_ids"] = []
             content.refresh()
 
+        def start_delete() -> None:
+            view["copy_mode"] = True
+            view["delete_mode"] = True
+            view["copy_selected_ids"] = []
+            content.refresh()
+
+        def delete_selected(visible: list[int]) -> None:
+            # Jamais une série cochée puis masquée par la recherche.
+            selected = sorted(set(view["copy_selected_ids"]) & set(visible))
+            if not selected:
+                ui.notify("Sélectionne au moins une série à supprimer.", type="warning")
+                return
+
+            def do_delete() -> None:
+                try:
+                    store.delete_plantings(selected)
+                except DBGardenError as exc:
+                    notify_error(exc)
+                    return
+                view["copy_mode"] = view["delete_mode"] = False
+                view["copy_selected_ids"] = []
+                ui.notify(f"{len(selected)} série(s) supprimée(s).", type="positive")
+                content.refresh()
+
+            confirm(f"Supprimer {len(selected)} série(s) ?\n{store.harvest_count(selected)} "
+                    "récolte(s) liée(s) sera/seront supprimée(s).", do_delete)
+
         def cancel_copy() -> None:
-            view["copy_mode"] = False
+            view["copy_mode"] = view["delete_mode"] = False
             view["copy_selected_ids"] = []
             content.refresh()
 
@@ -831,7 +869,7 @@ def render() -> None:
                         store.duplicate_planting(planting_id, shift_days)
                         copied += 1
                 except DBGardenError as exc:
-                    view["copy_mode"] = False
+                    view["copy_mode"] = view["delete_mode"] = False
                     view["copy_selected_ids"] = []
                     if copied:
                         ui.notify(f"{copied} série(s) copiée(s), puis erreur : {exc}",
@@ -840,7 +878,7 @@ def render() -> None:
                         notify_error(exc)
                     content.refresh()
                     return
-                view["copy_mode"] = False
+                view["copy_mode"] = view["delete_mode"] = False
                 view["copy_selected_ids"] = []
                 ui.notify(f"{copied} série(s) copiée(s) vers {target_year}.", type="positive")
                 content.refresh()
@@ -883,7 +921,8 @@ def render() -> None:
                 render_sheet(
                     series, view["columns"], view["year"], lambda pid: open_dialog(pid),
                     view["copy_mode"], view["copy_selected_ids"], start_copy, cancel_copy,
-                    selection_changed, duplicate_selected)
+                    selection_changed, duplicate_selected, view["delete_mode"], start_delete,
+                    lambda: delete_selected([int(r["planting_id"]) for r in series]))
                 return
 
             catalog = ImageCatalog()
@@ -971,7 +1010,7 @@ def render() -> None:
 
         def set_year(delta: int) -> None:
             view["year"] += delta
-            view["copy_mode"] = False
+            view["copy_mode"] = view["delete_mode"] = False
             view["copy_selected_ids"] = []
             save_filters()
             year_label.set_text(str(view["year"]))
@@ -979,7 +1018,7 @@ def render() -> None:
 
         def on_search(e) -> None:
             view["search"] = e.value or ""
-            view["copy_mode"] = False
+            view["copy_mode"] = view["delete_mode"] = False
             view["copy_selected_ids"] = []
             content.refresh()
 

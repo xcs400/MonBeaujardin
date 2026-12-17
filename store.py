@@ -1496,7 +1496,21 @@ class Store:
         return pid
 
     def delete_planting(self, planting_id: int) -> None:
+        self.delete_plantings([planting_id])
+
+    def harvest_count(self, planting_ids: list[int]) -> int:
+        marks = ",".join("?" for _ in planting_ids)
+        with self.read() as con:
+            return con.execute(f"SELECT COUNT(*) FROM harvest WHERE planting_id IN ({marks})",
+                               tuple(planting_ids)).fetchone()[0]
+
+    def delete_plantings(self, planting_ids: list[int]) -> None:
+        """Supprime des séries en une seule transaction (tout ou rien)."""
         with self.write() as con:
+            for planting_id in planting_ids:
+                self._delete_planting(con, planting_id)
+
+    def _delete_planting(self, con, planting_id: int) -> None:
             task_ids = con.execute("""
                 SELECT pt.task_id FROM planting_task pt
                 WHERE pt.planting_id=? AND NOT EXISTS (
