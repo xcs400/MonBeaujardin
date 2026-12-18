@@ -382,6 +382,16 @@ def open_series_dialog(store, planting_id: int | None,
                 harvest_end_out = ui.input("Fin récolte").props(
                     "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
 
+        with ui.row().classes("w-full items-center gap-3"):
+            perennial_in = ui.checkbox(
+                "Plante pérenne", value=bool(planting and planting.get("perennial_end"))
+            ).tooltip("Reste en place plusieurs années : la récolte revient aux mêmes dates "
+                      "et la planche reste occupée jusqu'à la date de fin.")
+            perennial_end_in = ui.input(
+                "Date de fin", value=(planting or {}).get("perennial_end") or ""
+            ).props("type=date outlined dense").classes("w-44")
+            perennial_end_in.bind_visibility_from(perennial_in, "value")
+
         # --- Implantation + Vente côte à côte -------------------------------
         with ui.row().classes("w-full gap-6 items-start flex-wrap"):
             with ui.column().classes("gap-1 min-w-[280px] grow"):
@@ -504,6 +514,7 @@ def open_series_dialog(store, planting_id: int | None,
                 "location_ids": list(location_select.value or []),
                 "planting_date": dates["planting"],
                 "end_harvest_date": dates["end_harvest"],
+                "perennial_end": (perennial_end_in.value or None) if perennial_in.value else None,
                 "length": length_in.value,
                 "family_id": family_id,
             }, planting_id)
@@ -593,6 +604,7 @@ def open_series_dialog(store, planting_id: int | None,
             "locations": locations_from_form(),
             "keyword_ids": list(planting.get("keyword_ids") or []) if editing else [],
             "finished": planting["finished"] if planting else None,
+            "perennial_end": (perennial_end_in.value or None) if perennial_in.value else None,
         }
 
     def save() -> None:
@@ -714,7 +726,7 @@ def open_series_dialog(store, planting_id: int | None,
     planting_date_in.on_value_change(on_planting_date_change)
     for element in (type_select, dtt_in, repot_in, dtm_in, window_in,
                     length_in, rows_in, spacing_in, seeds_in,
-                    location_select, crop_select):
+                    location_select, crop_select, perennial_in, perennial_end_in):
         element.on_value_change(lambda: refresh_preview())
     refresh_preview()
     apply_defaults()
@@ -849,12 +861,15 @@ def render() -> None:
             target_year = view["year"] + 1
 
             def do_copy() -> None:
-                copied = 0
+                copied = skipped = 0
                 try:
                     for planting_id in selected:
                         source = store.get_planting(planting_id)
                         if source is None:
                             raise DBGardenError("Une série sélectionnée n'existe plus.")
+                        if source.get("perennial_end"):     # déjà présente les années suivantes
+                            skipped += 1
+                            continue
                         try:
                             source_date = date.fromisoformat(
                                 str(source["planting_date"])[:10])
@@ -880,7 +895,9 @@ def render() -> None:
                     return
                 view["copy_mode"] = view["delete_mode"] = False
                 view["copy_selected_ids"] = []
-                ui.notify(f"{copied} série(s) copiée(s) vers {target_year}.", type="positive")
+                ui.notify(f"{copied} série(s) copiée(s) vers {target_year}."
+                          + (f" {skipped} pérenne(s) ignorée(s) : déjà présentes." if skipped else ""),
+                          type="positive")
                 content.refresh()
 
             confirm(

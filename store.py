@@ -497,10 +497,11 @@ class Store:
     # -- plan de culture (lecture) -------------------------------------------
     def plan_years(self) -> list[int]:
         """Années recouvertes par au moins une série, du semis à la fin des récoltes."""
+        self._parcels()
         with self.read() as con:
             rows = con.execute(
-                "SELECT sowing_date, end_harvest_date FROM planting_view "
-                "WHERE sowing_date IS NOT NULL AND end_harvest_date IS NOT NULL"
+                "SELECT sowing_date, COALESCE(perennial_end, end_harvest_date) AS end_harvest_date "
+                "FROM planting_view WHERE sowing_date IS NOT NULL AND end_harvest_date IS NOT NULL"
             ).fetchall()
         years: set[int] = set()
         for row in rows:
@@ -523,10 +524,11 @@ class Store:
         return max(year for year, count in counts.items() if count == maximum)
 
     def list_plan(self, year: int) -> list[dict]:
+        self._parcels()
         sql = """
         SELECT pv.planting_id, pv.crop_id, pv.crop, pv.crop_color, pv.variety, pv.planting_type,
                pv.in_greenhouse, pv.sowing_date, pv.planting_date, pv.beg_harvest_date,
-               pv.end_harvest_date, pv.length, pv.rows, pv.finished, pv.family, pv.family_id,
+               pv.end_harvest_date, pv.perennial_end, pv.length, pv.rows, pv.finished, pv.family, pv.family_id,
                pv.seed_company, pv.keywords, pv.code, pv.dtt, pv.dtm, pv.harvest_window, pv.surface,
                pv.spacing_rows, pv.spacing_plants, pv.plants_needed, pv.plants_to_start,
                pv.yield_per_bed_meter, pv.unit, pv.average_price, pv.bed_revenue,
@@ -537,7 +539,7 @@ class Store:
                   WHERE ptr.planting_id = pv.planting_id AND t.task_type_id = 27
                   ORDER BY t.task_id LIMIT 1) AS repot_date
         FROM planting_view pv
-        WHERE pv.end_harvest_date >= :debut AND pv.sowing_date <= :fin
+        WHERE COALESCE(pv.perennial_end, pv.end_harvest_date) >= :debut AND pv.sowing_date <= :fin
         ORDER BY pv.crop COLLATE NOCASE, pv.planting_date
         """
         with self.read() as con:
@@ -545,6 +547,7 @@ class Store:
                 sql, {"debut": f"{int(year)}-01-01", "fin": f"{int(year)}-12-31"})]
 
     def get_planting(self, planting_id: int) -> dict | None:
+        self._parcels()
         with self.read() as con:
             row = con.execute("""
                 SELECT p.*, pv.sowing_date, pv.planting_date, pv.beg_harvest_date,
@@ -558,6 +561,7 @@ class Store:
             if row is None:
                 return None
             out = dict(row)
+            out["occupation_end"] = out.get("perennial_end") or out.get("end_harvest_date")
 
             sowing = con.execute("""
                 SELECT t.task_id FROM planting_task pt JOIN task t USING (task_id)
@@ -649,10 +653,14 @@ class Store:
         """Convertit à la première utilisation une base de l'ancien format."""
         with self.read() as con:
             old = parcel_store.needs_migration(con)
+            columns = {r[1] for r in con.execute("PRAGMA table_info(planting)")}
         if old:
             with self.write() as con:
                 if parcel_store.needs_migration(con):
                     parcel_store.migrate(con, date.today().year)
+        if columns and "perennial_end" not in columns:
+            with self.write() as con:       # date de fin des plantes pérennes (NULL : annuelle)
+                con.execute("ALTER TABLE planting ADD COLUMN perennial_end TEXT")
 
     def location_rows(self, year: int | None = None) -> list[dict]:
         """Emplacements du plan d'une année (None : le plus récent)."""
@@ -731,10 +739,11 @@ class Store:
     def location_occupations(self, year: int | None = None,
                              season: int | None = None) -> list[dict]:
         import parcel_logic
+        self._parcels()
         sql = """
             SELECT pl.planting_id, pl.location_id,
                    COALESCE(pl.length, pv.length) AS length,
-                   pv.planting_date AS start, pv.end_harvest_date AS end,
+                   pv.planting_date AS start, COALESCE(pv.perennial_end, pv.end_harvest_date) AS end,
                    pv.crop, pv.crop_color, pv.variety, pv.family_id, pv.family,
                    pv.family_color, pv.family_interval AS interval, pv.finished
             FROM planting_location pl
@@ -757,6 +766,7 @@ class Store:
     def plantings_to_place(self, year: int, season: int | None = None,
                            search: str = "", include_placed: bool = False) -> list[dict]:
         import parcel_logic
+        self._parcels()
         if season is not None:
             period = parcel_logic.season_range(year, season)
         else:
@@ -765,7 +775,7 @@ class Store:
             rows = [dict(row) for row in con.execute("""
                 SELECT pv.planting_id, pv.crop, pv.crop_color, pv.variety, pv.family,
                        pv.family_id, pv.family_interval, pv.planting_date AS start,
-                       pv.end_harvest_date AS end, pv.length, pv.finished,
+                       COALESCE(pv.perennial_end, pv.end_harvest_date) AS end, pv.length, pv.finished,
                        COALESCE((SELECT SUM(pl.length) FROM planting_location pl
                                  WHERE pl.planting_id=pv.planting_id), 0) AS placed_length,
                        (SELECT group_concat(l.name, ', ') FROM planting_location pl
@@ -988,6 +998,19 @@ class Store:
         if int(location_id) not in {int(row["location_id"]) for row in rows}:
             raise DBGardenError("Cet emplacement n'existe plus.")
         ids = {int(location_id), *parcel_logic.descendants(rows, location_id)}
+        if year is not None:
+            marks = ",".join("?" for _ in ids)
+            with self.read() as con:
+                keeps = con.execute(
+                    f"SELECT pv.crop, pv.perennial_end FROM planting_view pv "
+                    f"JOIN planting_location pl USING (planting_id) "
+                    f"WHERE pl.location_id IN ({marks}) AND pv.perennial_end >= ? "
+                    f"AND pv.planting_date <= ?", (*ids, f"{int(year)}-01-01",
+                                                   f"{int(year)}-12-31")).fetchone()
+            if keeps:
+                raise DBGardenError(
+                    f"Cet emplacement porte une plante pérenne ({keeps['crop']}, jusqu'au "
+                    f"{str(keeps['perennial_end'])[:10]}) : change d'abord sa date de fin.")
         with self.write() as con:
             parcel_store.remove(con, parcel_store.ensure_year(con, year), ids)
             con.execute("""
@@ -1004,7 +1027,7 @@ class Store:
         planting = self.get_planting(planting_id)
         if planting is None:
             raise DBGardenError("Cette série n'existe plus.")
-        start, end = planting.get("planting_date"), planting.get("end_harvest_date")
+        start, end = planting.get("planting_date"), planting.get("occupation_end")
         if not start or not end:
             raise DBGardenError("Cette série n'a pas de dates : impossible de la placer.")
         existing = [{"location_id": row["location_id"], "length": row["length"]}
@@ -1053,7 +1076,7 @@ class Store:
         from ui_kit import fr_num
         rows = self.location_tree()
         occupations = self.location_occupations()
-        start, end = values.get("planting_date"), values.get("end_harvest_date")
+        start, end = values.get("planting_date"), values.get("perennial_end") or values.get("end_harvest_date")
         if not start or not end:
             return []
         family_id = values.get("family_id")
@@ -1270,6 +1293,7 @@ class Store:
     # -- plan de culture (écriture) -----------------------------------------
     def save_planting(self, values: dict, planting_id: int | None = None) -> int:
         import plan_logic
+        self._parcels()
 
         data = dict(values)
         if "planting_date" not in data:
@@ -1315,6 +1339,8 @@ class Store:
         })
         if planting_id is not None and "finished" in data:
             planting_columns["finished"] = data["finished"]
+        planting_columns["perennial_end"] = (
+            str(data["perennial_end"])[:10] if data.get("perennial_end") else None)
 
         def add_tasks(con, pid: int, planting_type: int) -> None:
             planting_date = data["planting_date"]
@@ -1560,7 +1586,7 @@ class Store:
             occupations = self.location_occupations()
             leaves = [i for i in leaves if parcel_logic.free_length(
                 rows, occupations, i, str(planting["planting_date"])[:10],
-                str(planting["end_harvest_date"])[:10], planting_id) >= length]
+                str(planting["occupation_end"])[:10], planting_id) >= length]
             if not leaves:
                 raise DBGardenError("Aucune planche assez libre ici : dépose sur une planche précise.")
         target = int(leaves[0])
@@ -1619,6 +1645,8 @@ class Store:
             for x in source["emplacements"]
         ]
         values["finished"] = None
+        if source.get("perennial_end"):
+            values["perennial_end"] = plan_logic.add_days(source["perennial_end"], shift_days)
         values["variety_id"] = source["variety_id"]
         values["unit_id"] = source["unit_id"]
         values["yield_per_bed_meter"] = source["yield_per_bed_meter"]

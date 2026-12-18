@@ -115,6 +115,16 @@ def validate_planting(values: dict) -> None:
     if planting_type == 2 and loss >= 100:
         raise DBGardenError("Perte en pépinière invalide.")
     planting_date = values.get("planting_date")
+    if values.get("perennial_end"):
+        try:
+            end = date.fromisoformat(str(values["perennial_end"])[:10])
+            first = compute_dates(planting_type, planting_date, int(values.get("dtt") or 0),
+                                  int(values.get("dtm") or 0),
+                                  int(values.get("harvest_window") or 0))["end_harvest"]
+        except (TypeError, ValueError):
+            raise DBGardenError("Date de fin de plante pérenne invalide.") from None
+        if end < date.fromisoformat(first):
+            raise DBGardenError("La date de fin doit suivre la première fin de récolte.")
     try:
         date.fromisoformat(str(planting_date).strip())
     except (TypeError, ValueError):
@@ -159,7 +169,32 @@ def month_grid_svg(year: int, width: int, height: int) -> list[str]:
     return parts
 
 
+def _same_day(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year + years)
+    except ValueError:                       # 29 février
+        return day.replace(year=day.year + years, day=28)
+
+
+def perennial_harvests(row: dict, year: int) -> list[tuple[str, str]]:
+    """Fenêtres de récolte d'une pérenne pour `year` : celles de la 1re année, aux mêmes dates."""
+    try:
+        beg = date.fromisoformat(str(row["beg_harvest_date"])[:10])
+        end = date.fromisoformat(str(row["end_harvest_date"])[:10])
+        limit = date.fromisoformat(str(row["perennial_end"])[:10])
+    except (KeyError, TypeError, ValueError):
+        return []
+    result = []
+    for n in range(0, max(0, limit.year - beg.year) + 2):
+        a, b = _same_day(beg, n), min(_same_day(end, n), limit)
+        if a <= limit and b >= date(int(year), 1, 1) and a <= date(int(year), 12, 31):
+            result.append((a.isoformat(), b.isoformat()))
+    return result
+
+
 def bar_segments(row: dict, year: int) -> list[dict]:
+    if row.get("perennial_end"):
+        return _perennial_segments(row, year)
     ptype = int(row.get("planting_type") or 0)
     boundaries = [
         ("pepiniere", row.get("sowing_date"), row.get("planting_date")) if ptype == 2 else None,
@@ -175,6 +210,23 @@ def bar_segments(row: dict, year: int) -> list[dict]:
             continue
         x0 = day_of_year_fraction(start, year)
         x1 = day_of_year_fraction(end, year)
+        if x1 > x0:
+            out.append({"kind": kind, "x0": x0, "x1": x1})
+    return out
+
+
+def _perennial_segments(row: dict, year: int) -> list[dict]:
+    """Pépinière et croissance une fois, occupation jusqu'à la fin, récoltes chaque année."""
+    ptype = int(row.get("planting_type") or 0)
+    spans = [("pepiniere", row.get("sowing_date"), row.get("planting_date")) if ptype == 2 else None,
+             ("croissance", row.get("planting_date"), row.get("perennial_end"))]
+    spans += [("recolte", a, b) for a, b in perennial_harvests(row, year)]
+    out = []
+    for item in spans:
+        if item is None or not item[1] or not item[2]:
+            continue
+        kind, start, end = item
+        x0, x1 = day_of_year_fraction(start, year), day_of_year_fraction(end, year)
         if x1 > x0:
             out.append({"kind": kind, "x0": x0, "x1": x1})
     return out
@@ -247,6 +299,8 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
             if pd and bd and ed:
                 title = (f"{crop} : plantation S{pd.isocalendar().week} "
                          f"→ récolte S{bd.isocalendar().week}–S{ed.isocalendar().week}")
+                if row.get("perennial_end"):
+                    title += f" (pérenne jusqu'au {row['perennial_end'][:10]}, récolte chaque année)"
         except (TypeError, ValueError):
             pass
         # Groupe interactif : barres + libellés de semaines (glisser pour décaler la série)
@@ -298,7 +352,12 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
             transitions = [row.get("sowing_date") or row.get("planting_date")]
             if planting_type == 2:
                 transitions.append(row.get("planting_date"))
-            transitions.extend((row.get("beg_harvest_date"), row.get("end_harvest_date")))
+            if row.get("perennial_end"):
+                for a, b in perennial_harvests(row, year):
+                    transitions.extend((a, b))
+                transitions.append(row.get("perennial_end"))
+            else:
+                transitions.extend((row.get("beg_harvest_date"), row.get("end_harvest_date")))
             labeled_dates = set()
             for transition in transitions:
                 if not transition or transition in labeled_dates:
