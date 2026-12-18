@@ -2,7 +2,10 @@
 
 SCRIPT = r"""
 <style>
-[data-drag-planting] { touch-action: none; user-select: none; cursor: grab; }
+/* Souris uniquement : au doigt, le défilement de la page reste libre. */
+@media (hover: hover) and (pointer: fine) {
+    [data-drag-planting] { touch-action: none; user-select: none; cursor: grab; }
+}
 .parcel-drop { outline: 3px dashed #2e7d32; outline-offset: -3px; }
 .parcel-ghost { position: fixed; z-index: 9999; pointer-events: none; display: none;
     background: #222; color: #fff; border-radius: 4px; padding: 4px 8px; font-size: 13px; }
@@ -45,7 +48,7 @@ SCRIPT = r"""
     document.addEventListener('pointerdown', e => {
         swallow = false;
         const item = e.target.closest?.('[data-drag-planting]');
-        if (!item || e.button !== 0) return;
+        if (!item || e.button !== 0 || e.pointerType === 'touch') return;
         e.preventDefault();
         drag = {planting: Number(item.dataset.dragPlanting), start: item.dataset.start,
             from: item.dataset.from ? Number(item.dataset.from) : null,
