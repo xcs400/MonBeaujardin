@@ -51,3 +51,24 @@ def test_overloaded_series_stay_to_scale_and_overlap():
     assert views_vue.conflict_zones(placed, 4) == [(2.2, 4)]
     assert views_vue.conflict_zones(views_vue.segments([1, 2], 4), 4) == []
     assert views_vue.conflict_zones(views_vue.segments([5], 4), 4) == [(4, 5)]
+
+
+def test_perennial_keeps_its_bed_in_the_vue_until_its_end(db):
+    from store import Store
+    store = Store(db)
+    source = next(r for r in store.location_occupations()
+                  if store.get_planting(r["planting_id"])["planting_type"] == 1)
+    pid, planting = source["planting_id"], store.get_planting(source["planting_id"])
+    start = int(str(planting["planting_date"])[:4])
+    store.save_planting({**planting, "perennial_end": f"{start + 2}-10-31",
+                         "locations": [{"location_id": r["location_id"], "length": r["length"]}
+                                       for r in planting["emplacements"]]}, pid)
+
+    def on(day):
+        return any(i["planting_id"] == pid for rows in views_vue.plantings_on(store, day).values()
+                   for i in rows)
+
+    assert on(f"{start + 1}-02-01")                 # hors récolte : la planche reste occupée
+    assert on(f"{start + 2}-10-30")
+    assert not on(f"{start + 2}-11-02")
+    assert f"{start + 2}-11-01" in views_vue.change_days(store)

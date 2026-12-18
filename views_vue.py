@@ -16,13 +16,14 @@ MAX_DOTS = 2000          # par série et par planche
 
 
 def plantings_on(store, day: str) -> dict[int, list[dict]]:
-    """location_id → séries en terre à la date `day` (plantation → fin de récolte)."""
+    """location_id → séries en terre à la date `day` (plantation → fin de récolte, ou fin de la pérenne)."""
+    store._parcels()                    # colonne perennial_end présente
     with store.read() as con:
         rows = con.execute("""
             SELECT pl.location_id, pl.planting_id, COALESCE(pl.length, pv.length) AS length, pv.rows,
                    pv.spacing_plants, pv.crop, pv.variety, pv.crop_color
             FROM planting_location pl JOIN planting_view pv USING (planting_id)
-            WHERE substr(pv.planting_date,1,10) <= ? AND substr(pv.end_harvest_date,1,10) >= ?
+            WHERE substr(pv.planting_date,1,10) <= ? AND substr(COALESCE(pv.perennial_end, pv.end_harvest_date),1,10) >= ?
             ORDER BY pl.location_id, pv.planting_date, pl.planting_id
         """, (day, day)).fetchall()
     result: dict[int, list[dict]] = {}
@@ -33,13 +34,14 @@ def plantings_on(store, day: str) -> dict[int, list[dict]]:
 
 def change_days(store) -> list[str]:
     """Jours où le jardin change : mise en terre, lendemain d'une fin de récolte, nouveau plan."""
+    store._parcels()
     with store.read() as con:
         rows = con.execute("""
             WITH placed AS (
-                SELECT pv.planting_date AS start, pv.end_harvest_date AS end
+                SELECT pv.planting_date AS start, COALESCE(pv.perennial_end, pv.end_harvest_date) AS end
                 FROM planting_view pv
                 WHERE pv.planting_id IN (SELECT planting_id FROM planting_location)
-                  AND substr(pv.planting_date,1,10) <= substr(pv.end_harvest_date,1,10)
+                  AND substr(pv.planting_date,1,10) <= substr(COALESCE(pv.perennial_end, pv.end_harvest_date),1,10)
             )
             SELECT substr(start,1,10) AS day FROM placed
             UNION SELECT date(substr(end,1,10), '+1 day') FROM placed
