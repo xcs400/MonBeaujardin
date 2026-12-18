@@ -266,7 +266,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "artichauts": [
+    "artichaut": [
       {
         "id": 1,
         "etape": "plantation",
@@ -298,7 +298,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "asperges": [
+    "asperge": [
       {
         "id": 1,
         "etape": "plantation",
@@ -330,7 +330,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "aubergines": [
+    "aubergine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -466,7 +466,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "betteraves": [
+    "betterave": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -498,7 +498,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "blettes": [
+    "blette": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -562,7 +562,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "brocolis": [
+    "brocoli": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -642,7 +642,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "capucines": [
+    "capucine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -728,7 +728,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "cardons": [
+    "cardon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -814,7 +814,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "carottes": [
+    "carotte": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -906,7 +906,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "cassissiers": [
+    "cassissier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -1196,7 +1196,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "chicorees": [
+    "chicoree": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -1282,7 +1282,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux": [
+    "chou": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1362,7 +1362,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-de-bruxelles": [
+    "Chou de Bruxelles": [
       {
         "id": 1,
         "etape": "mise_en_place_des_plants",
@@ -1418,7 +1418,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-de-milan": [
+    "chou-de-milan": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1498,7 +1498,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-fleurs": [
+    "chou-fleur": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1578,7 +1578,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-kale": [
+    "chou-kale": [
       {
         "id": 1,
         "etape": "mise_en_place_des_plants",
@@ -1634,7 +1634,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-raves": [
+    "chou-rave": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1720,7 +1720,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-romanesco": [
+    "chou-romanesco": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1800,7 +1800,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "choux-rouges": [
+    "chou-rouge": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2028,7 +2028,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "concombres": [
+    "concombre": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2200,7 +2200,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "cornichons": [
+    "cornichon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2286,7 +2286,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "courges-butternut": [
+    "courge-butternut": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2372,7 +2372,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "courges-musquees": [
+    "courge-musquee": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2458,7 +2458,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "courges-spaghetti": [
+    "courge-spaghetti": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2544,7 +2544,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "courgettes": [
+    "courgette": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2692,7 +2692,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "echalotes": [
+    "echalote": [
       {
         "id": 1,
         "etape": "plantation",
@@ -2754,7 +2754,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "endives": [
+    "endive": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2786,7 +2786,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "epinards": [
+    "epinard": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2966,7 +2966,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "feves": [
+    "feve": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2998,7 +2998,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "fraises": [
+    "fraise": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3054,7 +3054,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "fraises-des-bois": [
+    "fraise-des-bois": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3134,7 +3134,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "framboisiers": [
+    "framboisier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3196,7 +3196,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "groseilliers": [
+    "groseille": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3258,7 +3258,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "haricots": [
+    "haricot": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3290,7 +3290,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "haricots-secs": [
+    "haricot-sec": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3432,7 +3432,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "laitues-romaines": [
+    "laitue-romaine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -3658,7 +3658,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "lentilles": [
+    "lentille": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4012,7 +4012,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "melons": [
+    "melon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4332,7 +4332,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mures": [
+    "mure": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4394,7 +4394,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "myrtilliers": [
+    "myrtillier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4456,7 +4456,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "navets": [
+    "navet": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4518,7 +4518,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "oignons": [
+    "oignon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4816,7 +4816,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pasteques": [
+    "pasteque": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4872,7 +4872,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "patates-douces": [
+    "patate-douce": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4904,7 +4904,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "patissons": [
+    "patisson": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5114,7 +5114,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "petits-pois": [
+    "petit-pois": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5232,7 +5232,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "piments": [
+    "piment": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5288,7 +5288,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "poireaux": [
+    "poireau": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5398,7 +5398,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pois-chiches": [
+    "pois-chiche": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5462,7 +5462,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "poivrons": [
+    "poivron": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5518,7 +5518,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "pommes-de-terre": [
+    "pomme-de-terre": [
       {
         "id": 1,
         "etape": "plantation",
@@ -5550,7 +5550,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pommes-de-terre-primeurs": [
+    "pomme-de-terre-primeur": [
       {
         "id": 1,
         "etape": "plantation",
@@ -5582,7 +5582,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "potimarrons": [
+    "potimarron": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5668,7 +5668,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "potirons": [
+    "potiron": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5908,7 +5908,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "radis-noirs": [
+    "radis-noir": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6242,7 +6242,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "rutabagas": [
+    "rutabaga": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6304,7 +6304,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "salades": [
+    "salade": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6594,7 +6594,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "scaroles": [
+    "scarole": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6852,7 +6852,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "tomates": [
+    "tomate": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6908,7 +6908,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "tomates-cerises": [
+    "tomate-cerise": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6964,7 +6964,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "topinambours": [
+    "topinambour": [
       {
         "id": 1,
         "etape": "plantation",
