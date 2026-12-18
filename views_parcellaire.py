@@ -56,7 +56,7 @@ def render() -> None:
         view = {
             "year": year,
             "search": "",
-            "show_plantings": True,
+            "show_plantings": saved_position.get("show_plantings", True) is not False,
             "edit": False,
             "selected": None,
             "checked": set(),
@@ -70,6 +70,7 @@ def render() -> None:
         def save_calendar_position() -> None:
             app.storage.user["parcellaire_calendar"] = {
                 "year": view["year"],
+                "show_plantings": view["show_plantings"],
             }
 
         with ui.tabs(value=selected_tab).classes("hidden") as tabs:
@@ -493,9 +494,10 @@ def render() -> None:
 
                 with ui.row().classes("w-full items-center gap-2 no-print"):
                     ui.label("Parcellaire").classes("text-2xl font-bold")
-                    show_cb = ui.checkbox("Séries à placer", value=True)
+                    show_cb = ui.checkbox("Séries à placer", value=view["show_plantings"])
                     show_cb.on_value_change(lambda e: (
-                        view.update(show_plantings=bool(e.value)), parcel_content.refresh()))
+                        view.update(show_plantings=bool(e.value)), save_calendar_position(),
+                        parcel_content.refresh()))
                     ui.input(placeholder="Rechercher…", on_change=search_changed).props(
                         "dense outlined clearable").classes("w-48")
                     ui.space()

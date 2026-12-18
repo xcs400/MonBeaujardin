@@ -47,3 +47,15 @@ def test_series_without_length_is_still_to_place(db):
     store.set_planting_length(pid, 3)
     after = store.get_planting(pid)
     assert after["length"] == 3 and after["planting_date"] == planting["planting_date"]
+
+
+async def test_unplaced_checkbox_is_remembered(user, db):
+    from nicegui import ui
+    await user.open("/parcellaire")
+    box = next(c for c in user.find(kind=ui.checkbox).elements if c.text == "Séries à placer")
+    assert box.value is True
+    box.set_value(False)
+    await user.open("/plan")
+    await user.open("/parcellaire")
+    box = next(c for c in user.find(kind=ui.checkbox).elements if c.text == "Séries à placer")
+    assert box.value is False
