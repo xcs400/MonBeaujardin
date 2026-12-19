@@ -130,3 +130,23 @@ def test_season_shade_fractions_and_svg():
     assert 'x="225.00" y="0" width="225.00"' in parcel_logic.build_parcel_calendar_row_grid_svg(
         2023, 900, 30, (0.25, 0.5))
     assert "season-shade" not in parcel_logic.build_parcel_calendar_row_grid_svg(2023, 900, 30)
+
+
+def _placement(*lengths):
+    return [{"location_id": i + 1, "length": n} for i, n in enumerate(lengths)]
+
+
+def test_resize_placements_grows_and_shrinks_from_the_last_bed():
+    assert parcel_logic.resize_placements(_placement(4, 2), 7) == _placement(4, 3)      # la dernière planche s'allonge
+    assert parcel_logic.resize_placements(_placement(4, 2), 5) == _placement(4, 1)
+    assert parcel_logic.resize_placements(_placement(4, 2), 4) == _placement(4)         # planche tombée à 0 : retirée
+    assert parcel_logic.resize_placements(_placement(4, 2), 3) == _placement(3)         # on remonte sur la précédente
+    assert parcel_logic.resize_placements(_placement(4, 2), 6) == _placement(4, 2)      # inchangé
+    assert parcel_logic.resize_placements(_placement(5), 4.5) == _placement(4.5)
+
+
+def test_resize_placements_does_not_modify_its_input_and_ignores_empty_requests():
+    source = _placement(4, 2)
+    parcel_logic.resize_placements(source, 9)
+    assert source == _placement(4, 2)
+    assert parcel_logic.resize_placements([], 5) == [] and parcel_logic.resize_placements(source, 0) == source

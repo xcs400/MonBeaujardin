@@ -1627,3 +1627,60 @@ async def test_changing_family_clears_the_species_card(user: User, db):
     _click_ref_item(user, "Brassicacées")                      # autre famille : l'espèce n'est plus sélectionnée
     await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier théorique.")
     await user.should_not_see("Calendrier théorique — Tomate")
+
+
+# ---------------------------------------------------------------- changer la longueur d'une série placée
+async def _open_placed_series(user: User, db) -> int:
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()                 # le tableau cliquable est dans l'onglet Tableur
+    await until(lambda: user.find(marker="plan-sheet").elements)
+    placed = {r[0] for r in q(db, "SELECT planting_id FROM planting_location")}
+    table = next(iter(user.find(marker="plan-sheet").elements))
+    pid = next(r["planting_id"] for r in table.rows if r["planting_id"] in placed)
+    user.find(marker="plan-sheet").trigger("rowclick", args=pid)
+    await user.should_see("Enregistrer")
+    return pid
+
+
+async def test_changing_series_length_updates_its_bed_and_the_garden_view(user: User, db):
+    from monbeaujardin.core import appstate
+    from monbeaujardin.logic import plan_logic
+    from monbeaujardin.views import views_vue
+    pid = await _open_placed_series(user, db)
+    rows, spacing, start = q(db, "SELECT rows, spacing_plants, substr(planting_date,1,10) FROM planting_view "
+                                 "WHERE planting_id=?", pid)[0]
+    num(user, "Longueur (m)").set_value(7)
+    user.find(content="Enregistrer").click()
+    await until(lambda: q(db, "SELECT length FROM planting WHERE planting_id=?", pid) == [(7.0,)])
+    # avant : la planche gardait l'ancienne longueur et la Vue n'était pas à jour
+    assert q(db, "SELECT length FROM planting_location WHERE planting_id=?", pid) == [(7.0,)]
+    item = next(i for items in views_vue.plantings_on(appstate.STORE, start).values() for i in items
+                if i["planting_id"] == pid)
+    assert item["dots"] == plan_logic.plants_for(7, rows, spacing)
+
+
+async def test_changing_length_of_a_series_split_on_two_beds_keeps_the_split(user: User, db):
+    pid = await _open_placed_series(user, db)
+    length = q(db, "SELECT length FROM planting WHERE planting_id=?", pid)[0][0]
+    first = q(db, "SELECT location_id FROM planting_location WHERE planting_id=?", pid)[0][0]
+    other = q(db, "SELECT location_id FROM planting_location WHERE planting_id<>? AND location_id<>? LIMIT 1",
+              pid, first)[0][0]
+    con = sqlite3.connect(db)                       # répartition sur deux planches : 1 m sur la 2e, le reste sur la 1re
+    con.execute("UPDATE planting_location SET length=? WHERE planting_id=?", (length - 1, pid))
+    con.execute("INSERT INTO planting_location(planting_id,location_id,length) VALUES(?,?,1)", (pid, other))
+    con.commit(); con.close()
+    from monbeaujardin.core import appstate
+    shown = [(r["location_id"], r["length"]) for r in appstate.STORE.get_planting(pid)["emplacements"]]
+    assert len(shown) == 2 and sum(n for _, n in shown) == length
+    await user.open("/plan")
+    user.find(marker="plan-tab-tableur").click()
+    await until(lambda: user.find(marker="plan-sheet").elements)
+    user.find(marker="plan-sheet").trigger("rowclick", args=pid)
+    await user.should_see("Enregistrer")
+    num(user, "Longueur (m)").set_value(length + 2)
+    user.find(content="Enregistrer").click()
+    await until(lambda: q(db, "SELECT length FROM planting WHERE planting_id=?", pid) == [(length + 2,)])
+    beds = dict(q(db, "SELECT location_id, length FROM planting_location WHERE planting_id=?", pid))
+    expected = dict(shown)
+    expected[shown[-1][0]] += 2                       # la dernière planche (ordre d'affichage) absorbe l'écart
+    assert beds == expected and sum(beds.values()) == length + 2
