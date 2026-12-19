@@ -23,11 +23,13 @@ WORKDIR /opt/dbgarden
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Tous les modules Python (les test_*.py et conftest.py sont exclus par .dockerignore) :
-# plus besoin de modifier cette ligne à chaque nouveau fichier .py.
-COPY --chown=app:app *.py variety_images.json rnm_mapping.json calendrier_hortaplan.json dbgarden.db /opt/dbgarden/
-COPY --chown=app:app illustrations_potager/ /opt/dbgarden/illustrations_potager/
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# Code de l'application : le point d'entrée, le paquet monbeaujardin/ et les données livrées (data/ :
+# base d'exemple, correspondances JSON, calendrier Hortaplan, illustrations). Les tests, les anciennes
+# applis Streamlit (legacy/), la documentation et les scripts sont exclus par .dockerignore.
+COPY --chown=app:app main.py /opt/dbgarden/main.py
+COPY --chown=app:app monbeaujardin/ /opt/dbgarden/monbeaujardin/
+COPY --chown=app:app data/ /opt/dbgarden/data/
+COPY docker/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && chown app:app /data

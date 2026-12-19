@@ -17,3 +17,8 @@ htmlcov/
 
 # Cache des pages du RNM (peut être recréé)
 /.rnm_cache/
+
+# Données d'exécution (stockage de session NiceGUI, bases importées, sauvegardes)
+/.nicegui/
+/imports/
+/backups/

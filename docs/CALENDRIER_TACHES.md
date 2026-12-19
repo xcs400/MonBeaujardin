@@ -44,10 +44,10 @@ Deux onglets sous le titre : **Liste** (vue ci-dessus) et **Calendrier**.
 
 ## Code
 
-- `task_logic.py` : logique pure (semaines, statuts, filtres, règle de suppression).
-- `store.py` : `list_tasks`, `get_task`, `save_task`, `set_task_done`, `shift_task`, `delete_task` (toutes les écritures via `Store.write()`, schéma inchangé).
-- `views_tasks.py` : interface NiceGUI (liste + calendrier) ; la logique du calendrier (grilles semaine/mois, icônes, légende) est dans `task_logic.py`.
-- Tests : `test_tasks.py` et la fin de `test_ui.py`.
+- `monbeaujardin/logic/task_logic.py` : logique pure (semaines, statuts, filtres, règle de suppression).
+- `monbeaujardin/core/store.py` : `list_tasks`, `get_task`, `save_task`, `set_task_done`, `shift_task`, `delete_task` (toutes les écritures via `Store.write()`, schéma inchangé).
+- `monbeaujardin/views/views_tasks.py` : interface NiceGUI (liste + calendrier) ; la logique du calendrier (grilles semaine/mois, icônes, légende) est dans `monbeaujardin/logic/task_logic.py`.
+- Tests : `tests/test_tasks.py` et la fin de `tests/test_ui.py`.
 
 ## Non inclus (suite possible)
 

@@ -14,19 +14,19 @@ import sys
 
 from nicegui import app, ui
 
-import appstate
-import auth
-import config
-import views_analyses
-import views_parametres
-import views_tasks
-import views_recoltes
-import views_plan
-import views_parcellaire
-import views_plan_parcelles
-from ui_kit import secured
+from monbeaujardin.core import appstate
+from monbeaujardin.core import auth
+from monbeaujardin.core import config
+from monbeaujardin.views import views_analyses
+from monbeaujardin.views import views_parametres
+from monbeaujardin.views import views_tasks
+from monbeaujardin.views import views_recoltes
+from monbeaujardin.views import views_plan
+from monbeaujardin.views import views_parcellaire
+from monbeaujardin.views import views_plan_parcelles
+from monbeaujardin.views.ui_kit import secured
 
-from variety_images import IMAGE_DIR
+from monbeaujardin.logic.variety_images import IMAGE_DIR
 
 appstate.init()
 app.add_static_files("/illustrations_potager", str(IMAGE_DIR))
