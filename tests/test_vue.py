@@ -46,6 +46,49 @@ def test_bed_tooltip_shows_the_same_number_as_the_series_quantities():
     assert "4 m · 54 plants" in svg and svg.count("<circle") == 54
 
 
+@pytest.mark.parametrize("beds", [[4], [4, 2], [5, 5, 3], [1, 1, 1], [0.5, 9.5]])
+def test_plants_are_shared_between_beds_and_always_add_up(beds):
+    for length in (4, 4.5, 6, 6.3, 10):
+        for rows, spacing in ((1, 30), (2, 15), (4, 45)):
+            counts = views_vue.plants_per_bed(length, rows, spacing, beds)
+            assert sum(counts) == plan_logic.plants_for(length, rows, spacing), (beds, length, rows, spacing)
+            assert all(count >= 0 for count in counts)
+
+
+def test_series_placed_on_whole_meters_still_draws_its_own_plants(db):
+    """4,5 m placés depuis le Parcellaire réservent 5 m : les points restent ceux de 4,5 m."""
+    import sqlite3
+    from monbeaujardin.core.store import Store
+    con = sqlite3.connect(db)
+    pid, start, spacing, rows = con.execute(
+        "SELECT planting_id, substr(planting_date,1,10), spacing_plants, rows FROM planting_view "
+        "WHERE planting_id IN (SELECT planting_id FROM planting_location) ORDER BY planting_id LIMIT 1").fetchone()
+    con.execute("UPDATE planting SET length = 4.5 WHERE planting_id = ?", (pid,))
+    con.execute("UPDATE planting_location SET length = 5 WHERE planting_id = ?", (pid,))
+    con.commit(); con.close()
+    item = next(i for items in views_vue.plantings_on(Store(db), start).values() for i in items
+                if i["planting_id"] == pid)
+    assert item["length"] == 5 and item["planted_length"] == pytest.approx(4.5)
+    assert item["dots"] == plan_logic.plants_for(4.5, rows, spacing)
+    assert len(views_vue.plant_positions(item["planted_length"], 0.8, rows, spacing, item["dots"])) == item["dots"]
+
+
+def test_stale_reserved_length_does_not_change_the_plants_drawn(db):
+    """Longueur de la série modifiée sans mettre à jour la planche (ancien défaut) : la Vue suit la série."""
+    import sqlite3
+    from monbeaujardin.core.store import Store
+    con = sqlite3.connect(db)
+    pid, start, spacing, rows = con.execute(
+        "SELECT planting_id, substr(planting_date,1,10), spacing_plants, rows FROM planting_view "
+        "WHERE planting_id IN (SELECT planting_id FROM planting_location) ORDER BY planting_id LIMIT 1").fetchone()
+    con.execute("UPDATE planting SET length = 7 WHERE planting_id = ?", (pid,))          # la planche garde l'ancienne valeur
+    con.commit(); con.close()
+    item = next(i for items in views_vue.plantings_on(Store(db), start).values() for i in items
+                if i["planting_id"] == pid)
+    assert item["dots"] == plan_logic.plants_for(7, rows, spacing)
+    assert item["planted_length"] <= item["length"]          # jamais dessiné hors de la planche
+
+
 async def test_vue_tab_draws_the_garden(user, db):
     await user.open("/analyses")
     user.find("Vue").click()

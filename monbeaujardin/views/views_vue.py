@@ -22,16 +22,48 @@ def plantings_on(store, day: str) -> dict[int, list[dict]]:
     store._parcels()                    # colonne perennial_end présente
     with store.read() as con:
         rows = con.execute("""
-            SELECT pl.location_id, pl.planting_id, COALESCE(pl.length, pv.length) AS length, pv.rows,
+            SELECT pl.location_id, pl.planting_id, COALESCE(pl.length, pv.length) AS length,
+                   pv.length AS series_length, pv.rows,
                    pv.spacing_plants, pv.crop, pv.variety, pv.crop_color
             FROM planting_location pl JOIN planting_view pv USING (planting_id)
             WHERE substr(pv.planting_date,1,10) <= ? AND substr(COALESCE(pv.perennial_end, pv.end_harvest_date),1,10) >= ?
             ORDER BY pl.location_id, pv.planting_date, pl.planting_id
         """, (day, day)).fetchall()
     result: dict[int, list[dict]] = {}
+    by_series: dict[int, list[dict]] = {}
     for row in rows:
-        result.setdefault(row["location_id"], []).append(dict(row))
+        item = dict(row)
+        result.setdefault(item["location_id"], []).append(item)
+        by_series.setdefault(item["planting_id"], []).append(item)
+    for items in by_series.values():            # plants et longueur plantée de chaque planche de la série
+        counts = plants_per_bed(items[0]["series_length"], items[0]["rows"], items[0]["spacing_plants"],
+                                [float(i["length"] or 0) for i in items])
+        placed = sum(float(i["length"] or 0) for i in items)
+        for item, count in zip(items, counts):
+            share = float(item["length"] or 0) / placed if placed else 0.0
+            item["dots"] = count
+            item["planted_length"] = min(float(item["series_length"] or 0) * share, float(item["length"] or 0))
     return result
+
+
+def plants_per_bed(series_length, rows, spacing_cm, bed_lengths: list[float]) -> list[int]:
+    """Répartit les plants de la série (``plants_for``) entre ses planches, au prorata de la longueur réservée
+    sur chacune (plus fort reste d'abord) : la somme des points dessinés est exactement le nombre de plants.
+
+    Une planche réserve souvent plus que la série (le Parcellaire réserve des mètres entiers : 4,5 m → 5 m) et
+    la longueur réservée peut être restée ancienne après un changement de longueur : on dessine donc les plants
+    de la série, pas ceux de la longueur réservée.
+    """
+    total = min(plan_logic.plants_for(series_length, rows, spacing_cm), MAX_DOTS)
+    reserved = sum(bed_lengths)
+    if total <= 0 or reserved <= 0:
+        return [0] * len(bed_lengths)
+    raw = [total * length / reserved for length in bed_lengths]
+    counts = [int(x) for x in raw]
+    order = sorted(range(len(raw)), key=lambda i: raw[i] - counts[i], reverse=True)
+    for i in order[:total - sum(counts)]:
+        counts[i] += 1
+    return counts
 
 
 def change_days(store) -> list[str]:
@@ -60,8 +92,10 @@ def next_change(days: list[str], current: str, direction: int) -> str | None:
     return next((d for d in reversed(days) if d < current), None)
 
 
-def plant_positions(length: float, across: float, rows: int, spacing_cm: float) -> list[tuple]:
-    """Position (le long, en travers) de chaque plant, en mètres : exactement ``plan_logic.plants_for`` points.
+def plant_positions(length: float, across: float, rows: int, spacing_cm: float,
+                    count: int | None = None) -> list[tuple]:
+    """Position (le long, en travers) de chaque plant, en mètres : exactement ``plan_logic.plants_for`` points
+    (ou ``count`` points quand la série est répartie sur plusieurs planches).
 
     Le total (arrondi au supérieur) est réparti sur les rangs ; quand il ne tombe pas juste, certains rangs ont
     un plant de plus. Sur chaque rang les plants sont régulièrement espacés sur toute la longueur : l'espacement
@@ -70,7 +104,7 @@ def plant_positions(length: float, across: float, rows: int, spacing_cm: float) 
     if not spacing_cm or spacing_cm <= 0 or length <= 0:
         return []
     rows = max(1, int(rows or 1))
-    total = min(plan_logic.plants_for(length, rows, spacing_cm), MAX_DOTS)
+    total = min(plan_logic.plants_for(length, rows, spacing_cm) if count is None else int(count), MAX_DOTS)
     base, extra = divmod(total, rows)
     points = []
     for r in range(rows):
@@ -163,10 +197,13 @@ def bed_svg(bed: dict, series: list[dict], image_of) -> str:
              f'<rect width="{w}" height="{h}" fill="#c8a97e" stroke="#6d5535" stroke-width="0.02"/>']
     for index, (item, (start, real)) in enumerate(zip(series, placed)):
         color = html.escape(item["crop_color"] or "#4caf50")
-        dots = plant_positions(real, short_side, item["rows"], item["spacing_plants"])
+        planted = min(float(item.get("planted_length") or real), real)
+        dots = plant_positions(planted, short_side, item["rows"], item["spacing_plants"], item.get("dots"))
         name = f'{item["crop"]} — {item["variety"] or ""}'
+        length_text = (f'{planted:g} m' if abs(planted - real) < .005
+                       else f'{planted:g} m ({real:g} m réservés)')
         parts.append(f'<g class="vue-culture" data-serie="{item.get("planting_id", "")}" style="cursor:pointer" '
-                     f'data-info="{html.escape(name)} · {real:g} m · {len(dots)} plants">'
+                     f'data-info="{html.escape(name)} · {length_text} · {len(dots)} plants">'
                      f'<rect {box(start, 0, real, short_side)} fill="{color}" fill-opacity="0.3"/>')
         image = image_of(item)
         if image:

@@ -255,6 +255,33 @@ def distribute(rows: list[dict], occupations: list[dict], planting: dict,
     return output
 
 
+def resize_placements(placements: list[dict], new_total: float) -> list[dict]:
+    """Ajuste les longueurs réparties sur plusieurs planches quand la longueur de la série change.
+
+    Comme ``distribute`` (qui remplit les planches dans l'ordre), l'écart est pris sur la dernière planche :
+    elle s'allonge, ou raccourcit, et les planches précédentes sont rognées en remontant si elle ne suffit
+    pas. Une planche tombée à 0 est retirée. Les entrées ne sont pas modifiées.
+    """
+    items = [dict(p) for p in placements]
+    new_total = float(new_total or 0)
+    if not items or new_total <= 0:
+        return items
+    diff = new_total - sum(float(p.get("length") or 0) for p in items)
+    if abs(diff) < 1e-9:
+        return items
+    if diff > 0:
+        items[-1]["length"] = round(float(items[-1].get("length") or 0) + diff, 6)
+        return items
+    deficit = -diff
+    for item in reversed(items):
+        cut = min(float(item.get("length") or 0), deficit)
+        item["length"] = round(float(item.get("length") or 0) - cut, 6)
+        deficit -= cut
+        if deficit < 1e-9:
+            break
+    return [p for p in items if float(p.get("length") or 0) > 1e-9]
+
+
 def capacity_conflicts(rows: list[dict], occupations: list[dict]) -> list[dict]:
     leaves = [r for r in rows if not any(
         x.get("parent_id") == r["location_id"] for x in rows)]

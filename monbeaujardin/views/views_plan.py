@@ -597,13 +597,27 @@ def open_series_dialog(store, planting_id: int | None,
                      if planting else {})
 
     def locations_from_form() -> list[dict]:
-        """Conserve la longueur déjà saisie par emplacement ; un seul emplacement
-        reprend la longueur de la série, un nouvel emplacement aussi."""
-        chosen = [int(v) for v in (location_select.value or [])]
+        """Longueur de la série réservée sur chaque emplacement.
+
+        - un seul emplacement : il prend toujours la longueur de la série (sinon la Vue et le Parcellaire
+          gardent l'ancienne longueur quand on la modifie) ;
+        - plusieurs emplacements déjà répartis : on garde la répartition, et si la longueur de la série a
+          changé l'écart est pris sur la dernière planche (voir ``parcel_logic.resize_placements``) ;
+        - un nouvel emplacement prend la longueur de la série.
+        """
+        order = {lid: i for i, lid in enumerate(known_lengths)}
+        chosen = sorted((int(v) for v in (location_select.value or [])), key=lambda v: order.get(v, len(order)))
         total = float(length_in.value or 0)
-        return [{"location_id": v,
-                 "length": known_lengths[v] if known_lengths.get(v) is not None
-                 else total} for v in chosen]
+        if len(chosen) == 1:
+            return [{"location_id": chosen[0], "length": total}]
+        items = [{"location_id": v,
+                  "length": known_lengths[v] if known_lengths.get(v) is not None else total} for v in chosen]
+        old_total = float(planting["length"] or 0) if planting else 0.0
+        consistent = bool(planting) and all(known_lengths.get(v) is not None for v in chosen) \
+            and abs(sum(known_lengths[v] for v in chosen) - old_total) < 1e-6
+        if consistent and abs(total - old_total) > 1e-9:
+            items = parcel_logic.resize_placements(items, total)
+        return items
 
     def values_from_form() -> dict:
         return {
