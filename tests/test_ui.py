@@ -1,4 +1,5 @@
 import sqlite3
+import re
 
 from nicegui import ui
 from nicegui.testing import User
@@ -211,7 +212,7 @@ async def test_add_harvest_for_two_series_splits_quantity(user: User, db):
     t = series_table(user)
     all_rows = {r["planting_id"] for r in t.rows}
     inputs = {i.props.get("label"): i for i in user.find(kind=ui.input).elements}
-    inputs["Date"].set_value("2026-10-12")
+    inputs["Date"].set_value("12-10-2026")          # format de l'application : JJ-MM-AAAA
     t = series_table(user)
     assert {r["planting_id"] for r in t.rows} == {48, 49}
     inputs["Quantité"].set_value("3,5")
@@ -964,7 +965,7 @@ async def test_plan_sheet_tab_lists_the_same_series_as_the_calendar(user: User, 
     assert {r["planting_id"] for r in table.rows} == {r["planting_id"] for r in expected}
     assert table.columns[0]["name"] == "image"                       # image en 1re colonne
     assert [c["label"] for c in table.columns][1:3] == ["Culture", "Variété"]
-    assert any(r["planting_date__fr"].count("/") == 1 for r in table.rows)         # JJ/MM, sans l'année
+    assert any(re.fullmatch(r"\d{2}-\d{2}-\d{4}", r["planting_date__fr"]) for r in table.rows)   # JJ-MM-AAAA
     assert all(r["planting_week__fr"].startswith("S") for r in table.rows if r["planting_date"])
     names = [c["name"] for c in table.columns]
     assert names.index("planting_week") == names.index("planting_date") + 1
@@ -1370,3 +1371,67 @@ async def test_checking_the_box_again_requires_a_password(user: User, db, monkey
     box.set_value(True)
     await user.should_see("Choisis d'abord un mot de passe")
     assert not auth.enabled() and box.value is False
+
+
+# ---------------------------------------------------------------- format unique des dates : JJ-MM-AAAA
+DATE_FR = re.compile(r"\d{2}-\d{2}-\d{4}")
+
+
+async def test_harvest_date_field_is_prefilled_and_listed_as_dd_mm_yyyy(user: User, db):
+    from datetime import date
+    await user.open("/recoltes")
+    await until(lambda: any(t.row_key == "harvest_id" for t in user.find(kind=ui.table).elements))
+    harvests = next(t for t in user.find(kind=ui.table).elements if t.row_key == "harvest_id")
+    assert harvests.rows and all(DATE_FR.fullmatch(r["date_txt"]) for r in harvests.rows)
+    user.find("Ajouter des récoltes").click()
+    await user.should_see("Séries")
+    field = pick(user, ui.input, label="Date")
+    assert field.value == date.today().strftime("%d-%m-%Y")      # jamais 2026-12-31
+    assert field.props["placeholder"] == "JJ-MM-AAAA"
+    assert field.iso == date.today().isoformat()                 # la base reçoit toujours de l'ISO
+
+
+async def test_series_dialog_dates_are_dd_mm_yyyy_and_week_shortcut_still_works(user: User, db):
+    from datetime import date
+    await open_new_series(user)
+    planting = pick(user, ui.input, label="Date de plantation")
+    assert planting.value == date.today().strftime("%d-%m-%Y")
+    planting.set_value("31-12-2026")
+    await until(lambda: DATE_FR.fullmatch(pick(user, ui.input, label="Début récolte").value.split(" · ")[0]))
+    for label in ("Début récolte", "Fin récolte"):               # champs calculés : même format
+        assert DATE_FR.fullmatch(pick(user, ui.input, label=label).value.split(" · ")[0]), label
+    assert planting.iso == "2026-12-31"
+    planting.set_value("S41")                                    # raccourci semaine → lundi de la semaine 41
+    await until(lambda: DATE_FR.fullmatch(planting.value))
+    assert planting.iso == date.fromisocalendar(2026, 41, 1).isoformat()
+    assert planting.value == date.fromisocalendar(2026, 41, 1).strftime("%d-%m-%Y")
+
+
+async def test_series_end_date_of_perennial_uses_the_same_field(user: User, db):
+    await open_new_series(user)
+    next(c for c in user.find(kind=ui.checkbox).elements if c.text == "Plante pérenne").set_value(True)   # visible si coché
+    end = pick(user, ui.input, label="Date de fin")
+    assert type(end).__name__ == "DateInput"                     # même composant partout
+    assert end.props.get("type") != "date"                       # plus de champ natif du navigateur
+    end.set_value("15/06/2028")                                  # les séparateurs usuels sont acceptés
+    assert end.iso == "2028-06-15"
+    end.set_value("")
+    assert end.iso == ""
+
+
+async def test_task_form_dates_are_dd_mm_yyyy_and_saved_as_iso(user: User, db):
+    await user.open("/taches")
+    user.find(content="Ajouter une tâche").click()
+    await user.should_see("Enregistrer")
+    due = pick(user, ui.input, label="Date prévue")
+    done = pick(user, ui.input, label="Date de réalisation (vide = à faire)")
+    assert type(due).__name__ == type(done).__name__ == "DateInput"
+    assert DATE_FR.fullmatch(due.value)                          # préremplie en JJ-MM-AAAA
+    assert done.value in ("", None) and done.iso == ""
+    due.set_value("01-03-2027")                                  # saisie au format de l'application
+    done.set_value("02-03-2027")
+    pid = q(db, "SELECT planting_id FROM planting_view ORDER BY planting_id LIMIT 1")[0][0]
+    select_series(user, pid)
+    user.find(content="Enregistrer").click()
+    assert q(db, "SELECT assigned_date, completed_date FROM task ORDER BY task_id DESC LIMIT 1") == \
+        [("2027-03-01", "2027-03-02")]                           # la base garde l'ISO

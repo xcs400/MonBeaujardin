@@ -156,7 +156,7 @@ def evolution(f: pd.DataFrame, category: str, step: str = "mois") -> tuple[list[
     piv = (kg.assign(periode=key)
            .pivot_table(index="periode", columns=category, values="quantite",
                         aggfunc="sum", fill_value=0).sort_index())
-    labels = [p.strftime("%m/%Y" if step == "mois" else "%d/%m/%y") for p in piv.index]
+    labels = [p.strftime("%m-%Y" if step == "mois" else "%d-%m-%Y") for p in piv.index]
     return labels, {str(c): [round(float(x), 3) for x in piv[c]] for c in piv.columns}
 
 

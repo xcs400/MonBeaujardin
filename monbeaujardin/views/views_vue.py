@@ -8,6 +8,8 @@ from urllib.parse import quote
 from nicegui import app, ui
 
 from monbeaujardin.core import appstate
+from monbeaujardin.logic import dates
+from monbeaujardin.views.ui_kit import DateInput
 from monbeaujardin.views import views_plan_parcelles as editor
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 from monbeaujardin.views.views_plan import open_series_dialog
@@ -238,15 +240,15 @@ def render() -> None:
 
     def set_day(value) -> None:
         try:
-            day = date.fromisoformat(str(value))
+            day = date.fromisoformat(dates.to_iso(value))
         except ValueError:
             return
         if not 1900 <= day.year <= 2200:
             return
         view["day"] = app.storage.user["vue_date"] = day.isoformat()
         week.set_text(week_label())
-        if field.value != view["day"]:
-            field.set_value(view["day"])
+        if field.iso != view["day"]:
+            field.set_iso(view["day"])
         else:
             content.refresh()
 
@@ -264,8 +266,7 @@ def render() -> None:
     with ui.row().classes("items-center gap-2"):
         ui.button(icon="chevron_left", on_click=lambda: jump(-1)).props("flat round").tooltip(
             "Changement précédent")
-        field = ui.input("Date", value=view["day"],
-                         on_change=lambda e: set_day(e.value)).props("type=date dense outlined")
+        field = DateInput("Date", view["day"], on_change=lambda e: set_day(e.value))
         ui.button(icon="chevron_right", on_click=lambda: jump(1)).props("flat round").tooltip(
             "Changement suivant")
         week = ui.label(week_label()).classes("font-bold")

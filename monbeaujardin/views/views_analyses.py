@@ -319,7 +319,7 @@ def render_market_prices() -> None:
         with ui.row().classes("items-center gap-4"):
             ui.link("Page RNM (prix du jour)", entry.url, new_tab=True)
             ui.link("Historique 12 mois", marche.history_url(entry), new_tab=True)
-            when = f"{entry.when:%d/%m/%Y %H:%M}" if entry.when else ""
+            when = f"{entry.when:%d-%m-%Y %H:%M}" if entry.when else ""
             ui.label(f"Relevé le {when} " + ("(cache local)" if entry.cached else "(en direct)")
                      ).classes("text-caption text-grey-7")
 

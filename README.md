@@ -129,6 +129,18 @@ Installez les dépendances de développement puis lancez les tests :
 Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte de `data/dbgarden.db`
 (voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
 
+## Format des dates
+
+Partout dans l'interface (formulaires, tableaux, infobulles, exports CSV et Excel), les dates se saisissent et
+s'affichent en **`JJ-MM-AAAA`** (par exemple `31-12-2026`). La base de données garde l'ISO (`2026-12-31`) :
+la conversion est faite à un seul endroit, `monbeaujardin/logic/dates.py`, et tous les champs de saisie utilisent
+le même composant `DateInput` (`monbeaujardin/views/ui_kit.py`).
+
+- Le champ accepte aussi `31/12/2026`, `31.12.2026` et l'ISO ; le calendrier flottant (icône à droite) remplit le champ.
+- Dans le formulaire de série, la date de plantation accepte aussi une semaine : `S41` donne le lundi de la semaine 41.
+- **Paramètres → Format des dates** : « Semaine (S41) » affiche les dates des listes et des calendriers sous forme
+  de numéro de semaine, « Complète (31-12-2026) » affiche la date entière. Les champs de saisie restent toujours en `JJ-MM-AAAA`.
+
 ## Cumul des récoltes
 
 La page **Récoltes** a deux onglets : **Saisie** (liste, ajout, modification) et **Cumul**.

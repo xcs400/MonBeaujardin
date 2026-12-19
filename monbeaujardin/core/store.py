@@ -361,7 +361,7 @@ class Store:
             return []
         files = sorted(BACKUP_DIR.glob(f"{self.path.stem}-*.db"), reverse=True)
         return [{"nom": f.name, "taille": f"{f.stat().st_size / 1024:.0f} Ko",
-                 "date": datetime.fromtimestamp(f.stat().st_mtime).strftime("%d/%m/%Y %H:%M")}
+                 "date": datetime.fromtimestamp(f.stat().st_mtime).strftime("%d-%m-%Y %H:%M")}
                 for f in files]
 
     # -- référentiels -------------------------------------------------------

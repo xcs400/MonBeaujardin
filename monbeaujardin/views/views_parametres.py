@@ -632,7 +632,7 @@ def general_tab() -> None:
                                        ui.notify("Verrou " + ("activé" if e.value else "désactivé"))))
     with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
         ui.label("Affichage").classes("text-lg font-medium")
-        ui.select({"week": "Semaine (S41)", "full": "Complète (12/10)"}, label="Format des dates",
+        ui.select({"week": "Semaine (S41)", "full": "Complète (31-12-2026)"}, label="Format des dates",
                   value=cfg["date_display"],
                   on_change=lambda e: appstate.set_option(date_display=e.value)).props(
             "outlined dense").classes("w-64")

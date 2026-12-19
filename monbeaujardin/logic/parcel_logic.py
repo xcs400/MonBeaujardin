@@ -432,7 +432,7 @@ def build_occupation_strip_svg(year: int, width: int, height: int, segments: lis
         percent = seg["percent"]
         full = percent > 100.0001
         label = f"{percent:.0f} %"
-        title = (f"{seg['start']:%d/%m} → {seg['end']:%d/%m} : {label} "
+        title = (f"{seg['start']:%d-%m-%Y} → {seg['end']:%d-%m-%Y} : {label} "
                  f"({seg['total']:g} m sur {seg['bed_length']:g} m)"
                  + (" — SUROCCUPATION" if full else ""))
         parts.append(f'<rect x="{x:.2f}" y="0" width="{max(w, 1):.2f}" height="{height}" '

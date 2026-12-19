@@ -17,7 +17,7 @@ def row(**kw):
 
 
 def test_formats_dates_and_numbers_in_french():
-    assert plan_sheet.fr_date("2022-05-10") == "10/05/2022"
+    assert plan_sheet.fr_date("2022-05-10") == "10-05-2022"
     assert plan_sheet.fr_date(None) == "" and plan_sheet.fr_date("") == ""
     assert plan_sheet.fr_number(1234.5, 2) == "1\u202f234,5"
     assert plan_sheet.fr_number(4.0, 1) == "4"
@@ -38,7 +38,7 @@ def test_display_per_kind():
     r = plan_sheet.sheet_rows([row()])[0]
     assert plan_sheet.display(r, "sowing_date") == ""
     assert plan_sheet.display(r, "sowing_week") == ""
-    assert plan_sheet.display(r, "planting_date") == "10/05"            # écran : sans l'année
+    assert plan_sheet.display(r, "planting_date") == "10-05-2022"       # écran : date complète
     assert plan_sheet.display(r, "planting_week") == "S19"
     assert plan_sheet.display(r, "end_harvest_week") == ""
     assert plan_sheet.display(r, "end_harvest_date") == ""
@@ -59,7 +59,7 @@ def test_table_rows_keep_raw_value_for_sorting_and_french_text_for_display():
     keys = ["crop", "planting_date", "planting_week", "length"]
     t = plan_sheet.table_rows(plan_sheet.sheet_rows([row()]), keys)[0]
     assert t["planting_id"] == 1
-    assert t["planting_date"] == "2022-05-10" and t["planting_date__fr"] == "10/05"
+    assert t["planting_date"] == "2022-05-10" and t["planting_date__fr"] == "10-05-2022"
     assert t["planting_week"] == "2022-05-10" and t["planting_week__fr"] == "S19"   # tri chronologique
     assert t["length"] == 4.0 and t["length__fr"] == "4"
     cols = plan_sheet.table_columns(keys)
@@ -73,7 +73,7 @@ def test_csv_is_french_excel_friendly():
     assert data.startswith(b"\xef\xbb\xbf")
     lines = data.decode("utf-8-sig").splitlines()
     assert lines[0] == "Culture;Emplacements;Longueur (m);Plantation"
-    assert lines[1] == 'Tomate;"A; ""B""";4,5;10/05/2022'
+    assert lines[1] == 'Tomate;"A; ""B""";4,5;10-05-2022'
 
 
 def test_xlsx_has_header_typed_numbers_and_freeze_panes():
@@ -81,7 +81,7 @@ def test_xlsx_has_header_typed_numbers_and_freeze_panes():
     data = plan_sheet.to_xlsx(plan_sheet.sheet_rows([row()]), keys)
     ws = load_workbook(BytesIO(data)).active
     assert [c.value for c in ws[1]] == ["Culture", "Longueur (m)", "Plantation"]
-    assert [c.value for c in ws[2]] == ["Tomate", 4, "10/05/2022"]
+    assert [c.value for c in ws[2]] == ["Tomate", 4, "10-05-2022"]
     assert isinstance(ws["B2"].value, (int, float)) and ws.freeze_panes == "A2"   # nombre, pas du texte
 
 
@@ -106,13 +106,13 @@ def test_week_numbers_are_iso_and_follow_each_date_column():
     for week_key, date_key in plan_sheet.WEEK_SOURCE.items():
         assert keys.index(week_key) == keys.index(date_key) + 1     # semaine juste après sa date
         assert week_key in plan_sheet.DEFAULT_VISIBLE and plan_sheet.KINDS[week_key] == "week"
-    assert plan_sheet.fr_day_month("2022-05-10") == "10/05" and plan_sheet.fr_day_month(None) == ""
+    assert plan_sheet.fr_date("2022-05-10") == "10-05-2022" and plan_sheet.fr_date(None) == ""
 
 
 def test_exports_keep_the_full_date_and_add_the_week():
     keys = ["planting_date", "planting_week", "end_harvest_week"]
     rows = plan_sheet.sheet_rows([row()])
     assert plan_sheet.to_csv(rows, keys).decode("utf-8-sig").splitlines() == [
-        "Plantation;Sem. plantation;Sem. fin récolte", "10/05/2022;S19;"]
+        "Plantation;Sem. plantation;Sem. fin récolte", "10-05-2022;S19;"]
     ws = load_workbook(BytesIO(plan_sheet.to_xlsx(rows, keys))).active
-    assert [c.value for c in ws[2]] in (["10/05/2022", "S19", None], ["10/05/2022", "S19", ""])
+    assert [c.value for c in ws[2]] in (["10-05-2022", "S19", None], ["10-05-2022", "S19", ""])
