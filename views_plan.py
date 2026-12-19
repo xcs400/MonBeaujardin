@@ -277,6 +277,33 @@ def section(icon: str, title: str) -> None:
         ui.label(title).classes("text-subtitle1 font-medium text-primary")
 
 
+def show_calendar(crop: str) -> None:
+    """Fenêtre d'aide : lignes du calendrier Hortaplan de la culture, sous abri ou non."""
+    import hortaplan
+    with ui.dialog() as dialog, ui.card().classes("w-[min(900px,96vw)] max-w-none gap-2"):
+        ui.label(f"Calendrier Hortaplan — {crop}").classes("text-lg font-bold")
+        groups = hortaplan.decode(crop)
+        if not groups:
+            ui.label("Aucune donnée Hortaplan pour cette culture.").classes("text-grey-7")
+        for group in groups:
+            if len(groups) > 1:
+                ui.label(group["name"]).classes("font-bold mt-2")
+            ui.table(
+                columns=[{"name": n, "label": l, "field": n, "align": "left"} for n, l in (
+                    ("step", "Étape"), ("window", "Période de l'étape"),
+                    ("harvest", "Récolte"), ("frost", "Risque de gel"), ("note", ""))],
+                rows=[{"step": f"{'🏠 ' if line['under_cover'] else ''}{line['step']}",
+                       "window": line["window"], "harvest": line["harvest"],
+                       "frost": line["frost"], "note": "récolte marquée *" if line["starred"] else ""}
+                      for line in group["lines"]],
+                row_key="step",
+            ).props("dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
+                "w-full")
+        ui.label(hortaplan.source_note()).classes("text-caption text-grey-7")
+        ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
+    dialog.open()
+
+
 def open_series_dialog(store, planting_id: int | None,
                        refresh_page: Callable[[], object]) -> None:
     if planting_id is not None:
@@ -313,8 +340,12 @@ def open_series_dialog(store, planting_id: int | None,
 
     with ui.dialog() as dlg, ui.card().classes(
             "w-[min(1180px,98vw)] max-w-none max-h-[92vh] overflow-y-auto gap-2 p-4"):
-        ui.label("Modifier la série" if editing else "Nouvelle série").classes(
-            "text-xl font-bold")
+        with ui.row().classes("w-full items-center justify-between no-wrap"):
+            ui.label("Modifier la série" if editing else "Nouvelle série").classes(
+                "text-xl font-bold")
+            help_button = ui.button(icon="help_outline", on_click=lambda: show_calendar(
+                crop_options.get(crop_select.value, ""))).props(
+                "flat round dense color=grey-7").tooltip("Calendrier Hortaplan de la culture")
 
         # --- Culture + type -------------------------------------------------
         section("eco", "Culture")

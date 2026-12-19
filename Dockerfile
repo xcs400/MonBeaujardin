@@ -25,7 +25,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Tous les modules Python (les test_*.py et conftest.py sont exclus par .dockerignore) :
 # plus besoin de modifier cette ligne à chaque nouveau fichier .py.
-COPY --chown=app:app *.py variety_images.json rnm_mapping.json dbgarden.db /opt/dbgarden/
+COPY --chown=app:app *.py variety_images.json rnm_mapping.json calendrier_hortaplan.json dbgarden.db /opt/dbgarden/
 COPY --chown=app:app illustrations_potager/ /opt/dbgarden/illustrations_potager/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
