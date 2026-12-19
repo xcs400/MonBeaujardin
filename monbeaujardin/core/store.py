@@ -1096,7 +1096,7 @@ class Store:
         return {"capacity": capacity, "rotation": rotation}
 
     def alerts_for_planting(self, values: dict, planting_id: int | None = None) -> list[str]:
-        from monbeaujardin.logic import parcel_logic
+        from monbeaujardin.logic import dates, parcel_logic
         from monbeaujardin.views.ui_kit import fr_num
         rows = self.location_tree()
         occupations = self.location_occupations()
@@ -1142,7 +1142,8 @@ class Store:
                 if length > float(available):
                     total = length + (float(row["bed_length"]) - available)
                     messages.append(f"« {row['name']} : {fr_num(total, 1)} m prévus pour "
-                                    f"{fr_num(row['bed_length'], 1)} m de planche autour du {start}. »")
+                                    f"{fr_num(row['bed_length'], 1)} m de planche autour du "
+                                    f"{dates.to_display(start)}. »")
         return list(dict.fromkeys(messages))
 
     # -- valeurs de vente proposées pour une nouvelle série ----------------------

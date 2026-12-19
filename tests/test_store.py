@@ -779,3 +779,21 @@ def test_used_refs_and_series_of_a_crop(db):
     assert [s["planting_date"] for s in series] == sorted(s["planting_date"] for s in series)
     brocoli = next(i for i, name in crops.items() if name == "Brocoli")
     assert store.list_crop_series(brocoli) == []
+
+
+def test_bed_capacity_alert_uses_the_application_date_format(db):
+    """4 m voulus sur une planche de 4 m dont 1 m est déjà pris : 3 m libres, 5 m prévus (4 + 1 déjà là)."""
+    from monbeaujardin.core.store import Store
+    store = Store(db)
+    store.location_tree = lambda *a, **k: [
+        {"location_id": 1, "parent_id": None, "name": "T2", "bed_length": None},
+        {"location_id": 2, "parent_id": 1, "name": "T2R3", "bed_length": 4}]
+    store.location_occupations = lambda *a, **k: [
+        {"planting_id": 10, "location_id": 2, "start": "2026-03-15", "end": "2026-09-30", "length": 1},   # encore là
+        {"planting_id": 11, "location_id": 2, "start": "2026-03-01", "end": "2026-06-30", "length": 2}]   # déjà finie
+    values = {"location_ids": [2], "planting_date": "2026-09-02", "end_harvest_date": "2026-12-01",
+              "length": 4, "family_id": None}
+    assert store.alerts_for_planting(values) == ["« T2R3 : 5 m prévus pour 4 m de planche autour du 02-09-2026. »"]
+    assert store.alerts_for_planting({**values, "length": 3}) == []                 # 3 m tiennent dans les 3 m libres
+    assert store.alerts_for_planting({**values, "planting_date": "2026-10-15"}) == []   # plantée après la fin de l'autre
+    assert store.alerts_for_planting(values, planting_id=10) == []                 # en modifiant la série 10, elle ne se compte pas
