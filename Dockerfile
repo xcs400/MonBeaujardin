@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DBGARDEN_IMAGE_DIR=/data/illustrations_potager \
     DBGARDEN_VARIETY_MAPPING=/data/variety_images.json \
     DBGARDEN_RNM_MAP=/data/rnm_mapping.json \
+    DBGARDEN_HORTAPLAN=/data/calendrier_hortaplan.json \
     DBGARDEN_RNM_CACHE=/data/rnm_cache
 
 RUN apt-get update \

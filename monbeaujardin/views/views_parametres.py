@@ -14,6 +14,8 @@ from monbeaujardin.core import auth
 from monbeaujardin.core.store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGardenError, Store
 from monbeaujardin.views import views_analyses
 from monbeaujardin.views.ui_kit import confirm, notify_error, page_frame
+from monbeaujardin.logic import dates, hortaplan
+from monbeaujardin.logic.plan_sheet import PLANTING_TYPES
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 from monbeaujardin.paths import DATA_DIR, PROJECT_ROOT
 
@@ -25,9 +27,11 @@ class RefPanel:
     """Liste éditable d'un référentiel ; peut piloter un panneau enfant (famille → espèce…)."""
 
     def __init__(self, name: str, child: "RefPanel | None" = None, parent_hint: str = "",
-                 on_select: Callable[[int], None] | None = None):
+                 on_select: Callable[[int | None], None] | None = None,
+                 keep: Callable[[str], set[int] | None] | None = None):
         self.name, self.child, self.parent_hint = name, child, parent_hint
         self.on_select = on_select
+        self.keep = keep            # rend les identifiants à afficher (None : tout afficher)
         self.ref = REFS[name]
         self.parent_id: int | None = None
         self.selected: int | None = None
@@ -62,11 +66,15 @@ class RefPanel:
                     "text-grey-7 text-sm")
                 return
             items = store.ref_list(self.name, self.parent_id)
+            kept = self.keep(self.name) if self.keep else None
+            if kept is not None:
+                items = [it for it in items if it[self.ref.pk] in kept]
             crop_name = (store.ref_options("crop").get(self.parent_id)
                          if self.name == "variety" and self.parent_id is not None else None)
             image_catalog = ImageCatalog() if crop_name else None
             if not items:
-                ui.label("Aucun élément.").classes("text-grey-7 text-sm")
+                ui.label("Aucun élément utilisé dans une série." if kept is not None
+                         else "Aucun élément.").classes("text-grey-7 text-sm")
             with ui.list().props("dense separator").classes("w-full"):
                 for it in items:
                     iid = it[self.ref.pk]
@@ -107,11 +115,18 @@ class RefPanel:
         if self.on_select:
             self.on_select(item_id)
 
+    def reset(self) -> None:
+        """Réaffiche la liste après un changement de filtre : la sélection est abandonnée."""
+        self.set_parent(self.parent_id)
+
     def set_parent(self, parent_id: int | None) -> None:
+        had_selection = self.selected is not None
         self.parent_id, self.selected = parent_id, None
         self.render()
         if self.child:
             self.child.set_parent(None)
+        if had_selection and self.on_select:
+            self.on_select(None)            # les panneaux qui dépendent de cette sélection se vident
 
     # ---- formulaire -----------------------------------------------------
     def open_form(self, item: dict | None) -> None:
@@ -211,13 +226,14 @@ class RefPanel:
         ui.notify("Supprimé.", type="positive")
 
 
-def _hierarchy(names: list[str], hints: list[str]) -> list[RefPanel]:
+def _hierarchy(names: list[str], hints: list[str],
+               keep: Callable[[str], set[int] | None] | None = None) -> list[RefPanel]:
     """Trois colonnes liées : le choix d'un élément alimente la colonne suivante."""
     panels: list[RefPanel] = []
     with ui.row().classes("w-full gap-4 items-start no-wrap"):
         for name, hint in zip(names, hints):
             with ui.card().classes("grow basis-0 min-w-0 p-3"):
-                panels.append(RefPanel(name, parent_hint=hint))
+                panels.append(RefPanel(name, parent_hint=hint, keep=keep))
     for parent, child in zip(panels, panels[1:]):
         parent.child = child
     return panels
@@ -274,12 +290,29 @@ def render() -> None:
                 general_tab()
             with ui.tab_panel(t_plant):
                 if store.available:
+                    only_used = ui.checkbox(
+                        "Seulement les familles, espèces et variétés utilisées dans mes séries",
+                        value=bool(app.storage.user.get("refs_only_used", False))).mark("refs-only-used")
+
+                    def keep(name: str) -> set[int] | None:       # relu à chaque affichage : séries à jour
+                        return store.used_refs()[name] if only_used.value else None
+
                     panels = _hierarchy(["family", "crop", "variety"],
-                                        ["", "Sélectionne une famille.", "Sélectionne une espèce."])
-                    if len(panels) > 1:
-                        panels[1].on_select = variety_images_tab()
-                    else:
-                        variety_images_tab()
+                                        ["", "Sélectionne une famille.", "Sélectionne une espèce."], keep)
+                    calendar, images = hortaplan_tab(), variety_images_tab()
+
+                    def crop_selected(crop_id: int | None) -> None:
+                        for follow in (calendar, images):
+                            if follow:
+                                follow(crop_id)
+
+                    panels[1].on_select = crop_selected
+
+                    def toggle_only_used(event) -> None:
+                        app.storage.user["refs_only_used"] = bool(event.value)
+                        panels[0].reset()
+
+                    only_used.on_value_change(toggle_only_used)
                 else:
                     ui.label("Choisis d'abord une base (onglet Général).")
             with ui.tab_panel(t_task):
@@ -376,6 +409,181 @@ def user_tab() -> None:
                 ui.navigate.reload()
 
             ui.button("Enregistrer", icon="check", on_click=save).props("color=primary")
+
+
+def hortaplan_tab() -> Callable[[int | None], None] | None:
+    """Carte « Calendrier théorique » de l'espèce sélectionnée : lignes de calendrier_hortaplan.json
+    modifiables, puis (en consultation) les dates des séries existantes de cette espèce."""
+    store = appstate.STORE
+    crops = store.ref_options("crop")
+    if not crops:
+        return None
+    state: dict = {"crop_id": None, "rows": [], "dirty": False}
+
+    with ui.card().classes("w-full mt-4 p-4 gap-3"):
+        box = ui.column().classes("w-full gap-3")
+
+    def mark_dirty() -> None:
+        if not state["dirty"]:
+            state["dirty"] = True
+            draw_status()
+
+    status_holder: dict = {}
+
+    def draw_status() -> None:
+        label = status_holder.get("label")
+        if label is not None:
+            label.set_text("● modifications non enregistrées" if state["dirty"] else "")
+
+    def load_rows() -> None:
+        crop = crops[state["crop_id"]]
+        state["rows"], state["dirty"] = hortaplan.editable_rows(crop), False
+
+    def save() -> None:
+        crop = crops[state["crop_id"]]
+        try:
+            count = hortaplan.save_crop(crop, state["rows"])
+        except hortaplan.HortaplanError as exc:
+            notify_error(exc)
+            return
+        except OSError as exc:
+            notify_error(Exception(f"Impossible d'écrire {hortaplan.PATH.name} : {exc}"))
+            return
+        load_rows()
+        ui.notify(f"Calendrier de « {crop} » enregistré ({count} ligne(s)).", type="positive")
+        draw()
+
+    def cancel() -> None:
+        load_rows()
+        draw()
+
+    def add_row() -> None:
+        state["rows"].append(hortaplan.blank_row())
+        state["dirty"] = True
+        draw()
+
+    def delete_row(index: int) -> None:
+        del state["rows"][index]
+        state["dirty"] = True
+        draw()
+
+    def bind(widget, row: dict, key: str, editable: bool):
+        """Recopie la saisie dans la ligne en cours d'édition (rien n'est écrit avant « Enregistrer »)."""
+        def changed(event) -> None:
+            row[key] = event.value
+            mark_dirty()
+        widget.on_value_change(changed)
+        if not editable:
+            widget.disable()
+        return widget
+
+    def window_fields(row: dict, index: int, prefix: str, title: str, hint: str, editable: bool) -> None:
+        with ui.row().classes("items-center gap-2"):
+            ui.label(title).classes("w-32 text-sm font-medium")
+            for part, caption in (("start", "Début"), ("end", "Fin")):
+                key = f"{prefix}_{part}"
+                bind(ui.input(caption, value=row[key], placeholder="JJ-MM").props(
+                    "outlined dense").classes("w-24").mark(f"hortaplan-{index}-{key}"), row, key, editable)
+                bind(ui.checkbox("année suivante", value=row[f"{key}_next"]).props("dense").mark(
+                    f"hortaplan-{index}-{key}_next"), row, f"{key}_next", editable)
+            ui.label(hint).classes("text-xs text-grey-7")
+
+    def draw() -> None:
+        box.clear()
+        crop_id = state["crop_id"]
+        with box:
+            if crop_id is None:
+                ui.label("Calendrier théorique (Hortaplan)").classes("text-lg font-medium")
+                ui.label("Sélectionne une espèce pour voir et modifier son calendrier théorique.").classes(
+                    "text-grey-7 text-sm")
+                return
+            crop = crops[crop_id]
+            editable = store.writable
+            with ui.row().classes("w-full items-center gap-2"):
+                ui.label(f"Calendrier théorique — {crop}").classes("text-lg font-medium")
+                status_holder["label"] = ui.label("").classes("text-sm text-orange-8")
+                ui.space()
+                add = ui.button("Ajouter une ligne", icon="add", on_click=add_row).props(
+                    "flat dense color=primary").mark("hortaplan-add")
+                undo = ui.button("Annuler", on_click=cancel).props("flat dense").mark("hortaplan-cancel")
+                ok = ui.button("Enregistrer", icon="save", on_click=save).props(
+                    "dense color=primary").mark("hortaplan-save")
+                if not editable:
+                    for button in (add, undo, ok):
+                        button.disable()
+            draw_status()
+            ui.label(hortaplan.source_note() + " Les dates sont au format JJ-MM (jour-mois), sans année : "
+                     "« année suivante » reporte la date sur l'année d'après.").classes("text-xs text-grey-7")
+            if not editable:
+                ui.label("Lecture seule : la base est ouverte en lecture seule.").classes("text-sm text-orange-8")
+            if not state["rows"]:
+                ui.label("Pas de calendrier théorique pour cette espèce : « Ajouter une ligne » en crée un."
+                         ).classes("text-grey-7 text-sm")
+            for index, row in enumerate(state["rows"]):
+                with ui.card().props("flat bordered").classes("w-full p-2 gap-1"):
+                    with ui.row().classes("w-full items-end gap-2"):
+                        bind(ui.input("Variante", value=row["variante"]).props("outlined dense").classes(
+                            "w-40").mark(f"hortaplan-{index}-variante"), row, "variante", editable)
+                        bind(ui.select(hortaplan.STEP_LABELS, value=row["etape"], label="Étape").props(
+                            "outlined dense").classes("w-56").mark(f"hortaplan-{index}-etape"),
+                            row, "etape", editable)
+                        bind(ui.select(hortaplan.FROST_LABELS, value=row["risque_gel"],
+                                       label="Risque de gel").props("outlined dense").classes("w-44").mark(
+                            f"hortaplan-{index}-risque_gel"), row, "risque_gel", editable)
+                        bind(ui.number("Code secondaire", value=row["code_secondaire"], format="%d",
+                                       min=0, step=1).props("outlined dense").classes("w-32").mark(
+                            f"hortaplan-{index}-code_secondaire"), row, "code_secondaire", editable)
+                        bind(ui.checkbox("Récolte marquée ★", value=row["indicateur_final"]).props(
+                            "dense").mark(f"hortaplan-{index}-indicateur_final"), row, "indicateur_final",
+                            editable)
+                        ui.space()
+                        delete = ui.button(icon="delete", on_click=lambda i=index: delete_row(i)).props(
+                            "flat round dense color=negative").tooltip("Supprimer cette ligne").mark(
+                            f"hortaplan-{index}-delete")
+                        if not editable:
+                            delete.disable()
+                    window_fields(row, index, "step", "Fenêtre de l'étape", "", editable)
+                    window_fields(row, index, "harvest", "Fenêtre de récolte",
+                                  "vides : pas de récolte pour cette ligne", editable)
+            ui.separator()
+            draw_series(crop_id, crop)
+
+    def draw_series(crop_id: int, crop: str) -> None:
+        series = store.list_crop_series(crop_id)
+        ui.label(f"Séries existantes — {crop}").classes("text-lg font-medium")
+        ui.label("Consultation : dates réelles des séries de cette espèce (à modifier depuis le plan de culture).",
+                 ).classes("text-xs text-grey-7")
+        if not series:
+            ui.label("Aucune série pour cette espèce.").classes("text-grey-7 text-sm")
+            return
+        columns = [{"name": key, "label": label, "field": key, "align": "left", "sortable": True}
+                   for key, label in (("variety", "Variété"), ("type", "Type"), ("sowing", "Semis"),
+                                      ("repot", "Repiquage"), ("planting", "Plantation"),
+                                      ("harvest_start", "Début récolte"), ("harvest_end", "Fin récolte"))]
+        rows = [{
+            "planting_id": r["planting_id"], "variety": r["variety"],
+            "type": PLANTING_TYPES.get(r["planting_type"], ""),
+            "sowing": dates.to_display(r["sowing_date"]), "repot": dates.to_display(r["repot_date"]),
+            "planting": dates.to_display(r["planting_date"]),
+            "harvest_start": dates.to_display(r["beg_harvest_date"]),
+            "harvest_end": dates.to_display(r["end_harvest_date"]),
+        } for r in series]
+        ui.table(columns=columns, rows=rows, row_key="planting_id").props("dense flat").classes(
+            "w-full").mark("hortaplan-series")
+
+    def select_crop(crop_id: int | None) -> None:
+        crop_id = crop_id if crop_id in crops else None
+        if state["dirty"] and crop_id != state["crop_id"]:
+            ui.notify("Modifications non enregistrées du calendrier abandonnées.", type="warning")
+        state["crop_id"] = crop_id
+        if crop_id is None:
+            state["rows"], state["dirty"] = [], False
+        else:
+            load_rows()
+        draw()
+
+    draw()
+    return select_crop
 
 
 def variety_images_tab() -> Callable[[int], None] | None:

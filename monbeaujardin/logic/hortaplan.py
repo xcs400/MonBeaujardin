@@ -1,14 +1,19 @@
 """Calendrier Hortaplan (calendrier_hortaplan.json) décodé pour l'aide du formulaire de série."""
 from __future__ import annotations
 
+import copy
+import datetime
 import json
+import os
 import re
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
+
 from monbeaujardin.paths import DATA_DIR
 
-PATH = DATA_DIR / "calendrier_hortaplan.json"
+# DBGARDEN_HORTAPLAN permet de placer le fichier (modifiable depuis les Paramètres) sur un volume Docker.
+PATH = Path(os.environ.get("DBGARDEN_HORTAPLAN") or DATA_DIR / "calendrier_hortaplan.json")
 MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
           "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 STEPS = {                     # libellé lisible et ordre d'affichage
@@ -79,3 +84,175 @@ def source_note() -> str:
     place = data.get("localisation", {})
     return (f"Hortaplan — {place.get('nom', '')} ({place.get('departement', '')}), "
             f"altitude {place.get('altitude_m', '?')} m. Fenêtres récurrentes, sans année fixe.")
+
+
+# ---------------------------------------------------------------------------------------------
+# Édition du calendrier théorique (Paramètres → espèce sélectionnée)
+# ---------------------------------------------------------------------------------------------
+class HortaplanError(ValueError):
+    """Saisie invalide dans le calendrier théorique (message prêt à afficher)."""
+
+
+STEP_LABELS = {key: label for key, (label, _) in STEPS.items()}
+FROST_LABELS = dict(FROST)
+FINAL_CODES = {0: "aucun_asterisque", 1: "recolte_marquee_avec_asterisque"}   # indicateur_final → libellé
+
+
+def parse_day_month(text) -> str:
+    """Saisie « 9-10 », « 09/10 » ou « 09.10 » → « 09-10 » (jour-mois d'une fenêtre récurrente).
+
+    Le 29 février est accepté : les fenêtres n'ont pas d'année fixe.
+    """
+    m = re.fullmatch(r"\s*(\d{1,2})[-/.](\d{1,2})\s*", str(text or ""))
+    if m:
+        day, month = int(m[1]), int(m[2])
+        try:
+            datetime.date(2024, month, day)             # 2024 est bissextile
+            return f"{day:02d}-{month:02d}"
+        except ValueError:
+            pass
+    raise HortaplanError(f"« {str(text).strip()} » n'est pas un jour-mois valide (attendu JJ-MM, par exemple 15-03).")
+
+
+def _ordinal(day_month: str, next_year: bool) -> int:
+    day, month = (int(x) for x in day_month.split("-"))
+    return datetime.date(2023, month, day).timetuple().tm_yday + (365 if next_year else 0)
+
+
+def _point(text, next_year: bool) -> dict:
+    return {"jour_mois": parse_day_month(text), "decalage_annee": 1 if next_year else 0}
+
+
+def _window(start, start_next, end, end_next, label: str, optional: bool) -> dict | None:
+    if optional and not str(start or "").strip() and not str(end or "").strip():
+        return {"debut": None, "fin": None}             # pas de récolte pour cette ligne
+    if not str(start or "").strip() or not str(end or "").strip():
+        raise HortaplanError(f"{label} : le début et la fin sont obligatoires.")
+    begin, finish = _point(start, start_next), _point(end, end_next)
+    if _ordinal(finish["jour_mois"], finish["decalage_annee"]) < _ordinal(begin["jour_mois"], begin["decalage_annee"]):
+        raise HortaplanError(f"{label} : la fin ({day_label(finish)}) précède le début ({day_label(begin)}). "
+                             "Cochez « année suivante » si la fenêtre passe le 31 décembre.")
+    return {"debut": begin, "fin": finish}
+
+
+def _code_of(mapping: dict, label: str) -> int:
+    for code, name in mapping.items():
+        if name == label:
+            return int(code)
+    raise HortaplanError(f"Code inconnu pour « {label} ».")
+
+
+def to_line(row: dict, line_id: int, codes: dict | None = None) -> dict:
+    """Ligne de formulaire (à plat) → ligne du fichier JSON, dans l'ordre habituel des clés.
+
+    Les champs dérivés (``etape_code``, ``risque_gel_code``, ``indicateur_final_libelle``) sont recalculés
+    pour rester cohérents avec ce qui est choisi dans le formulaire.
+    """
+    codes = codes or load()["codes"]
+    step, frost = row.get("etape"), row.get("risque_gel")
+    if step not in STEPS:
+        raise HortaplanError("Choisis une étape.")
+    if frost not in FROST:
+        raise HortaplanError("Choisis un risque de gel.")
+    try:
+        secondary = int(row.get("code_secondaire") or 0)
+    except (TypeError, ValueError):
+        raise HortaplanError("Le code secondaire doit être un nombre entier.") from None
+    final = 1 if row.get("indicateur_final") else 0
+    line: dict = {"id": int(line_id)}
+    if str(row.get("variante") or "").strip():
+        line["variante"] = str(row["variante"]).strip()
+    line.update({
+        "etape": step,
+        "etape_code": _code_of(codes["etape"], step),
+        "code_secondaire": secondary,
+        "fenetre_etape": _window(row.get("step_start"), row.get("step_start_next"),
+                                 row.get("step_end"), row.get("step_end_next"),
+                                 f"{STEP_LABELS[step]} (fenêtre de l'étape)", optional=False),
+        "risque_gel": frost,
+        "risque_gel_code": _code_of(codes["risque_gel"], frost),
+        "fenetre_recolte": _window(row.get("harvest_start"), row.get("harvest_start_next"),
+                                   row.get("harvest_end"), row.get("harvest_end_next"),
+                                   f"{STEP_LABELS[step]} (fenêtre de récolte)", optional=True),
+        "indicateur_final": final,
+        "indicateur_final_libelle": FINAL_CODES[final],
+    })
+    return line
+
+
+def _flat_point(point: dict | None) -> tuple[str, bool]:
+    return ((point or {}).get("jour_mois") or "", bool((point or {}).get("decalage_annee")))
+
+
+def to_row(line: dict) -> dict:
+    """Ligne du fichier JSON → ligne de formulaire à plat (inverse de ``to_line``)."""
+    step = line.get("fenetre_etape") or {}
+    harvest = line.get("fenetre_recolte") or {}
+    s0, s0n = _flat_point(step.get("debut"))
+    s1, s1n = _flat_point(step.get("fin"))
+    h0, h0n = _flat_point(harvest.get("debut"))
+    h1, h1n = _flat_point(harvest.get("fin"))
+    return {
+        "id": line.get("id"), "variante": line.get("variante") or "", "etape": line["etape"],
+        "step_start": s0, "step_start_next": s0n, "step_end": s1, "step_end_next": s1n,
+        "harvest_start": h0, "harvest_start_next": h0n, "harvest_end": h1, "harvest_end_next": h1n,
+        "risque_gel": line.get("risque_gel", "non_renseigne_ou_non_applicable"),
+        "indicateur_final": bool(line.get("indicateur_final")),
+        "code_secondaire": line.get("code_secondaire", 0),
+    }
+
+
+def blank_row() -> dict:
+    """Ligne vide proposée par « Ajouter une ligne »."""
+    return {"id": None, "variante": "", "etape": "plantation", "step_start": "", "step_start_next": False,
+            "step_end": "", "step_end_next": False, "harvest_start": "", "harvest_start_next": False,
+            "harvest_end": "", "harvest_end_next": False, "risque_gel": "non_renseigne_ou_non_applicable",
+            "indicateur_final": False, "code_secondaire": 0}
+
+
+def crop_key(crop: str) -> str | None:
+    """Clé exacte du fichier pour une culture (comparaison sans accents ni casse), ou None."""
+    wanted = normalize(crop)
+    return next((key for key in load()["cultures"] if normalize(key) == wanted), None)
+
+
+def editable_rows(crop: str) -> list[dict]:
+    """Lignes de la culture, à plat et dans l'ordre du fichier (copies : on peut les modifier)."""
+    return [to_row(line) for line in lines_for(crop)]
+
+
+def save_crop(crop: str, rows: list[dict]) -> int:
+    """Remplace toutes les lignes d'une culture, valide tout avant d'écrire, et retourne leur nombre.
+
+    Les identifiants (numérotés par culture) sont conservés ; une nouvelle ligne prend le suivant.
+    Rien n'est écrit si une ligne est invalide. Sans ligne, la culture disparaît du fichier.
+    """
+    data = copy.deepcopy(load())
+    codes = data["codes"]
+    taken = {int(r["id"]) for r in rows if r.get("id") not in (None, "")}
+    next_id = max(taken, default=0) + 1
+    lines = []
+    for number, row in enumerate(rows, start=1):
+        has_id = row.get("id") not in (None, "")
+        line_id = int(row["id"]) if has_id else next_id
+        next_id += 0 if has_id else 1
+        try:
+            lines.append(to_line(row, line_id, codes))
+        except HortaplanError as exc:
+            raise HortaplanError(f"Ligne {number} : {exc}") from None
+    key = crop_key(crop) or crop
+    if lines:
+        data["cultures"][key] = lines
+    else:
+        data["cultures"].pop(key, None)
+    _write(data)
+    return len(lines)
+
+
+def _write(data: dict) -> None:
+    """Écriture atomique, même mise en forme que le fichier d'origine (pas de diff parasite)."""
+    text = json.dumps(data, indent=2, ensure_ascii=False)
+    tmp = PATH.with_name(PATH.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, PATH)
+    load.cache_clear()

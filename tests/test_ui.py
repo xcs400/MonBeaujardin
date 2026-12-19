@@ -1435,3 +1435,195 @@ async def test_task_form_dates_are_dd_mm_yyyy_and_saved_as_iso(user: User, db):
     user.find(content="Enregistrer").click()
     assert q(db, "SELECT assigned_date, completed_date FROM task ORDER BY task_id DESC LIMIT 1") == \
         [("2027-03-01", "2027-03-02")]                           # la base garde l'ISO
+
+
+# ---------------------------------------------------------------- Paramètres : filtre « utilisés » + calendrier théorique
+def _click_ref_item(user: User, label: str) -> None:
+    from nicegui.testing.user_interaction import UserInteraction
+    item_label = next(iter(user.find(label).elements))
+    item = next(parent for parent in item_label.ancestors() if isinstance(parent, ui.item))
+    UserInteraction(user, {item}, label).click()
+
+
+def _ref_labels(user: User) -> set[str]:
+    return {e.text for e in user.find(kind=ui.item_label).elements}
+
+
+async def _open_plant_tab(user: User) -> None:
+    await user.open("/parametres")
+    user.find("Familles, espèces, variétés").click()
+    await user.should_see("Solanacées")
+
+
+def _select_crop(user: User, crop: str) -> None:
+    from monbeaujardin.core import appstate
+    store = appstate.STORE
+    crop_row = next(r for f in store.ref_options("family") for r in store.ref_list("crop", f)
+                    if r["crop"] == crop)
+    _click_ref_item(user, store.ref_options("family")[crop_row["family_id"]])
+    _click_ref_item(user, crop)
+
+
+def _hp(user: User, marker: str):
+    return next(iter(user.find(marker=marker).elements))
+
+
+def _has(user: User, marker: str) -> bool:
+    """user.find échoue quand rien n'est trouvé : ici on veut juste savoir si l'élément existe."""
+    try:
+        return bool(user.find(marker=marker).elements)
+    except AssertionError:
+        return False
+
+
+async def test_only_used_filter_hides_unused_species_and_varieties(user: User, db):
+    from monbeaujardin.core import appstate
+    store = appstate.STORE
+    crops = store.ref_options("crop")
+    used_crops = {crops[i] for i in store.used_refs()["crop"]}
+    family_id = next(f for f, n in store.ref_options("family").items() if n == "Brassicacées")
+    brassica = {r["crop"] for r in store.ref_list("crop", family_id)}
+    assert "Brocoli" in brassica - used_crops and brassica & used_crops      # le cas de test existe bien
+    await _open_plant_tab(user)
+    _click_ref_item(user, "Brassicacées")
+    await until(lambda: brassica <= _ref_labels(user))                       # sans filtre : toutes les espèces
+    _hp(user, "refs-only-used").set_value(True)
+    await until(lambda: "Brassicacées" in _ref_labels(user) and not brassica & _ref_labels(user))   # sélection levée
+    _click_ref_item(user, "Brassicacées")
+    await until(lambda: brassica & used_crops <= _ref_labels(user))
+    assert not (brassica - used_crops) & _ref_labels(user)                   # seules les espèces utilisées restent
+    _hp(user, "refs-only-used").set_value(False)
+    await until(lambda: "Brassicacées" in _ref_labels(user) and not brassica & _ref_labels(user))
+    _click_ref_item(user, "Brassicacées")
+    await until(lambda: brassica <= _ref_labels(user))                       # filtre retiré : tout revient
+
+
+async def test_only_used_filter_also_applies_to_varieties(user: User, db):
+    from monbeaujardin.core import appstate
+    store = appstate.STORE
+    crop_id = next(i for i, n in store.ref_options("crop").items() if n == "Tomate")
+    used = store.used_refs()["variety"]
+    every = {r["variety"] for r in store.ref_list("variety", crop_id)}
+    kept = {r["variety"] for r in store.ref_list("variety", crop_id) if r["variety_id"] in used}
+    assert kept and kept < every                                             # Tomate a des variétés jamais plantées
+    await _open_plant_tab(user)
+    _hp(user, "refs-only-used").set_value(True)
+    _select_crop(user, "Tomate")
+    await until(lambda: kept <= _ref_labels(user))
+    assert not (every - kept) & _ref_labels(user)
+
+
+async def test_only_used_filter_choice_is_remembered(user: User, db):
+    await _open_plant_tab(user)
+    _hp(user, "refs-only-used").set_value(True)
+    await user.open("/parametres")
+    user.find("Familles, espèces, variétés").click()
+    await until(lambda: _hp(user, "refs-only-used").value is True)
+
+
+async def test_species_card_shows_theoretical_calendar_and_existing_series(user: User, db):
+    from monbeaujardin.core import appstate
+    from monbeaujardin.logic import hortaplan
+    await _open_plant_tab(user)
+    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier théorique.")
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier théorique — Tomate")
+    lines = hortaplan.editable_rows("Tomate")
+    assert lines and _hp(user, "hortaplan-0-step_start").value == lines[0]["step_start"]
+    assert _hp(user, f"hortaplan-{len(lines) - 1}-harvest_end").value == lines[-1]["harvest_end"]
+    assert not _has(user, f"hortaplan-{len(lines)}-step_start")                    # pas de ligne en trop
+    # consultation : les séries existantes de l'espèce, dates en JJ-MM-AAAA
+    tomate = next(i for i, n in appstate.STORE.ref_options("crop").items() if n == "Tomate")
+    table = _hp(user, "hortaplan-series")
+    assert len(table.rows) == len(appstate.STORE.list_crop_series(tomate)) == 3
+    assert all(DATE_FR.fullmatch(r["planting"]) and DATE_FR.fullmatch(r["sowing"]) for r in table.rows)
+    assert all(DATE_FR.fullmatch(r["harvest_start"]) for r in table.rows)
+
+
+async def test_editing_the_theoretical_calendar_saves_to_the_json_file(user: User, db):
+    import json
+    from monbeaujardin.logic import hortaplan
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier théorique — Tomate")
+    before = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
+    _hp(user, "hortaplan-0-step_start").set_value("5-3")
+    _hp(user, "hortaplan-0-step_end_next").set_value(True)
+    _hp(user, "hortaplan-0-risque_gel").set_value("eleve")
+    await user.should_see("modifications non enregistrées")
+    assert json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"] == before     # rien d'écrit avant « Enregistrer »
+    user.find(marker="hortaplan-save").click()
+    await user.should_see("enregistré")
+    after = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
+    first = after["Tomate"][0]
+    assert first["fenetre_etape"]["debut"] == {"jour_mois": "05-03", "decalage_annee": 0}
+    assert first["fenetre_etape"]["fin"]["decalage_annee"] == 1
+    assert (first["risque_gel"], first["risque_gel_code"]) == ("eleve", 3)
+    assert {k: v for k, v in after.items() if k != "Tomate"} == {k: v for k, v in before.items() if k != "Tomate"}
+    await until(lambda: not [e for e in user.find(kind=ui.label).elements if "non enregistrées" in e.text])
+
+
+async def test_invalid_calendar_entry_is_refused_and_nothing_is_written(user: User, db):
+    from monbeaujardin.logic import hortaplan
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier théorique — Tomate")
+    before = hortaplan.PATH.read_text("utf-8")
+    _hp(user, "hortaplan-0-step_end").set_value("31-02")
+    user.find(marker="hortaplan-save").click()
+    await user.should_see("Ligne 1")
+    await user.should_see("31-02")
+    assert hortaplan.PATH.read_text("utf-8") == before
+
+
+async def test_add_and_delete_calendar_lines_then_cancel_discards_edits(user: User, db):
+    import json
+    from monbeaujardin.logic import hortaplan
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier théorique — Tomate")
+    count = len(hortaplan.editable_rows("Tomate"))
+    user.find(marker="hortaplan-add").click()
+    await until(lambda: _has(user, f"hortaplan-{count}-step_start"))
+    _hp(user, f"hortaplan-{count}-step_start").set_value("01-04")
+    _hp(user, f"hortaplan-{count}-step_end").set_value("30-04")
+    user.find(marker="hortaplan-cancel").click()               # annuler : la ligne ajoutée disparaît
+    await until(lambda: not _has(user, f"hortaplan-{count}-step_start"))
+    user.find(marker="hortaplan-add").click()
+    await until(lambda: _has(user, f"hortaplan-{count}-step_start"))
+    _hp(user, f"hortaplan-{count}-step_start").set_value("01-04")
+    _hp(user, f"hortaplan-{count}-step_end").set_value("30-04")
+    user.find(marker="hortaplan-save").click()
+    await until(lambda: len(json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Tomate"]) == count + 1)
+    saved = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Tomate"]
+    assert saved[-1]["id"] == max(l["id"] for l in saved[:-1]) + 1
+    user.find(marker=f"hortaplan-{count}-delete").click()
+    await until(lambda: not _has(user, f"hortaplan-{count}-step_start"))
+    user.find(marker="hortaplan-save").click()
+    await until(lambda: len(json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Tomate"]) == count)
+
+
+async def test_species_without_calendar_can_get_one_and_series_list_can_be_empty(user: User, db):
+    import json
+    from monbeaujardin.logic import hortaplan
+    hortaplan.save_crop("Brocoli", [])                         # espèce sans calendrier théorique
+    await _open_plant_tab(user)
+    _select_crop(user, "Brocoli")
+    await user.should_see("Pas de calendrier théorique pour cette espèce")
+    await user.should_see("Aucune série pour cette espèce.")
+    user.find(marker="hortaplan-add").click()
+    await until(lambda: _has(user, "hortaplan-0-step_start"))
+    _hp(user, "hortaplan-0-step_start").set_value("01-03")
+    _hp(user, "hortaplan-0-step_end").set_value("31-03")
+    user.find(marker="hortaplan-save").click()
+    await until(lambda: "Brocoli" in json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"])
+    assert json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Brocoli"][0]["id"] == 1
+
+
+async def test_changing_family_clears_the_species_card(user: User, db):
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier théorique — Tomate")
+    _click_ref_item(user, "Brassicacées")                      # autre famille : l'espèce n'est plus sélectionnée
+    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier théorique.")
+    await user.should_not_see("Calendrier théorique — Tomate")
