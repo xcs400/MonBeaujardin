@@ -9,9 +9,9 @@ from html import escape as html_escape
 from nicegui import app, ui
 
 from monbeaujardin.core import appstate
-from monbeaujardin.logic import task_logic
+from monbeaujardin.logic import dates, task_logic
 from monbeaujardin.core.store import DBGardenError
-from monbeaujardin.views.ui_kit import confirm, notes_panel, notify_error, page_frame, require_db, serie_label
+from monbeaujardin.views.ui_kit import DateInput, confirm, notes_panel, notify_error, page_frame, require_db, serie_label
 from monbeaujardin.views.views_plan import image_urls, open_series_dialog
 
 STATUS_ICON = {task_logic.DONE: ("check_circle", "positive", "Faite — cliquer pour annuler"),
@@ -20,22 +20,7 @@ STATUS_ICON = {task_logic.DONE: ("check_circle", "positive", "Faite — cliquer 
 
 
 def fr_day(iso: str) -> str:
-    d = date.fromisoformat(iso[:10])
-    return d.strftime("%d/%m/%Y")
-
-
-
-def date_input(label: str, value, clearable: bool = False):
-    """Champ date : saisie directe (AAAA-MM-JJ) + calendrier flottant (icône à droite)."""
-    field = ui.input(label, value=value).props("outlined dense" + (" clearable" if clearable else ""))
-    with field:
-        with ui.menu().props("no-parent-event") as menu:
-            with ui.date().props("first-day-of-week=1").bind_value(field):
-                with ui.row().classes("justify-end"):
-                    ui.button("OK", on_click=menu.close).props("flat")
-    with field.add_slot("append"):
-        ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
-    return field
+    return dates.to_display(iso)
 
 
 def render() -> None:
@@ -198,11 +183,12 @@ def render() -> None:
                 return
             with ui.dialog() as dlg, ui.card():
                 ui.label("Date de réalisation").classes("text-lg font-medium")
-                picker = ui.date(value=date.today().isoformat())
+                picker = ui.date(value=dates.format_date(date.today()), mask=dates.DISPLAY_MASK).props(
+                    "first-day-of-week=1")
                 with ui.row().classes("w-full justify-end"):
                     ui.button("Annuler", on_click=dlg.close).props("flat")
                     ui.button("Valider", on_click=lambda: (dlg.close(), act(
-                        store.set_task_done, tid, picker.value))).props("color=primary")
+                        store.set_task_done, tid, dates.to_iso_lenient(picker.value)))).props("color=primary")
             dlg.on("hide", dlg.delete)
             dlg.open()
 
@@ -596,7 +582,7 @@ def render() -> None:
                                 elif compact:
                                     head = f"{d.day}"
                                 else:
-                                    head = f"{task_logic.WEEKDAYS_FR[i]} {d.day:02d}/{d.month:02d}"
+                                    head = f"{task_logic.WEEKDAYS_FR[i]} {dates.format_date(d)}"
                                 ui.label(head).classes(("text-sm" if yearly else "text-xs") + " font-bold cursor-pointer" + (
                                     " text-green-9" if day == today else " text-grey-8")).on(
                                     "click", lambda day=day: cal_go("week", day))
@@ -740,10 +726,10 @@ def render() -> None:
                         type_sel = ui.select(type_options, value=type_id, label="Type").props("outlined dense")
                         method_sel = ui.select(methods(type_id), value=task["task_method_id"] if task else None,
                                                label="Méthode").props("outlined dense clearable")
-                        date_in = date_input("Date prévue", task["assigned_date"] if task
-                                             else default_date())
-                        done_in = date_input("Date de réalisation (vide = à faire)",
-                                             task["completed_date"] if task else "", clearable=True)
+                        date_in = DateInput("Date prévue", task["assigned_date"] if task
+                                           else default_date())
+                        done_in = DateInput("Date de réalisation (vide = à faire)",
+                                            task["completed_date"] if task else "", clearable=True)
                         desc_in = ui.textarea("Description", value=task["description"] or "" if task else "").props(
                             "outlined dense autogrow")
                         ui.separator()
@@ -819,7 +805,7 @@ def render() -> None:
             dlg.on("hide", dlg.delete)
 
             def load_rows() -> None:
-                on = date_in.value if active_cb.value else None
+                on = date_in.iso if active_cb.value else None
                 try:
                     data = store.list_series(on_date=on, only_active=bool(active_cb.value),
                                              include_ids=tuple(chosen))
@@ -875,8 +861,8 @@ def render() -> None:
                     "task_implement_id": (
                         task["task_implement_id"]
                         if task and task["task_method_id"] == method_sel.value else None
-                    ), "assigned_date": date_in.value,
-                    "completed_date": done_in.value,
+                    ), "assigned_date": date_in.iso,
+                    "completed_date": done_in.iso,
                     # durée et temps de travail ne sont plus saisis : on garde les valeurs existantes
                     "duration": task["duration"] if task else None,
                     "labor_time": task["labor_time"] if task else "00:00",

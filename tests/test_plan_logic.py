@@ -152,7 +152,7 @@ def test_validate_ignores_repotting_for_other_types():
 def test_svg_draws_a_dot_on_the_nursery_line_at_repotting_date():
     svg = plan_logic.build_plan_svg([_row(repot_date="2022-04-10")], 2022, "2022-01-01")
     assert svg.count("<circle") == 1
-    assert "Repiquage S14 : 2022-04-10" in svg
+    assert "Repiquage S14 : 10-04-2022" in svg
     assert "<circle" not in plan_logic.build_plan_svg([_row()], 2022, "2022-01-01")
 
 

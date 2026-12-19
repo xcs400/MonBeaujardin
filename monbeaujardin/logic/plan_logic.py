@@ -335,7 +335,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                                 f'<circle cx="{rx:.2f}" cy="{y + row_height / 2:.2f}" r="4.5" '
                                 f'fill="{stroke}" stroke="#fff" stroke-width="1.5">'
                                 f'<title>Repiquage S{repot_date.isocalendar().week} : '
-                                f'{repot_date.isoformat()}</title></circle>')
+                                f'{repot_date.strftime("%d-%m-%Y")}</title></circle>')
             else:
                 fill = html.escape(_phase_color(crop_color, seg["kind"]), quote=True)
                 parts.append(
@@ -374,7 +374,7 @@ def build_plan_svg(rows: list[dict], year: int, today: str,
                 parts.append(
                     f'<text x="{x + 3:.2f}" y="{y + 24}" font-size="14" font-weight="600" '
                     f'fill="#222" paint-order="stroke" stroke="#fff" stroke-width="3">'
-                    f'S{week}<title>Semaine {week} : {transition_date.isoformat()}</title></text>')
+                    f'S{week}<title>Semaine {week} : {transition_date.strftime("%d-%m-%Y")}</title></text>')
         parts.append("</g>")
     try:
         today_date = date.fromisoformat(str(today).strip())

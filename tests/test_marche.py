@@ -99,7 +99,7 @@ def test_compare_rows_french_format(qp, entries):
     rows = {r["variete"]: r for r in marche.compare_rows(cmp_df, fixed)}
     g = rows["Géantes de Tilques"]
     assert (g["prix_dbgarden"], g["prix_marche"], g["ecart"], g["ecart_pct"]) == ("3,00", "2,60", "+0,40", "+15,4 %")
-    assert g["date"] == "08/10/2026" and g["n"] == 1 and g["url"].endswith("?carotte")
+    assert g["date"] == "08-10-2026" and g["n"] == 1 and g["url"].endswith("?carotte")
     assert rows["Rothild"]["ecart"] == "−0,70" and rows["Rothild"]["ecart_pct"] == "−26,9 %"
     a = rows["Ail rose"]
     assert (a["prix_marche"], a["ecart"], a["ecart_pct"], a["date"], a["url"]) == ("", "", "", "", "")
@@ -114,7 +114,7 @@ def test_detail_view(entries):
     assert len(conv) == 4 and conv["dans_ref"].sum() == 2
     rows = marche.detail_rows(bio, fixed)
     assert rows[0]["libelle"] == "Carotte bio lavée" and rows[0]["prix_moyen"] == "2,40"
-    assert rows[0]["bio"] == "✓" and rows[0]["dans_ref"] == "✓" and rows[0]["date"] == "08/10/2026"
+    assert rows[0]["bio"] == "✓" and rows[0]["dans_ref"] == "✓" and rows[0]["date"] == "08-10-2026"
     assert rows[1]["dans_ref"] == ""
 
 
@@ -122,7 +122,7 @@ def test_history_series(entries, net):
     hist = marche.fetch_history(entries["Carotte"])
     assert len(hist) == 6
     labels, series = marche.history_series(hist)
-    assert labels == ["01/09/26", "08/09/26", "15/09/26"]
+    assert labels == ["01-09-2026", "08-09-2026", "15-09-2026"]
     assert series == {"Carotte bio": [2.1, 2.3, 2.5]}          # seule la série bio est tracée
     assert marche.history_series(pd.DataFrame(columns=["date", "serie", "prix"])) == ([], {})
     assert marche.history_url(entries["Carotte"]).endswith("?carotte&12MOIS")

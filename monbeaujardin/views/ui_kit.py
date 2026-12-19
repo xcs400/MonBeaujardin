@@ -8,6 +8,7 @@ from nicegui import app, events, ui
 
 from monbeaujardin.core import appstate
 from monbeaujardin.core import auth
+from monbeaujardin.logic import dates
 
 NAV = [  # clé, libellé, icône, route, raccourci
     ("plan", "Plan de culture", "view_timeline", "/plan", "1"),
@@ -54,7 +55,7 @@ def fr_num(x: float, nd: int = 2) -> str:
 
 
 def fmt_date(iso: str | None, today: date | None = None) -> str:
-    """Selon les réglages : « S41 » (avec < ou > si autre année) ou « 12/10 »."""
+    """Selon les réglages : « S41 » (avec < ou > si autre année) ou la date complète « 31-12-2026 »."""
     if not iso:
         return ""
     d = datetime.strptime(iso[:10], "%Y-%m-%d").date()
@@ -62,7 +63,35 @@ def fmt_date(iso: str | None, today: date | None = None) -> str:
     if appstate.CFG.get("date_display", "week") == "week":
         wk = f"S{d.isocalendar().week}"
         return ("<" if d.year < today.year else ">" if d.year > today.year else "") + wk
-    return d.strftime("%d/%m") + (f"/{d.year}" if d.year != today.year else "")
+    return dates.format_date(d)
+
+
+class DateInput(ui.input):
+    """Champ date unique de l'application : saisie ``JJ-MM-AAAA`` + calendrier flottant.
+
+    ``.value`` est le texte affiché (``31-12-2026``) ; ``.iso`` est la date ISO à transmettre à la base
+    (``""`` si le champ est vide, le texte tel quel s'il n'est pas une date, pour que la validation
+    la refuse avec son message). ``set_iso`` remplit le champ depuis une date ISO.
+    """
+
+    def __init__(self, label: str, value=None, *, clearable: bool = False, on_change=None) -> None:
+        super().__init__(label, value=dates.to_display(value), placeholder=dates.PLACEHOLDER,
+                         on_change=on_change)
+        self.props("outlined dense" + (" clearable" if clearable else ""))
+        with self:
+            with ui.menu().props("no-parent-event") as menu:
+                with ui.date(mask=dates.DISPLAY_MASK).props("first-day-of-week=1").bind_value(self):
+                    with ui.row().classes("justify-end"):
+                        ui.button("OK", on_click=menu.close).props("flat")
+        with self.add_slot("append"):
+            ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
+
+    @property
+    def iso(self) -> str:
+        return dates.to_iso_lenient(self.value)
+
+    def set_iso(self, iso) -> None:
+        self.set_value(dates.to_display(iso))
 
 
 def serie_label(r: dict) -> str:

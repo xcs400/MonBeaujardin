@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from io import BytesIO
 
+from monbeaujardin.logic import dates
+
 PLANTING_TYPES = {1: "Semis direct", 2: "Mes plants", 3: "Plant acheté"}
 
 # (clé, libellé, genre, visible par défaut) — « date » : AAAA-MM-JJ trié tel quel, affiché JJ/MM/AAAA.
@@ -51,19 +53,8 @@ COLUMNS_VERSION = 2        # à incrémenter quand de nouvelles colonnes par dé
 
 
 def fr_date(iso: str | None) -> str:
-    """AAAA-MM-JJ → JJ/MM/AAAA (vide si absent)."""
-    if not iso:
-        return ""
-    y, m, d = str(iso)[:10].split("-")
-    return f"{d}/{m}/{y}"
-
-
-def fr_day_month(iso: str | None) -> str:
-    """AAAA-MM-JJ → JJ/MM (sans l'année ; vide si absent)."""
-    if not iso:
-        return ""
-    _, m, d = str(iso)[:10].split("-")
-    return f"{d}/{m}"
+    """AAAA-MM-JJ → JJ-MM-AAAA (vide si absent)."""
+    return dates.to_display(iso)
 
 
 def week_label(iso: str | None) -> str:
@@ -106,7 +97,7 @@ def display(row: dict, key: str) -> str:
     if value is None:
         return ""
     if kind == "date":
-        return fr_day_month(value)          # à l'écran : JJ/MM (l'année est celle du filtre)
+        return fr_date(value)
     if kind == "week":
         return week_label(value)
     if kind == "int":
@@ -158,7 +149,7 @@ def table_rows(rows: list[dict], keys: list[str]) -> list[dict]:
 
 
 def _export_rows(rows: list[dict], keys: list[str]) -> list[list]:
-    """Valeurs typées (dates en texte JJ/MM/AAAA, nombres en nombres) pour CSV / Excel."""
+    """Valeurs typées (dates en texte JJ-MM-AAAA, nombres en nombres) pour CSV / Excel."""
     out = []
     for r in rows:
         line = []

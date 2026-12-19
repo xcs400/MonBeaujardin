@@ -11,7 +11,7 @@ CONFIG_FILE = Path(os.environ.get("DBGARDEN_CONFIG", PROJECT_ROOT / "config.json
 
 DEFAULTS = {
     "db_path": "",             # chemin du fichier DBGarden
-    "date_display": "week",    # "week" (S41) ou "full" (12/10)
+    "date_display": "week",    # "week" (S41) ou "full" (31-12-2026)
     "show_supplier": False,    # afficher le fournisseur à côté de la variété
     "read_only": False,        # verrou d'écriture manuel
     "secret": "",              # secret de session (généré)

@@ -334,7 +334,7 @@ with tab6:
             l1.link_button("🔗 Page RNM (prix du jour)", d["url"])
             hurl = rnm.product_url(d["code"], history=True)
             l2.link_button("🔗 Historique 12 mois", hurl)
-            l3.caption(f"Relevé le {d['when']:%d/%m/%Y %H:%M} "
+            l3.caption(f"Relevé le {d['when']:%d-%m-%Y %H:%M} "
                        + ("(cache local)" if d["cached"] else "(en direct)"))
 
             variantes = sorted(rows.loc[rows["unite"] == "kg", "libelle"].unique())

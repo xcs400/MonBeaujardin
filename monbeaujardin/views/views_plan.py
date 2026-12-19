@@ -12,7 +12,8 @@ from monbeaujardin.logic import parcel_logic
 from monbeaujardin.logic import plan_logic
 from monbeaujardin.logic import plan_sheet
 from monbeaujardin.core.store import DBGardenError
-from monbeaujardin.views.ui_kit import (confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
+from monbeaujardin.logic import dates as datefmt
+from monbeaujardin.views.ui_kit import (DateInput, confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
                     require_db)
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 
@@ -368,18 +369,10 @@ def open_series_dialog(store, planting_id: int | None,
         in_cls, out_cls = "order-1 md:order-none", "order-2 md:order-none md:w-full"
         with ui.row().classes("w-full gap-3 items-start flex-wrap"):
             with ui.element("div").classes(cell_cls):
-                planting_date_in = with_icon(ui.input(
-                    "Date de plantation",
-                    value=planting_date_value
-                ).props("outlined dense").classes(f"w-48 {in_cls}"), "event")
-                with planting_date_in:
-                    with ui.menu().props("no-parent-event") as planting_date_menu:
-                        with ui.date().props("first-day-of-week=1").bind_value(planting_date_in):
-                            with ui.row().classes("justify-end"):
-                                ui.button("OK", on_click=planting_date_menu.close).props("flat")
-                with planting_date_in.add_slot("append"):
-                    ui.icon("edit_calendar").on("click", planting_date_menu.open).classes(
-                        "cursor-pointer")
+                planting_date_in = with_icon(DateInput(
+                    "Date de plantation", planting_date_value
+                ).classes(f"w-48 {in_cls}"), "event")
+                planting_date_in.tooltip("JJ-MM-AAAA, ou une semaine : S41")
                 planting_week_out = ui.input("Semaine").props(
                     "outlined dense readonly").classes(f"w-24 bg-green-1 {out_cls}")
             with ui.element("div").classes(cell_cls) as nursery_cell:   # pépinière : mes plants seulement
@@ -418,9 +411,9 @@ def open_series_dialog(store, planting_id: int | None,
                 "Plante pérenne", value=bool(planting and planting.get("perennial_end"))
             ).tooltip("Reste en place plusieurs années : la récolte revient aux mêmes dates "
                       "et la planche reste occupée jusqu'à la date de fin.")
-            perennial_end_in = ui.input(
-                "Date de fin", value=(planting or {}).get("perennial_end") or ""
-            ).props("type=date outlined dense").classes("w-44")
+            perennial_end_in = DateInput(
+                "Date de fin", (planting or {}).get("perennial_end") or ""
+            ).classes("w-44")
             perennial_end_in.bind_visibility_from(perennial_in, "value")
 
         # --- Implantation + Vente côte à côte -------------------------------
@@ -508,12 +501,12 @@ def open_series_dialog(store, planting_id: int | None,
         try:
             ptype = int(type_select.value)
             dates = plan_logic.compute_dates(
-                ptype, planting_date_in.value or "1970-01-01",
+                ptype, planting_date_in.iso or "1970-01-01",
                 int(dtt_in.value or 0), int(dtm_in.value or 0),
                 int(window_in.value or 0))
             def date_with_week(iso: str | None) -> str:
                 # date complète + semaine (fmt_date renvoie déjà « S6 » en affichage par semaines)
-                return (f"{date.fromisoformat(str(iso)[:10]).strftime('%d/%m/%Y')} · "
+                return (f"{datefmt.to_display(iso)} · "
                         f"{plan_sheet.week_label(iso)}" if iso else "—")
 
             planting_week_out.set_value(plan_sheet.week_label(dates["planting"]))
@@ -545,7 +538,7 @@ def open_series_dialog(store, planting_id: int | None,
                 "location_ids": list(location_select.value or []),
                 "planting_date": dates["planting"],
                 "end_harvest_date": dates["end_harvest"],
-                "perennial_end": (perennial_end_in.value or None) if perennial_in.value else None,
+                "perennial_end": (perennial_end_in.iso or None) if perennial_in.value else None,
                 "length": length_in.value,
                 "family_id": family_id,
             }, planting_id)
@@ -591,11 +584,11 @@ def open_series_dialog(store, planting_id: int | None,
                     type="warning")
                 refresh_preview()
                 return
-            planting_date_in.set_value(monday.isoformat())
+            planting_date_in.set_iso(monday.isoformat())
             refresh_preview()
             return
         try:
-            week_year[0] = date.fromisoformat(value).year
+            week_year[0] = date.fromisoformat(datefmt.to_iso(value)).year
         except ValueError:
             pass
         refresh_preview()
@@ -618,7 +611,7 @@ def open_series_dialog(store, planting_id: int | None,
             "crop_id": crop_select.value,
             "planting_type": type_select.value,
             "in_greenhouse": bool(planting["in_greenhouse"]) if planting else False,   # plus saisi : valeur conservée
-            "planting_date": planting_date_in.value,
+            "planting_date": planting_date_in.iso,
             "dtt": dtt_in.value,
             "repot_days": repot_in.value if type_select.value == 2 else 0,
             "dtm": dtm_in.value,
@@ -635,7 +628,7 @@ def open_series_dialog(store, planting_id: int | None,
             "locations": locations_from_form(),
             "keyword_ids": list(planting.get("keyword_ids") or []) if editing else [],
             "finished": planting["finished"] if planting else None,
-            "perennial_end": (perennial_end_in.value or None) if perennial_in.value else None,
+            "perennial_end": (perennial_end_in.iso or None) if perennial_in.value else None,
         }
 
     def save() -> None:

@@ -9,7 +9,8 @@ from nicegui import ui
 from monbeaujardin.core import appstate
 from monbeaujardin.core.dbgarden_db import UNIT_TO_BASE
 from monbeaujardin.core.store import DBGardenError, parse_date, parse_qty
-from monbeaujardin.views.ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
+from monbeaujardin.logic import dates
+from monbeaujardin.views.ui_kit import DateInput, confirm, fmt_date, fr_num, notify_error, page_frame, require_db, serie_label
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 
 SERIE_CELL = (
@@ -75,7 +76,7 @@ def render() -> None:
             shown = []
             for r in rows:
                 row = {**r, "serie": f"{r['crop']} — {r['variety']}",
-                       "date_txt": datetime.strptime(r["date"], "%Y-%m-%d").strftime("%d/%m/%Y"),
+                       "date_txt": dates.to_display(r["date"]),
                        "qty_txt": f"{fr_num(r['quantity'], 3)} {r['unit'] or ''}".strip(),
                        "emplacements": r["emplacements"] or ""}
                 if not q or q in f"{row['serie']} {row['emplacements']} {row['date_txt']}".lower():
@@ -145,14 +146,7 @@ def render() -> None:
                     "text-xl font-bold")
                 with ui.row().classes("w-full no-wrap gap-6 items-start"):
                     with ui.column().classes("w-72 gap-3"):
-                        with ui.input("Date", value=h["date"] if h else date.today().isoformat()
-                                      ).props("outlined dense") as date_in:
-                            with ui.menu().props("no-parent-event") as menu:
-                                with ui.date().props("first-day-of-week=1").bind_value(date_in):
-                                    with ui.row().classes("justify-end"):
-                                        ui.button("OK", on_click=menu.close).props("flat")
-                            with date_in.add_slot("append"):
-                                ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
+                        date_in = DateInput("Date", h["date"] if h else date.today().isoformat())
                         qty_in = ui.input("Quantité", value=fr_num(h["quantity"], 3) if h else ""
                                           ).props("outlined dense inputmode=decimal autofocus")
                         preview = ui.label().classes("text-sm text-grey-8 whitespace-pre-line")
@@ -189,7 +183,7 @@ def render() -> None:
 
             def reload() -> None:
                 try:
-                    d = parse_date(date_in.value)
+                    d = parse_date(date_in.iso)
                 except DBGardenError:
                     d = date.today().isoformat()
                 data = store.list_series(on_date=d, only_active=active_cb.value,
@@ -249,7 +243,7 @@ def render() -> None:
 
             def save() -> None:
                 try:
-                    d, q = parse_date(date_in.value), parse_qty(qty_in.value)
+                    d, q = parse_date(date_in.iso), parse_qty(qty_in.value)
                     if not st["selected"]:
                         raise DBGardenError("Sélectionne au moins une série.")
                     ok, _ = current_unit_ok()

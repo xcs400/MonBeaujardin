@@ -215,7 +215,8 @@ def to_excel_bytes(sheets: dict[str, pd.DataFrame]) -> bytes:
 
     fill = {"soustotal": "E8F0E3", "total": "C9DDB8"}
     buf = BytesIO()
-    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+    with pd.ExcelWriter(buf, engine="openpyxl", date_format="DD-MM-YYYY",
+                        datetime_format="DD-MM-YYYY HH:MM") as xw:
         for name, frame in sheets.items():
             kinds = frame["Type"].tolist() if "Type" in frame else []
             frame.drop(columns="Type", errors="ignore").to_excel(

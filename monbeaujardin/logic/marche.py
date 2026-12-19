@@ -181,7 +181,7 @@ def compare_rows(cmp_df: pd.DataFrame, fmt: Callable[[float, int], str]) -> list
                      "ecart": num(r["Écart (€)"], 2, True),
                      "ecart_pct": num(r["Écart (%)"], 1, True) + (" %" if pd.notna(r["Écart (%)"]) else ""),
                      "minmax": r["Min–max marché"], "n": int(r["Variantes"]),
-                     "date": d.strftime("%d/%m/%Y") if pd.notna(d) and d is not None else "",
+                     "date": d.strftime("%d-%m-%Y") if pd.notna(d) and d is not None else "",
                      "suggestion": r["Suggestion"],
                      "url": r["Lien RNM"] if isinstance(r["Lien RNM"], str) else ""})
     return rows
@@ -216,7 +216,7 @@ def detail_rows(frame: pd.DataFrame, fmt: Callable[[float, int], str]) -> list[d
             if key in ("prix_moyen", "variation", "mini", "maxi", "qte"):
                 row[key] = "" if pd.isna(v) else fmt(float(v), 2)
             elif key == "date":
-                row[key] = v.strftime("%d/%m/%Y") if pd.notna(v) and v is not None else ""
+                row[key] = v.strftime("%d-%m-%Y") if pd.notna(v) and v is not None else ""
             elif key in ("bio", "dans_ref"):
                 row[key] = "✓" if bool(v) else ""
             else:
@@ -232,7 +232,7 @@ def history_series(hist: pd.DataFrame) -> tuple[list[str], dict[str, list[float 
     names = [s for s in hist["serie"].unique() if rnm.BIO_RE.search(s)] or list(hist["serie"].unique())
     piv = hist[hist["serie"].isin(names)].pivot_table(index="date", columns="serie", values="prix"
                                                       ).sort_index()
-    return ([d.strftime("%d/%m/%y") for d in piv.index],
+    return ([d.strftime("%d-%m-%Y") for d in piv.index],
             {str(c): [None if pd.isna(x) else round(float(x), 3) for x in piv[c]] for c in piv.columns})
 
 
