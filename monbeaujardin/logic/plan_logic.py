@@ -51,6 +51,13 @@ def compute_dates(planting_type: int, planting_date: str, dtt: int, dtm: int,
     return {"sowing": sowing, "planting": planting, "beg_harvest": beg, "end_harvest": end}
 
 
+def plants_for(length: float, rows: int, spacing_plants: float) -> int:
+    """Nombre de plants en terre pour une longueur de planche : longueur ÷ espacement × rangs, arrondi au
+    supérieur. Source unique : le calcul des quantités ET le dessin de la vue (un point par plant) l'utilisent."""
+    length, rows, spacing = float(length or 0), int(rows or 0), float(spacing_plants or 0)
+    return math.ceil(length / (spacing / 100) * rows) if length > 0 and spacing > 0 else 0
+
+
 def compute_quantities(length: float, rows: int, spacing_plants: int,
                        estimated_gh_loss: int, seeds_per_hole: int,
                        planting_type: int) -> dict:
@@ -58,7 +65,7 @@ def compute_quantities(length: float, rows: int, spacing_plants: int,
     rows = int(rows or 0)
     spacing = int(spacing_plants or 0)
     loss = int(estimated_gh_loss or 0)
-    plants = math.ceil(length / (spacing / 100) * rows) if length > 0 and spacing > 0 else 0
+    plants = plants_for(length, rows, spacing)
     if int(planting_type) == 2:
         if loss >= 100:
             from monbeaujardin.core.store import DBGardenError

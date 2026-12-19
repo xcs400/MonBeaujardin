@@ -8,6 +8,44 @@ def test_one_point_per_plant():
     assert views_vue.plant_positions(4, 0.8, 2, None) == []
 
 
+import pytest
+
+from monbeaujardin.logic import plan_logic
+
+
+@pytest.mark.parametrize("length,rows,spacing,plants", [
+    (4, 2, 15, 54), (4, 4, 15, 107), (4, 2, 30, 27), (4, 1, 60, 7), (4, 1, 30, 14), (5, 4, 45, 45),   # cas réels qui différaient
+    (4, 2, 40, 20),                                                                                  # longueur multiple de l'espacement
+])
+def test_points_drawn_equal_plants_computed(length, rows, spacing, plants):
+    assert plan_logic.plants_for(length, rows, spacing) == plants
+    assert plan_logic.compute_quantities(length, rows, spacing, 0, 1, 1)["plants_needed"] == plants
+    assert len(views_vue.plant_positions(length, 0.8, rows, spacing)) == plants
+
+
+def test_points_always_match_the_quantity_calculation():
+    for length in (0.5, 1, 1.7, 3, 4, 4.5, 5, 7.3, 10, 12.25):
+        for spacing in (5, 10, 15, 20, 25, 30, 33, 40, 45, 50, 60, 75, 90):
+            for rows in (1, 2, 3, 4, 5):
+                points = views_vue.plant_positions(length, 0.9, rows, spacing)
+                assert len(points) == plan_logic.plants_for(length, rows, spacing), (length, spacing, rows)
+                assert all(0 < along < length and 0 < across < 0.9 for along, across in points)
+
+
+def test_points_are_spread_over_the_rows_with_at_most_one_plant_of_difference():
+    points = views_vue.plant_positions(4, 0.8, 4, 15)                        # 107 plants sur 4 rangs
+    per_row = [sum(1 for _, across in points if abs(across - (r + .5) * 0.2) < 1e-9) for r in range(4)]
+    assert sum(per_row) == 107 and max(per_row) - min(per_row) <= 1 and per_row == [27, 27, 27, 26]
+
+
+def test_bed_tooltip_shows_the_same_number_as_the_series_quantities():
+    bed = {"x": 0, "y": 0, "w": 4, "h": 0.8, "name": "T2R3"}
+    series = [{"length": 4, "rows": 2, "spacing_plants": 15, "crop": "Poireau", "variety": "d'hiver",
+               "crop_color": "#2e7d32", "planting_id": 1}]
+    svg = views_vue.bed_svg(bed, series, lambda item: None)
+    assert "4 m · 54 plants" in svg and svg.count("<circle") == 54
+
+
 async def test_vue_tab_draws_the_garden(user, db):
     await user.open("/analyses")
     user.find("Vue").click()
