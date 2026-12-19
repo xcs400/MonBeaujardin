@@ -19,31 +19,59 @@ ou
 
 - Docker 
 
+## Structure du dépôt
+
+```
+main.py                   point d'entrée NiceGUI (déclare les pages ; lancé par scripts, Docker et tests)
+monbeaujardin/            paquet Python de l'application
+  paths.py                chemins de référence (PROJECT_ROOT, DATA_DIR)
+  core/                   config, auth, appstate, store (accès SQLite), parcel_store, dbgarden_db
+  logic/                  logique métier sans interface : plan_logic, parcel_logic, task_logic, plan_sheet,
+                          parcel_drag, cumul, marche, rnm, hortaplan, variety_images
+  views/                  interface NiceGUI : ui_kit (composants communs) et une page par module views_*.py
+  tools/                  utilitaires en ligne de commande (import_calendrier)
+data/                     données livrées : dbgarden.db (base initiale), variety_images.json,
+                          rnm_mapping.json, calendrier_hortaplan.json, illustrations_potager/
+legacy/                   anciennes applications Streamlit (app.py, dbvue.py)
+tests/                    tests pytest, conftest.py, rnm_fixtures.py et tests/data/ (base de test figée)
+scripts/                  install.sh, lancer.sh, lancer_saisie.bat
+docker/                   docker-entrypoint.sh
+docs/                     documents de conception (plan de culture, parcellaire, calendrier des tâches…)
+Dockerfile, docker-compose.yml
+```
+
+Les pages (`views/`) s'appuient sur `core/` et `logic/`. `logic/` et `core/` ne dépendent ni de `views/` ni de
+NiceGUI : la logique métier se teste sans interface (seule exception d'import : `core/store.py` charge
+`logic/parcel_logic.py` au moment de l'appel, pas à l'import). Les fichiers créés à l'exécution (`config.json`, `backups/`, `imports/`,
+`.rnm_cache/`, `.nicegui/`) sont à la racine du dépôt et ignorés par Git.
+
 ## Installation et lancement
 
 Sous Linux :
 
 ```bash
-./install.sh
-./lancer.sh
+./scripts/install.sh
+./scripts/lancer.sh
 ```
 
-`install.sh` crée ou met à jour l'environnement `.venv` et installe les dépendances. `lancer.sh` vérifie l'environnement et les bibliothèques nécessaires avant de lancer `main.py`. Les options de `main.py` peuvent lui être transmises, par exemple :
+`install.sh` crée ou met à jour l'environnement `.venv` et installe les dépendances. `lancer.sh` vérifie l'environnement et les bibliothèques nécessaires avant de lancer `main.py`. Les scripts peuvent être appelés depuis n'importe quel dossier : ils se placent à la racine du dépôt. Les options de `main.py` peuvent être transmises à `lancer.sh`, par exemple :
 
 ```bash
-./lancer.sh --port 8081
+./scripts/lancer.sh --port 8081
 ```
 
-Sous Windows, lancez `lancer_saisie.bat`.
+Sous Windows, lancez `scripts\lancer_saisie.bat`.
+
+Sans les scripts : `python main.py` depuis la racine du dépôt (après `pip install -r requirements.txt`).
 
 L'interface locale est disponible sur <http://localhost:8080> sur PC python, ou  http://serveur:9090>  si deployer sur serveur docker. 
 
-`dbgarden.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
+`data/dbgarden.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis l'application ou définissez son chemin dans les paramètres.
 
 
 ## Docker Compose
 
-Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances et le code sont intégrés dans l'image. L'application s'exécute depuis `/opt/dbgarden`, pas depuis un volume : les mises à jour GitOps remplacent donc bien le code. Les données persistantes restent dans `dbgarden_data`.
+Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le `Dockerfile` avec Python 3.12 ; les dépendances et le code (`main.py`, `monbeaujardin/` et `data/`) sont intégrés dans l'image. Les tests, `legacy/`, `docs/` et `scripts/` n'y sont pas copiés (voir `.dockerignore`). Le script de démarrage est `docker/docker-entrypoint.sh`. L'application s'exécute depuis `/opt/dbgarden`, pas depuis un volume : les mises à jour GitOps remplacent donc bien le code. Les données persistantes restent dans `dbgarden_data`.
 
 Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiquez `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez `DBGARDEN_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour choisir d'autres mots de passe.
 
@@ -66,7 +94,7 @@ Le mot de passe `1234` est faible : remplacez-le avant d'exposer les ports sur u
 
 Un serveur SFTP est disponible sur le port `3333`, avec l'utilisateur `admin`. Le dossier `data` en SFTP donne accès aux données persistantes. Utilisez par exemple `sftp -P 3333 admin@localhost`.
 
-Au premier démarrage, le volume Docker `dbgarden_data` est initialisé avec `dbgarden.db`, `config.json`, les correspondances JSON et les illustrations. Il conserve ensuite la base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
+Au premier démarrage, le volume Docker `dbgarden_data` est initialisé depuis `data/` (`dbgarden.db`, correspondances JSON, illustrations) et avec un `config.json` minimal. Il conserve ensuite la base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous `/data/rnm_cache` et les fichiers à importer. En SFTP, ces données sont accessibles sous `data` ; déposez les images dans `data/illustrations_potager`. Le volume `sftp_config` conserve la configuration SSH.
 
 
  Git est la source du code et chaque redéploiement utilise celui de la nouvelle image. Les fichiers JSON existants de `dbgarden_source` sont récupérés au premier démarrage dans `dbgarden_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP. Les correspondances modifiées ensuite dans l'application restent dans `dbgarden_data` et ne sont pas écrasées par les mises à jour Git. Les nouvelles dépendances sont installées à la reconstruction de l'image.
@@ -94,21 +122,23 @@ Installez les dépendances de développement puis lancez les tests :
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m pytest test_store.py test_ui.py
+.venv/bin/python -m pytest                       # toute la suite (dossier tests/)
+.venv/bin/python -m pytest tests/test_store.py tests/test_ui.py
 ```
 
-Les tests utilisent une copie de `dbgarden.db` comme base de données de test.
+Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte de `data/dbgarden.db`
+(voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
 
 ## Cumul des récoltes
 
 La page **Récoltes** a deux onglets : **Saisie** (liste, ajout, modification) et **Cumul**.
-Le cumul reprend l'analyse de l'ancienne appli Streamlit (`app.py`) : totaux par famille
+Le cumul reprend l'analyse de l'ancienne appli Streamlit (`legacy/app.py`) : totaux par famille
 botanique ou par culture avec sous-totaux, **chiffre d'affaires**, **rendement au m²** et
 **évolution** par mois ou par semaine. Les filtres (période, familles, cultures) et les options de
 calcul (prix par kg ou par unité de la plantation, allées dans la surface) sont dans l'onglet ;
 les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes (kg, botte, pièce…)
-ne sont jamais additionnées. Le calcul est dans `cumul.py` (testable sans interface) et s'appuie
-sur `dbgarden_db.py` ; la base est lue en lecture seule.
+ne sont jamais additionnées. Le calcul est dans `monbeaujardin/logic/cumul.py` (testable sans interface) et s'appuie
+sur `monbeaujardin/core/dbgarden_db.py` ; la base est lue en lecture seule.
 
 ## Prix du marché bio (Paramètres)
 
@@ -120,11 +150,11 @@ référence (médiane des variantes bio vendues au kg, au stade choisi : expédi
 écart en € et en %, et une suggestion selon l'écart toléré. Le détail par légume permet d'exclure
 des variantes, d'afficher le conventionnel et de charger l'historique sur 12 mois.
 
-- Les pages lues sont gardées 6 h dans `.rnm_cache` (ignoré par Git) ; à l'ouverture de la page,
+- Les pages lues sont gardées 6 h dans `.rnm_cache` à la racine (ignoré par Git) ; à l'ouverture de la page,
   les prix encore frais s'affichent sans accès au site.
-- La correspondance est enregistrée dans `rnm_mapping.json` (variable `DBGARDEN_RNM_MAP` pour le
+- La correspondance est enregistrée dans `data/rnm_mapping.json` (variable `DBGARDEN_RNM_MAP` pour le
   déplacer). Elle ne perd plus les cultures qui n'ont plus de prix.
-- Le site n'a pas d'API : si son HTML change, `rnm.parse_prices` est le seul endroit à adapter.
+- Le site n'a pas d'API : si son HTML change, `monbeaujardin/logic/rnm.py` (`parse_prices`) est le seul endroit à adapter.
 - Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
 
 **Modifier un prix** : clique sur une ligne du tableau de comparaison. Le dialogue montre le prix
@@ -169,4 +199,4 @@ les cultures par planche et par année. Le schéma SQLite DBGarden n'est pas mod
 
 ## Paramètres et chargement des images
 
-Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, le fichier de correspondance et les illustrations sont conservés dans le volume persistant `/data`.
+Dans **Paramètres → Familles, espèces, variétés**, les images des variétés sont proposées à partir des noms de fichiers du dossier `data/illustrations_potager`. Les propositions affichées et les choix manuels sont stockés dans `data/variety_images.json`, avec `source: "automatique"` ou `source: "User"` (sans changement de base de données). L’écran permet aussi d’importer une image ou de la télécharger depuis une URL HTTPS publique. Avec Docker Compose, le fichier de correspondance et les illustrations sont conservés dans le volume persistant `/data`.

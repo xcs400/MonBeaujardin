@@ -13,14 +13,14 @@ Inspiration : la « planting map » de Qrop <https://qrop.frama.io/fr/use/planti
 
 1. **Ne jamais modifier le schéma SQLite** (pas de `CREATE/ALTER TABLE`, pas de nouvelle vue).
    Qrop (le logiciel d'origine) doit pouvoir rouvrir le fichier. Version attendue : `EXPECTED_SCHEMA = 19`.
-2. **Toute écriture passe par `Store.write()`** (`store.py`) : transaction courte, sauvegarde auto,
+2. **Toute écriture passe par `Store.write()`** (`monbeaujardin/core/store.py`) : transaction courte, sauvegarde auto,
    refus si lecture seule. Toute lecture passe par `Store.read()`. Aucun `sqlite3.connect` ailleurs.
 3. **Erreurs utilisateur = `DBGardenError`** (message en français affichable tel quel). Dans l'UI :
    `try: ... except DBGardenError as e: notify_error(e)`.
 4. **Interface en français**, dates affichées avec `ui_kit.fmt_date`, nombres avec `ui_kit.fr_num`.
 5. **Logique pure séparée de l'UI** : le calcul (dates, géométrie, validation) va dans des
    fonctions testables sans NiceGUI. L'UI ne fait que les appeler.
-6. **Imiter les modules existants** : `views_recoltes.py` (structure `render()`, `ui.refreshable`,
+6. **Imiter les modules existants** : `monbeaujardin/views/views_recoltes.py` (structure `render()`, `ui.refreshable`,
    dialogues, `confirm`), `ui_kit.page_frame("plan")`, `ui_kit.require_db()`.
 7. **Chaque étape se termine par** `pytest` vert, puis un commit. Ne pas enchaîner deux étapes sans commit.
 8. Ne pas ajouter de dépendance sans nécessité. NiceGUI, pandas, openpyxl sont déjà là.
@@ -31,10 +31,10 @@ Inspiration : la « planting map » de Qrop <https://qrop.frama.io/fr/use/planti
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
-.venv/bin/python -m pytest test_store.py test_ui.py -q     # base actuelle : 20 tests verts
+.venv/bin/python -m pytest tests/test_store.py tests/test_ui.py -q     # base actuelle : 20 tests verts
 ```
 
-Les tests copient `dbgarden.db` dans un dossier temporaire (voir `conftest.py`, fixture `db`).
+Les tests copient `dbgarden.db` dans un dossier temporaire (voir `tests/conftest.py`, fixture `db`).
 **Ne jamais écrire dans le `dbgarden.db` du dépôt.**
 
 ---
@@ -133,13 +133,13 @@ photos, import/export CSV, itinéraires de tâches (templates), graphiques d'ana
 ## 3. Architecture cible
 
 ```
-plan_logic.py        NOUVEAU  fonctions pures : dates, durées, densité, géométrie du diagramme, SVG
-views_plan.py        NOUVEAU  page /plan et dialogue (NiceGUI)
-store.py             MODIFIÉ  ajout de méthodes « plan » (lecture + écriture) dans la classe Store
+monbeaujardin/logic/plan_logic.py        NOUVEAU  fonctions pures : dates, durées, densité, géométrie du diagramme, SVG
+monbeaujardin/views/views_plan.py        NOUVEAU  page /plan et dialogue (NiceGUI)
+monbeaujardin/core/store.py             MODIFIÉ  ajout de méthodes « plan » (lecture + écriture) dans la classe Store
 main.py              MODIFIÉ  la route /plan appelle views_plan.render() ; retirer "plan" de PLACEHOLDERS
-test_plan_logic.py   NOUVEAU  tests unitaires sans base ni NiceGUI
-test_store.py        MODIFIÉ  tests des nouvelles méthodes Store (sur copie de dbgarden.db)
-test_ui.py           MODIFIÉ  adapter test_navigation_placeholders + tests de la page /plan
+tests/test_plan_logic.py   NOUVEAU  tests unitaires sans base ni NiceGUI
+tests/test_store.py        MODIFIÉ  tests des nouvelles méthodes Store (sur copie de dbgarden.db)
+tests/test_ui.py           MODIFIÉ  adapter test_navigation_placeholders + tests de la page /plan
 README.md            MODIFIÉ  une courte section « Plan de culture »
 ```
 
@@ -150,9 +150,9 @@ docstrings en français, noms de variables en français ou anglais selon le fich
 
 ## 4. Étapes
 
-### Étape 1 : logique pure des dates et de la densité (`plan_logic.py`)
+### Étape 1 : logique pure des dates et de la densité (`monbeaujardin/logic/plan_logic.py`)
 
-Créer `plan_logic.py` avec **uniquement** des fonctions sans accès base ni UI :
+Créer `monbeaujardin/logic/plan_logic.py` avec **uniquement** des fonctions sans accès base ni UI :
 
 ```python
 from datetime import date, timedelta
@@ -182,7 +182,7 @@ Contraintes :
 - Ne pas recalculer les champs **stockés** des séries existantes : seulement pour les séries créées ou éditées.
   (Les valeurs de `dbgarden.db` ne suivent pas toujours ces formules, p. ex. la série 1 a `plants_to_start=14` pour 5 plants.)
 
-**Tests** (`test_plan_logic.py`, sans fixture de base) : au moins
+**Tests** (`tests/test_plan_logic.py`, sans fixture de base) : au moins
 - `compute_dates(2, "2022-05-15", 75, 78, 60)` → semis `2022-03-01`, début récolte `2022-08-01`, fin `2022-09-30`.
 - type 1 : `sowing == planting`. Type 3 : `sowing is None`.
 - `compute_quantities(4, 1, 80, 0, 3, 2)` → `plants_needed == 5`.
@@ -194,7 +194,7 @@ Commit : `plan: logique pure des dates et quantités`
 
 ### Étape 2 : lecture des séries du plan (`Store`)
 
-Ajouter dans `store.py`, section « séries (lecture) » (à côté de `list_series`) :
+Ajouter dans `monbeaujardin/core/store.py`, section « séries (lecture) » (à côté de `list_series`) :
 
 ```python
 def plan_years(self) -> list[int]:
@@ -215,7 +215,7 @@ def get_planting(self, planting_id: int) -> dict | None:
 - `list_plan` : paramètres nommés `:debut` / `:fin` avec `f"{year}-01-01"` et `f"{year}-12-31"`.
 - Pas d'écriture dans cette étape.
 
-**Tests** (`test_store.py`, fixture `db` existante) :
+**Tests** (`tests/test_store.py`, fixture `db` existante) :
 - `default_plan_year() == 2022` sur la base d'exemple.
 - `len(list_plan(2022)) == 34`, `len(list_plan(2020)) == 2`.
 - `get_planting(1)` : `planting_type == 2`, tâche de semis `29` et de plantation `1` retrouvées.
@@ -227,7 +227,7 @@ Commit : `plan: lecture des séries (Store.list_plan, get_planting)`
 
 ### Étape 3 : écriture : création, modification, suppression, duplication (`Store`)
 
-Ajouter dans `store.py` :
+Ajouter dans `monbeaujardin/core/store.py` :
 
 ```python
 def save_planting(self, values: dict, planting_id: int | None = None) -> int: ...
@@ -262,7 +262,7 @@ def add_planting_note(self, planting_id: int, content: str, day: str | None = No
 
 **`add_planting_note`** : `INSERT INTO note (content, date)` puis `INSERT INTO planting_note`.
 
-**Tests** (`test_store.py`) :
+**Tests** (`tests/test_store.py`) :
 - Création type 1, 2 et 3 : relire avec `get_planting` et `list_plan` ; vérifier les 1, 2 ou 3 lignes de tâches et le `link_days`.
 - Modification de la date de plantation d'une série type 2 : les dates de `list_plan` bougent, la tâche de semis aussi.
 - Changement de type refusé si tâche réalisée.
@@ -275,7 +275,7 @@ Commit : `plan: création, modification, suppression, duplication de séries`
 
 ---
 
-### Étape 4 : géométrie et rendu du diagramme (`plan_logic.py`)
+### Étape 4 : géométrie et rendu du diagramme (`monbeaujardin/logic/plan_logic.py`)
 
 Fonctions pures supplémentaires :
 
@@ -310,9 +310,9 @@ Commit : `plan: géométrie et rendu SVG du diagramme`
 
 ---
 
-### Étape 5 : page `/plan` (`views_plan.py`) et branchement dans `main.py`
+### Étape 5 : page `/plan` (`monbeaujardin/views/views_plan.py`) et branchement dans `main.py`
 
-**5.1** : `views_plan.py`, fonction `render() -> None`, calquée sur `views_recoltes.render()` :
+**5.1** : `monbeaujardin/views/views_plan.py`, fonction `render() -> None`, calquée sur `views_recoltes.render()` :
 
 ```python
 def render() -> None:
@@ -341,7 +341,7 @@ Contenu de `content()` :
 - Section « Notes » (édition seulement) : liste des notes + champ d'ajout.
 - Pattern identique à `views_recoltes` : `dlg.on("hide", dlg.delete)`, `try/except DBGardenError`, `content.refresh()` après succès, `ui.notify("Série enregistrée.")`.
 
-Ajouter dans `store.py` un petit `list_locations()` renvoyant `[{"location_id", "name", "parent_name"}]` si absent (utilise la table `location`, lecture seule ; la hiérarchie complète viendra avec la phase 3).
+Ajouter dans `monbeaujardin/core/store.py` un petit `list_locations()` renvoyant `[{"location_id", "name", "parent_name"}]` si absent (utilise la table `location`, lecture seule ; la hiérarchie complète viendra avec la phase 3).
 
 **5.3** : `main.py`
 - Supprimer la clé `"plan"` de `PLACEHOLDERS` et de la boucle `for _key, _route in (...)`.
@@ -354,9 +354,9 @@ Ajouter dans `store.py` un petit `list_locations()` renvoyant `[{"location_id", 
   ```
   et `import views_plan`.
 
-**5.4** : adapter `test_ui.py::test_navigation_placeholders` : il vérifie aujourd'hui que `/plan` affiche « Module prévu en phase 2 ». Le remplacer par `/taches` → « Module prévu en phase 4 », puis `/analyses`.
+**5.4** : adapter `tests/test_ui.py::test_navigation_placeholders` : il vérifie aujourd'hui que `/plan` affiche « Module prévu en phase 2 ». Le remplacer par `/taches` → « Module prévu en phase 4 », puis `/analyses`.
 
-**Tests UI** (`test_ui.py`, utilisateur NiceGUI simulé, comme les tests existants) :
+**Tests UI** (`tests/test_ui.py`, utilisateur NiceGUI simulé, comme les tests existants) :
 - `/plan` affiche « 34 série(s) » (année 2022 par défaut).
 - Changer d'année (clic sur `‹` jusqu'à 2021) → « 2 série(s) ».
 - Recherche « tomate » filtre.
@@ -415,4 +415,4 @@ Le plan de culture a deux onglets : **Calendrier** (barres de planning) et **Tab
 - Exports **Excel (.xlsx)** (en-têtes en gras, volet figé, filtre automatique, nombres typés) et **CSV** (`;`, virgule décimale, UTF-8 avec BOM) : séries filtrées et colonnes affichées.
 - Récolte estimée = rendement par mètre de planche × longueur ; CA estimé = `bed_revenue` de DBGarden.
 
-Code : `plan_sheet.py` (colonnes, formats, exports, sans NiceGUI), `views_plan.render_sheet`, tests `test_plan_sheet.py` et fin de `test_ui.py`.
+Code : `monbeaujardin/logic/plan_sheet.py` (colonnes, formats, exports, sans NiceGUI), `views_plan.render_sheet`, tests `tests/test_plan_sheet.py` et fin de `tests/test_ui.py`.

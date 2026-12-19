@@ -1,6 +1,6 @@
 # Import du journal « Calendrier-des-semis-et-plantations_BAA_2026.xlsx »
 
-Généré par `import_calendrier.py` — 13/12/2026.
+Généré par `monbeaujardin/tools/import_calendrier.py` — 13/12/2026.
 
 ## Résumé
 
@@ -82,7 +82,7 @@ Généré par `import_calendrier.py` — 13/12/2026.
 ## Règles et limites
 
 - Seules les actions **faites en 2026** (colonne « Fait le ») sont importées ; les lignes seulement prévues ne le sont pas.
-- Une action n'est pas une série : les actions d'une même culture sont regroupées (voir l'en-tête de `import_calendrier.py`).
+- Une action n'est pas une série : les actions d'une même culture sont regroupées (voir l'en-tête de `monbeaujardin/tools/import_calendrier.py`).
 - Emplacement : seules les planches existant en base (T1R1…, T2R1…) sont renseignées ; JDP, P3, pots, serre… restent dans la note de la série.
 - Longueur : longueur de la planche, ou calculée d'après le nombre de plants et l'espacement de référence ; durées, espacements et rendements repris de la série la plus récente de la même culture, sinon valeurs par défaut.
 - Les remarques du journal (échecs, canicule…) sont conservées dans une **note** attachée à chaque série.

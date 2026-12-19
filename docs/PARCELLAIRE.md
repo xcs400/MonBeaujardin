@@ -38,7 +38,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 2. **Écritures uniquement via `Store.write()`**, lectures via `Store.read()`. Aucun `sqlite3.connect` ailleurs.
 3. **Erreurs utilisateur = `DBGardenError`** (message français), affichées avec `notify_error`.
 4. **Interface en français** ; dates via `ui_kit.fmt_date`, nombres via `ui_kit.fr_num`.
-5. **Logique pure dans `parcel_logic.py`** (sans base ni NiceGUI), l'UI ne fait que l'appeler.
+5. **Logique pure dans `monbeaujardin/logic/parcel_logic.py`** (sans base ni NiceGUI), l'UI ne fait que l'appeler.
 6. **Chaque étape se termine par `pytest` vert puis un commit.** Ne pas enchaîner deux étapes sans commit.
 7. **Pas de nouvelle dépendance.**
 8. Information manquante : ne pas deviner, l'écrire dans `docs/QUESTIONS.md` et choisir l'option la plus simple et réversible.
@@ -50,7 +50,7 @@ La première version (archiver dans git) de ce document avait été écrite **sa
 | Libellés de gauche décalés par rapport aux barres du SVG | Toute liste à gauche d'un SVG utilise **exactement** `ROW_HEIGHT` par ligne et un espaceur de `plan_logic.HEADER_HEIGHT` en haut. **Aucune ligne de titre de groupe en plus.** SVG en largeur fixe (`width="900"`), jamais `100%`. |
 | L'édition écrasait des champs absents du formulaire (`finished`, longueurs par emplacement) | Un `UPDATE` ne touche que les colonnes **présentes** dans les valeurs reçues. Tester « modifier puis relire » pour chaque champ non affiché. |
 | Seule la création était testée | Pour chaque fonction d'écriture : tests de **création, modification, suppression, refus en lecture seule**, puis `PRAGMA integrity_check` et `foreign_key_check`. |
-| Le helper `rows()` de `test_store.py` ne valide pas la transaction | Pour écrire dans une base de test, utiliser `run(db, sql, *args)` (déjà dans `test_store.py`). |
+| Le helper `rows()` de `tests/test_store.py` ne valide pas la transaction | Pour écrire dans une base de test, utiliser `run(db, sql, *args)` (déjà dans `tests/test_store.py`). |
 | Texte de la base échappé deux fois dans le SVG | `html.escape` **une seule fois**, au moment d'écrire dans le SVG. |
 | Code non mis à jour en Docker (volume `dbgarden_source`) | À la fin, rappeler dans le README comment mettre à jour le code déployé. |
 
@@ -61,7 +61,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requiremen
 .venv/bin/python -m pytest -q      # état actuel : 44 tests verts
 ```
 
-Les tests copient `dbgarden.db` dans un dossier temporaire (`conftest.py`). **Ne jamais écrire dans le `dbgarden.db` du dépôt.**
+Les tests copient `dbgarden.db` dans un dossier temporaire (`tests/conftest.py`). **Ne jamais écrire dans le `dbgarden.db` du dépôt.**
 
 ---
 
@@ -216,14 +216,14 @@ import/export, photos.
 ## 4. Architecture cible
 
 ```
-parcel_logic.py      NOUVEAU   fonctions pures : arbre, noms, saisons, place libre, répartition, alertes, SVG
-views_parcellaire.py NOUVEAU   page /parcellaire (3 onglets)
-plan_logic.py        MODIFIÉ   extraction de la grille des mois réutilisable (étape 8)
-store.py             MODIFIÉ   emplacements (lecture + écriture), affectation, alertes
-views_plan.py        MODIFIÉ   sélecteur d'emplacements + alertes dans le dialogue (étape 7)
+monbeaujardin/logic/parcel_logic.py      NOUVEAU   fonctions pures : arbre, noms, saisons, place libre, répartition, alertes, SVG
+monbeaujardin/views/views_parcellaire.py NOUVEAU   page /parcellaire (3 onglets)
+monbeaujardin/logic/plan_logic.py        MODIFIÉ   extraction de la grille des mois réutilisable (étape 8)
+monbeaujardin/core/store.py             MODIFIÉ   emplacements (lecture + écriture), affectation, alertes
+monbeaujardin/views/views_plan.py        MODIFIÉ   sélecteur d'emplacements + alertes dans le dialogue (étape 7)
 main.py              MODIFIÉ   route /parcellaire ; retirer "parcellaire" de PLACEHOLDERS et de la boucle
-test_parcel_logic.py NOUVEAU
-test_store.py, test_ui.py MODIFIÉS
+tests/test_parcel_logic.py NOUVEAU
+tests/test_store.py, tests/test_ui.py MODIFIÉS
 README.md            MODIFIÉ
 docs/QUESTIONS.md    NOUVEAU (si absent)
 ```
@@ -232,7 +232,7 @@ docs/QUESTIONS.md    NOUVEAU (si absent)
 
 ## 5. Étapes
 
-### Étape 1 : logique pure (`parcel_logic.py`)
+### Étape 1 : logique pure (`monbeaujardin/logic/parcel_logic.py`)
 
 Entrées = dictionnaires/listes simples, **aucun accès base**.
 
@@ -267,7 +267,7 @@ Contraintes :
 - Une série n'est jamais en conflit avec elle-même ; chaque conflit n'est signalé qu'une fois.
 - Détecter les **cycles** dans `parent_id` (base corrompue) : `build_tree` ignore un nœud déjà visité au lieu de boucler.
 
-**Tests** (`test_parcel_logic.py`, sans base), avec un petit arbre en dur :
+**Tests** (`tests/test_parcel_logic.py`, sans base), avec un petit arbre en dur :
 - `generate_names("3", 6) == ["3","4","5","6","7","8"]`, `generate_names("SA", 6)` → `SA…SF`, `generate_names("A", 3)`,
   `generate_names("Planche", 2) == ["Planche 1","Planche 2"]`, dépassement de `Z`, `count` 0 et 101, nom vide ;
 - `season_range(2024, 0) == ("2024-01-01","2024-03-31")`, `season_range(2024, 1) == ("2024-04-01","2024-06-30")`, `season_range(2024, 3)` finit le `2024-12-31` ;
@@ -287,7 +287,7 @@ Commit : `parcellaire: logique pure (arbre, noms, saisons, répartition, alertes
 
 ### Étape 2 : lecture (`Store`)
 
-Dans `store.py`, à côté de `list_locations` :
+Dans `monbeaujardin/core/store.py`, à côté de `list_locations` :
 
 ```python
 def location_rows(self) -> list[dict]: ...      # requête d'arbre de la section 1
@@ -307,7 +307,7 @@ def location_history(self, location_id: int) -> list[dict]:
     planting_id, crop, variety, family, planting_date, end_harvest_date, location_name."""
 ```
 
-`list_locations()` **existe déjà et est utilisée par `views_plan.py`** : la conserver compatible
+`list_locations()` **existe déjà et est utilisée par `monbeaujardin/views/views_plan.py`** : la conserver compatible
 (clés `location_id`, `name`, `parent_name`) et **ajouter** `path`, `depth`, `is_leaf`. Ne rien retirer.
 
 ⚠️ `planting_view` regroupe par série : lire la longueur **par emplacement** directement dans `planting_location`, jamais via la vue.
@@ -371,7 +371,7 @@ L'UI l'affiche avant de confirmer.
 - `delete_location(13)` : enfants supprimés, séries **conservées** sans emplacement, récoltes intactes ;
 - tâche liée à deux emplacements : reste après suppression d'un seul ;
 - `store.read_only = True` → `DBGardenError` pour chaque écriture ;
-- `_assert_db_ok(db)` (déjà dans `test_store.py`) après chaque scénario.
+- `_assert_db_ok(db)` (déjà dans `tests/test_store.py`) après chaque scénario.
 
 Commit : `parcellaire: création, duplication, déplacement, suppression des emplacements`
 
@@ -435,7 +435,7 @@ Commit : `parcellaire: alertes de capacité et de rotation`
 
 ---
 
-### Étape 6 : page `/parcellaire`, onglet « Parcellaire » (`views_parcellaire.py`)
+### Étape 6 : page `/parcellaire`, onglet « Parcellaire » (`monbeaujardin/views/views_parcellaire.py`)
 
 `render()` calquée sur `views_plan.render()` : `with page_frame("parcellaire")`, `require_db()`, `ui.refreshable`.
 Les vues « Parcellaire » et « Assolement » se choisissent dans les sous-entrées du menu latéral.
@@ -471,7 +471,7 @@ saison suivante, année suivante (libellé « 2022 · Printemps ») ; bouton « 
 - supprimer la clé `"parcellaire"` de `PLACEHOLDERS` **et** de la boucle `for _key, _route in (...)` ;
 - ajouter `@ui.page("/parcellaire") @secured def parcellaire(): views_parcellaire.render()` et l'import.
 
-**Tests UI** (`test_ui.py`, utilisateur NiceGUI) :
+**Tests UI** (`tests/test_ui.py`, utilisateur NiceGUI) :
 - `/parcellaire` s'ouvre et affiche « Parcelle Centre », « Zone Bois » ; en saison 1 de 2022 la laitue de T1R4 apparaît ;
 - changer d'année/saison met à jour les pastilles ;
 - choisir une série puis « Placer ici » sur une planche libre crée la liaison (vérifier en base avec `q(db, ...)`) ;
@@ -485,7 +485,7 @@ Commit : `parcellaire: page /parcellaire (vue parcellaire, affectation, édition
 
 ---
 
-### Étape 7 : lien avec le plan de culture (`views_plan.py`)
+### Étape 7 : lien avec le plan de culture (`monbeaujardin/views/views_plan.py`)
 
 Dans le dialogue de série :
 1. Le sélecteur « Emplacements » propose **les planches uniquement** (`is_leaf`), libellé = `path`, groupé par racine ;
@@ -506,7 +506,7 @@ Commit : `plan: emplacements (planches) et alertes dans le dialogue de série`
 
 1. **Refactor minimal de `plan_logic.build_plan_svg`** : extraire « mois + grille verticale » dans
    `month_grid_svg(year: int, width: int, height: int) -> list[str]`, appelée par `build_plan_svg`. Sortie identique : les tests SVG existants restent verts.
-2. Dans `parcel_logic.py` :
+2. Dans `monbeaujardin/logic/parcel_logic.py` :
 
 ```python
 def build_occupation_svg(beds: list[dict], occupations: list[dict], year: int, today: str,
@@ -544,7 +544,7 @@ Commit : `parcellaire: glisser-déposer des séries`
 ### Étape 10 : finitions
 
 1. **Raccourcis** (comme DBGarden, dans la vue Parcellaire uniquement) : `Ctrl+F` recherche, `Ctrl+←/→` saison, `Ctrl+↓/↑` année
-   (`ui.keyboard`, voir `ui_kit.py` ligne ~138 pour le motif ; ne pas entrer en conflit avec `Ctrl+1…6` déjà utilisés). Mettre à jour le texte de `ui_kit.about()`.
+   (`ui.keyboard`, voir `monbeaujardin/views/ui_kit.py` ligne ~138 pour le motif ; ne pas entrer en conflit avec `Ctrl+1…6` déjà utilisés). Mettre à jour le texte de `ui_kit.about()`.
 2. README : section « Parcellaire et assolement » (5 à 8 lignes) **et** rappel pour le déploiement Docker : le code vit dans le volume
    `dbgarden_source`, initialisé une seule fois ; après une mise à jour, remplacer les fichiers par SFTP puis redémarrer `app`
    (ne jamais utiliser `docker compose down -v`, il efface aussi la base).
