@@ -30,7 +30,7 @@ def db(tmp_path, monkeypatch):
     from monbeaujardin.logic import marche
     from monbeaujardin.logic import rnm
     from monbeaujardin.core import store
-    from monbeaujardin.logic import variety_images
+    from monbeaujardin.logic import hortaplan, variety_images
     monkeypatch.setenv("DBGARDEN_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
     monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
@@ -40,5 +40,10 @@ def db(tmp_path, monkeypatch):
     image_dir = tmp_path / "illustrations_potager"
     image_dir.mkdir()
     monkeypatch.setattr(variety_images, "IMAGE_DIR", image_dir)
+    hortaplan_copy = tmp_path / "calendrier_hortaplan.json"        # le calendrier est modifiable depuis l'UI
+    shutil.copy(hortaplan.PATH, hortaplan_copy)
+    monkeypatch.setattr(hortaplan, "PATH", hortaplan_copy)
+    hortaplan.load.cache_clear()
     config.save({**config.DEFAULTS, "db_path": str(dst)})
-    return dst
+    yield dst
+    hortaplan.load.cache_clear()

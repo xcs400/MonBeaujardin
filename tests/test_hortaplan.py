@@ -30,3 +30,99 @@ def test_json_keys_are_the_exact_crop_names_of_the_database(db):
     crops = set(Store(db).ref_options("crop").values())
     assert crops - keys <= {"Gombo"}              # pas de données pour le gombo
     assert hortaplan.decode("gombo") == [] and hortaplan.decode("ÉPINARD")
+
+
+# ---------------------------------------------------------------- édition du calendrier théorique
+import json
+
+import pytest
+
+
+def _row(**kw):
+    row = hortaplan.blank_row()
+    row.update(step_start="09-10", step_end="23-12", harvest_start="01-06", harvest_end="17-07")
+    row.update(kw)
+    return row
+
+
+@pytest.mark.parametrize("text,expected", [("15-03", "15-03"), ("5-3", "05-03"), ("05/03", "05-03"),
+                                            ("05.03", "05-03"), (" 29-02 ", "29-02")])
+def test_parse_day_month_accepts_usual_inputs(text, expected):
+    assert hortaplan.parse_day_month(text) == expected
+
+
+@pytest.mark.parametrize("text", ["", "31-02", "00-05", "15-13", "abc", "2026-03-15", None])
+def test_parse_day_month_rejects_invalid(text):
+    with pytest.raises(hortaplan.HortaplanError):
+        hortaplan.parse_day_month(text)
+
+
+def test_every_existing_line_survives_the_form_round_trip():
+    for crop, lines in hortaplan.load()["cultures"].items():
+        for line in lines:
+            rebuilt = hortaplan.to_line(hortaplan.to_row(line), line["id"])
+            assert rebuilt == line and list(rebuilt) == list(line), (crop, line["id"])
+
+
+def test_to_line_recomputes_derived_codes_and_keeps_key_order():
+    line = hortaplan.to_line(_row(etape="semis_sous_abri", risque_gel="eleve", indicateur_final=True,
+                                  variante="rave", code_secondaire=2), 7)
+    assert list(line)[:3] == ["id", "variante", "etape"]
+    assert (line["etape_code"], line["risque_gel_code"]) == (0, 3)
+    assert line["indicateur_final"] == 1 and line["indicateur_final_libelle"] == "recolte_marquee_avec_asterisque"
+    assert line["fenetre_etape"]["debut"] == {"jour_mois": "09-10", "decalage_annee": 0}
+    assert "variante" not in hortaplan.to_line(_row(variante="  "), 1)
+
+
+def test_empty_harvest_means_no_harvest_but_half_a_window_is_refused():
+    line = hortaplan.to_line(_row(harvest_start="", harvest_end=""), 1)
+    assert line["fenetre_recolte"] == {"debut": None, "fin": None}
+    with pytest.raises(hortaplan.HortaplanError, match="début et la fin"):
+        hortaplan.to_line(_row(harvest_end=""), 1)
+    with pytest.raises(hortaplan.HortaplanError, match="début et la fin"):
+        hortaplan.to_line(_row(step_start=""), 1)
+
+
+def test_window_ending_before_it_starts_needs_next_year():
+    with pytest.raises(hortaplan.HortaplanError, match="année suivante"):
+        hortaplan.to_line(_row(step_start="15-11", step_end="15-02"), 1)
+    line = hortaplan.to_line(_row(step_start="15-11", step_end="15-02", step_end_next=True), 1)
+    assert line["fenetre_etape"]["fin"] == {"jour_mois": "15-02", "decalage_annee": 1}
+
+
+def test_save_without_changes_rewrites_the_file_identically():
+    before = hortaplan.PATH.read_text("utf-8")
+    hortaplan.save_crop("Tomate", hortaplan.editable_rows("Tomate"))
+    assert hortaplan.PATH.read_text("utf-8") == before
+
+
+def test_save_updates_the_file_and_the_decoded_view():
+    rows = hortaplan.editable_rows("Ail")
+    rows[0]["step_start"] = "1-3"
+    rows.append(_row(etape="semis_en_pleine_terre"))
+    assert hortaplan.save_crop("ail", rows) == 3               # « ail » : la clé exacte « Ail » est retrouvée
+    saved = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Ail"]
+    assert [l["id"] for l in saved] == [1, 2, 3]               # identifiants par culture : le nouveau prend le suivant
+    assert saved[0]["fenetre_etape"]["debut"]["jour_mois"] == "01-03"
+    windows = [l["window"] for l in hortaplan.decode("Ail")[0]["lines"]]
+    assert "1 mars → 23 déc." in windows                       # le cache de lecture est invalidé
+    assert set(json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]) == set(hortaplan.load()["cultures"])
+
+
+def test_invalid_row_writes_nothing_and_names_the_line():
+    before = hortaplan.PATH.read_text("utf-8")
+    rows = hortaplan.editable_rows("Ail")
+    rows.append(_row(step_end="31-02"))
+    with pytest.raises(hortaplan.HortaplanError, match=r"Ligne 3 : .*31-02"):
+        hortaplan.save_crop("Ail", rows)
+    assert hortaplan.PATH.read_text("utf-8") == before
+
+
+def test_unknown_crop_gets_a_new_key_and_an_empty_list_removes_it():
+    hortaplan.save_crop("Plante test", [_row(), _row(etape="plantation")])
+    data = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
+    assert [l["id"] for l in data["Plante test"]] == [1, 2]
+    assert hortaplan.editable_rows("plante TEST")
+    hortaplan.save_crop("Plante test", [])
+    assert "Plante test" not in json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
+    assert hortaplan.editable_rows("Plante test") == []

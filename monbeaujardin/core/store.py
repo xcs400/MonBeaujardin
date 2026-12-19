@@ -383,6 +383,29 @@ class Store:
             return {r[0]: r[1] for r in con.execute(
                 f"SELECT {ref.pk}, {label} FROM {table} ORDER BY {ref.order}")}
 
+    def used_refs(self) -> dict[str, set[int]]:
+        """Familles, espèces et variétés utilisées par au moins une série (clés : family, crop, variety)."""
+        with self.read() as con:
+            rows = con.execute(
+                "SELECT DISTINCT v.variety_id, v.crop_id, c.family_id FROM planting p "
+                "JOIN variety v USING (variety_id) JOIN crop c USING (crop_id)").fetchall()
+        return {"variety": {r[0] for r in rows}, "crop": {r[1] for r in rows},
+                "family": {r[2] for r in rows if r[2] is not None}}
+
+    def list_crop_series(self, crop_id: int) -> list[dict]:
+        """Séries existantes d'une espèce, avec leurs dates (semis, repiquage, plantation, récolte)."""
+        sql = """
+        SELECT pv.planting_id, pv.variety, pv.planting_type, pv.sowing_date, pv.planting_date,
+               pv.beg_harvest_date, pv.end_harvest_date, pv.finished,
+               (SELECT COALESCE(t.completed_date, t.assigned_date) FROM planting_task ptr
+                  JOIN task t USING (task_id)
+                  WHERE ptr.planting_id = pv.planting_id AND t.task_type_id = 27
+                  ORDER BY t.task_id LIMIT 1) AS repot_date
+        FROM planting_view pv WHERE pv.crop_id = ?
+        ORDER BY pv.planting_date, pv.planting_id"""
+        with self.read() as con:
+            return [dict(r) for r in con.execute(sql, (crop_id,))]
+
     @staticmethod
     def _clean(ref: Ref, values: dict) -> dict:
         out = {}

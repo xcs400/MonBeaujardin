@@ -129,6 +129,23 @@ Installez les dépendances de développement puis lancez les tests :
 Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte de `data/dbgarden.db`
 (voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
 
+## Paramètres : familles, espèces, variétés
+
+- **Filtre** : la case en haut de l'onglet « Familles, espèces, variétés » ne garde que les familles, espèces et
+  variétés utilisées par au moins une série (toutes années confondues). Le choix est mémorisé.
+- **Calendrier théorique** : quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes
+  de `data/calendrier_hortaplan.json` (étape, fenêtre de l'étape, fenêtre de récolte, risque de gel, récolte marquée ★,
+  variante, code secondaire). Les dates sont des jour-mois `JJ-MM` sans année ; « année suivante » reporte une date sur
+  l'année d'après. Rien n'est écrit avant « Enregistrer » ; tout est validé d'abord, et le fichier garde la même mise en
+  forme (pas de diff parasite). « Ajouter une ligne » permet aussi de créer le calendrier d'une espèce qui n'en a pas.
+  Les modifications alimentent l'aide « calendrier Hortaplan » du formulaire de série.
+- **Séries existantes** : sous le calendrier, en consultation, les dates réelles (semis, repiquage, plantation, début et
+  fin de récolte, en `JJ-MM-AAAA`) des séries de cette espèce, pour les comparer à la théorie.
+
+Le calendrier théorique n'est pas dans la base DBGarden : il suit le fichier JSON. Sous Docker, il est copié dans le
+volume (`/data/calendrier_hortaplan.json`, variable `DBGARDEN_HORTAPLAN`) au premier démarrage et n'est plus écrasé
+ensuite, ce qui garde vos modifications d'une mise à jour à l'autre.
+
 ## Format des dates
 
 Partout dans l'interface (formulaires, tableaux, infobulles, exports CSV et Excel), les dates se saisissent et

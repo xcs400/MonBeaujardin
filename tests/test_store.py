@@ -764,3 +764,18 @@ def test_current_databases_already_use_planter(db):
     assert "Plantation" not in names and names.count("Planter") == 1
     assert Store(db).apply_data_fixes() == []
 
+
+
+def test_used_refs_and_series_of_a_crop(db):
+    from monbeaujardin.core.store import Store
+    store = Store(db)
+    used = store.used_refs()
+    crops, families, varieties = (store.ref_options(n) for n in ("crop", "family", "variety"))
+    assert used["crop"] < set(crops) and used["variety"] < set(varieties) and used["family"] <= set(families)
+    assert "Brocoli" not in {crops[i] for i in used["crop"]} and "Tomate" in {crops[i] for i in used["crop"]}
+    tomate = next(i for i, name in crops.items() if name == "Tomate")
+    series = store.list_crop_series(tomate)
+    assert len(series) == 3 and all(s["sowing_date"] and s["planting_date"] for s in series)
+    assert [s["planting_date"] for s in series] == sorted(s["planting_date"] for s in series)
+    brocoli = next(i for i, name in crops.items() if name == "Brocoli")
+    assert store.list_crop_series(brocoli) == []
