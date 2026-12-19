@@ -8,7 +8,7 @@ from urllib.parse import quote
 from nicegui import app, ui
 
 from monbeaujardin.core import appstate
-from monbeaujardin.logic import dates
+from monbeaujardin.logic import dates, plan_logic
 from monbeaujardin.views.ui_kit import DateInput
 from monbeaujardin.views import views_plan_parcelles as editor
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
@@ -61,14 +61,22 @@ def next_change(days: list[str], current: str, direction: int) -> str | None:
 
 
 def plant_positions(length: float, across: float, rows: int, spacing_cm: float) -> list[tuple]:
-    """Position (le long, en travers) de chaque plant, en mètres."""
+    """Position (le long, en travers) de chaque plant, en mètres : exactement ``plan_logic.plants_for`` points.
+
+    Le total (arrondi au supérieur) est réparti sur les rangs ; quand il ne tombe pas juste, certains rangs ont
+    un plant de plus. Sur chaque rang les plants sont régulièrement espacés sur toute la longueur : l'espacement
+    dessiné est donc très légèrement inférieur à l'espacement réel quand le calcul arrondit au supérieur.
+    """
     if not spacing_cm or spacing_cm <= 0 or length <= 0:
         return []
     rows = max(1, int(rows or 1))
-    step = spacing_cm / 100
-    count = min(int(length / step + 1e-6), MAX_DOTS // rows)
-    return [((i + .5) * step, (r + .5) * across / rows)
-            for r in range(rows) for i in range(count)]
+    total = min(plan_logic.plants_for(length, rows, spacing_cm), MAX_DOTS)
+    base, extra = divmod(total, rows)
+    points = []
+    for r in range(rows):
+        count = base + (1 if r < extra else 0)
+        points.extend(((i + .5) * length / count, (r + .5) * across / rows) for i in range(count))
+    return points
 
 
 # Bulle au survol et ouverture de la série au clic (ou au toucher).
