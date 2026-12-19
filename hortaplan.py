@@ -20,21 +20,6 @@ FROST = {
     "non_renseigne_ou_non_applicable": "non renseigné",
     "tres_faible": "très faible", "faible": "faible", "modere": "modéré", "eleve": "élevé",
 }
-# Cultures de la base dont le nom ne correspond pas à une clé du fichier.
-ALIASES = {
-    "chou kale": ["choux-kale"], "chou de bruxelles": ["choux-de-bruxelles"],
-    "chou pomme": ["choux", "choux-rouges", "choux-de-milan"], "chou fleur": ["choux-fleurs"],
-    "chou rave": ["choux-raves"],
-    "courge": ["courges-butternut", "courges-musquees", "courges-spaghetti",
-               "potimarrons", "potirons"],
-    "celeri": ["celeri-branche", "celeri-rave"], "fraisier": ["fraises"],
-    "laitue": ["laitues-romaines", "salades"], "patate douce": ["patates-douces"],
-    "pois": ["petits-pois", "pois-mange-tout"],
-    "pomme de terre": ["pommes-de-terre", "pommes-de-terre-primeurs"],
-    "radis rose": ["radis"], "tomate": ["tomates", "tomates-cerises"],
-}
-
-
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFD", str(text).lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
@@ -46,22 +31,13 @@ def load() -> dict:
     return json.loads(PATH.read_text(encoding="utf-8"))
 
 
-def _stem(text: str) -> str:
-    """Nom normalisé, chaque mot sans pluriel : « Choux-fleurs » et « chou-fleur » coïncident."""
-    return " ".join(w.rstrip("sx") for w in normalize(text.replace("-", " ")).split())
-
-
-def _find(cultures: dict, name: str) -> str | None:
-    wanted = _stem(name)
-    return next((key for key in cultures if _stem(key) == wanted), None)
-
-
-def keys_for(crop: str) -> list[str]:
-    """Clés du fichier correspondant à une culture (alias, sinon même nom, singulier ou pluriel)."""
-    cultures = load()["cultures"]
-    names = ALIASES.get(normalize(crop), [crop])
-    found = [_find(cultures, n) for n in names]
-    return list(dict.fromkeys(k for k in found if k))
+def lines_for(crop: str) -> list[dict]:
+    """Lignes du fichier pour une culture : les clés sont les noms exacts de la base."""
+    wanted = normalize(crop)
+    for key, lines in load()["cultures"].items():
+        if normalize(key) == wanted:
+            return lines
+    return []
 
 
 def day_label(point: dict) -> str:
@@ -77,26 +53,24 @@ def window_label(window: dict | None) -> str:
 
 
 def decode(crop: str) -> list[dict]:
-    """[{key, name, lines:[{step, window, harvest, frost, starred, secondary}]}], lignes triées."""
-    data = load()
-    result = []
-    for key in keys_for(crop):
-        lines = sorted(data["cultures"][key],
-                       key=lambda l: (STEPS.get(l["etape"], (l["etape"], 9))[1], l["id"]))
-        result.append({
-            "key": key,
-            "name": key.replace("-", " ").capitalize(),
-            "lines": [{
-                "step": STEPS.get(l["etape"], (l["etape"], 9))[0],
-                "window": window_label(l.get("fenetre_etape")),
-                "harvest": window_label(l.get("fenetre_recolte")),
-                "frost": FROST.get(l.get("risque_gel"), str(l.get("risque_gel"))),
-                "starred": bool(l.get("indicateur_final")),
-                "secondary": l.get("code_secondaire"),
-                "under_cover": l["etape"] == "semis_sous_abri",
-            } for l in lines],
-        })
-    return result
+    """[{name, lines:[...]}] : un groupe par variante (courge butternut, potimarron…)."""
+    groups: dict[str | None, list[dict]] = {}
+    for line in sorted(lines_for(crop), key=lambda l: (
+            STEPS.get(l["etape"], (l["etape"], 9))[1], l["id"])):
+        groups.setdefault(line.get("variante"), []).append(line)
+    return [{
+        "variant": variant,
+        "name": crop if not variant else f"{crop} — {variant}",
+        "lines": [{
+            "step": STEPS.get(l["etape"], (l["etape"], 9))[0],
+            "window": window_label(l.get("fenetre_etape")),
+            "harvest": window_label(l.get("fenetre_recolte")),
+            "frost": FROST.get(l.get("risque_gel"), str(l.get("risque_gel"))),
+            "starred": bool(l.get("indicateur_final")),
+            "secondary": l.get("code_secondaire"),
+            "under_cover": l["etape"] == "semis_sous_abri",
+        } for l in lines],
+    } for variant, lines in sorted(groups.items(), key=lambda g: (g[0] is not None, g[0] or ""))]
 
 
 def source_note() -> str:

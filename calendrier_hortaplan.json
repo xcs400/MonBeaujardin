@@ -9,7 +9,8 @@
     "Les dates sont des fenêtres récurrentes sans année civile fixe.",
     "Les jours supérieurs à 365 sont reportés sur l’année suivante.",
     "Les codes numériques non explicitement décodés sont conservés sans interprétation.",
-    "Décodage complété à partir du tableau associé : étapes 0 à 3, risques de gel -1 à 3, indicateur final 0/1 (présence de l’astérisque). Le code secondaire n’est pas documenté."
+    "Décodage complété à partir du tableau associé : étapes 0 à 3, risques de gel -1 à 3, indicateur final 0/1 (présence de l’astérisque). Le code secondaire n’est pas documenté.",
+    "Les clés de « cultures » sont les noms exacts des cultures de MonBeauJardin ; « variante » distingue les lignes d'une même culture (ex. Courge : butternut, potimarron)."
   ],
   "codes": {
     "etape": {
@@ -50,7 +51,7 @@
     ]
   },
   "cultures": {
-    "ail": [
+    "Ail": [
       {
         "id": 1,
         "etape": "plantation",
@@ -112,7 +113,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "ail-des-ours": [
+    "Ail des ours": [
       {
         "id": 1,
         "etape": "plantation",
@@ -204,7 +205,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "aneth": [
+    "Aneth": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -266,7 +267,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "artichaut": [
+    "Artichaut": [
       {
         "id": 1,
         "etape": "plantation",
@@ -298,7 +299,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "asperge": [
+    "Asperge": [
       {
         "id": 1,
         "etape": "plantation",
@@ -330,7 +331,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "aubergine": [
+    "Aubergine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -386,7 +387,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "basilic": [
+    "Basilic": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -466,7 +467,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "betterave": [
+    "Betterave": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -498,7 +499,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "blette": [
+    "Blette": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -530,7 +531,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "bourrache": [
+    "Bourrache": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -562,7 +563,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "brocoli": [
+    "Brocoli": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -642,7 +643,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "capucine": [
+    "Capucine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -728,7 +729,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "cardon": [
+    "Cardon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -814,7 +815,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "carotte": [
+    "Carotte": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -906,7 +907,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "cassissier": [
+    "Cassissier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -968,9 +969,10 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "celeri-branche": [
+    "Céleri": [
       {
         "id": 1,
+        "variante": "branche",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -995,6 +997,7 @@
       },
       {
         "id": 2,
+        "variante": "branche",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -1025,6 +1028,7 @@
       },
       {
         "id": 3,
+        "variante": "branche",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -1046,11 +1050,10 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "celeri-rave": [
+      },
       {
         "id": 1,
+        "variante": "rave",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -1081,6 +1084,7 @@
       },
       {
         "id": 2,
+        "variante": "rave",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -1104,7 +1108,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "cerfeuil": [
+    "Cerfeuil": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1196,7 +1200,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "chicoree": [
+    "Chicorée": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -1282,7 +1286,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "chou": [
+    "Chou pommé": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1360,6 +1364,168 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "de Milan",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "01-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "de Milan",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "17-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "18-08",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "16-06",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "14-02",
+            "decalage_annee": 1
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "de Milan",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "01-06",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "rouge",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "01-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "rouge",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "12-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "10-07",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "26-06",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "26-01",
+            "decalage_annee": 1
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "rouge",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "18-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "08-06",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
     "Chou de Bruxelles": [
@@ -1418,87 +1584,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "chou-de-milan": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "01-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "17-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "18-08",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "16-06",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "14-02",
-            "decalage_annee": 1
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "01-06",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "chou-fleur": [
+    "Chou-fleur": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1576,9 +1662,90 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "romanesco",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "romanesco",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-05",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "23-08",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "25-07",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-11",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 1,
+        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "romanesco",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "17-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "08-07",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "chou-kale": [
+    "Chou Kale": [
       {
         "id": 1,
         "etape": "mise_en_place_des_plants",
@@ -1634,7 +1801,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "chou-rave": [
+    "Chou-rave": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -1720,167 +1887,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "chou-romanesco": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-05",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "23-08",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "25-07",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-11",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 1,
-        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "17-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "08-07",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "chou-rouge": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "01-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "12-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "10-07",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "26-06",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "26-01",
-            "decalage_annee": 1
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "18-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "08-06",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "ciboule": [
+    "Ciboule": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -1942,7 +1949,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "ciboulette": [
+    "Ciboulette": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2028,7 +2035,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "concombre": [
+    "Concombre": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2112,9 +2119,96 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "cornichon",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "17-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "15-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "15-06",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "13-08",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "cornichon",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "16-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-05",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "cornichon",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "16-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-05",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "15-06",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "13-09",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "coriandre": [
+    "Coriandre": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2200,95 +2294,10 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "cornichon": [
+    "Courge": [
       {
         "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "17-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "15-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "15-06",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "13-08",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "16-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-05",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "16-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-05",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "15-06",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "13-09",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "courge-butternut": [
-      {
-        "id": 1,
+        "variante": "butternut",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -2313,6 +2322,7 @@
       },
       {
         "id": 2,
+        "variante": "butternut",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -2343,6 +2353,7 @@
       },
       {
         "id": 3,
+        "variante": "butternut",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -2370,11 +2381,10 @@
         },
         "indicateur_final": 1,
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      }
-    ],
-    "courge-musquee": [
+      },
       {
         "id": 1,
+        "variante": "musquée",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -2399,6 +2409,7 @@
       },
       {
         "id": 2,
+        "variante": "musquée",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -2429,6 +2440,7 @@
       },
       {
         "id": 3,
+        "variante": "musquée",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -2456,11 +2468,10 @@
         },
         "indicateur_final": 1,
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      }
-    ],
-    "courge-spaghetti": [
+      },
       {
         "id": 1,
+        "variante": "spaghetti",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -2485,6 +2496,7 @@
       },
       {
         "id": 2,
+        "variante": "spaghetti",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -2515,6 +2527,7 @@
       },
       {
         "id": 3,
+        "variante": "spaghetti",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -2542,9 +2555,183 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "potimarron",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "31-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "30-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "potimarron",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-05",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "26-05",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "30-07",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "23-09",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "potimarron",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-05",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "15-06",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "09-08",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "13-10",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "potiron",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "31-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "30-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "29-06",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "27-09",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "potiron",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "30-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "26-05",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "potiron",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "30-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "15-06",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "tres_faible",
+        "risque_gel_code": 0,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "29-07",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "23-10",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 1,
+        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "courgette": [
+    "Courgette": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2630,7 +2817,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "cresson": [
+    "Cresson": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2692,7 +2879,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "echalote": [
+    "Échalote": [
       {
         "id": 1,
         "etape": "plantation",
@@ -2754,7 +2941,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "endive": [
+    "Endive": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2786,7 +2973,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "epinard": [
+    "Épinard": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2848,7 +3035,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "estragon": [
+    "Estragon": [
       {
         "id": 1,
         "etape": "plantation",
@@ -2880,7 +3067,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "fenouil": [
+    "Fenouil": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -2966,7 +3153,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "feve": [
+    "Fève": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -2998,7 +3185,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "fraise": [
+    "Fraisier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3052,11 +3239,10 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "fraise-des-bois": [
+      },
       {
         "id": 1,
+        "variante": "des bois",
         "etape": "plantation",
         "etape_code": 3,
         "code_secondaire": 2,
@@ -3087,6 +3273,7 @@
       },
       {
         "id": 2,
+        "variante": "des bois",
         "etape": "plantation",
         "etape_code": 3,
         "code_secondaire": 0,
@@ -3111,6 +3298,7 @@
       },
       {
         "id": 3,
+        "variante": "des bois",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -3134,7 +3322,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "framboisier": [
+    "Framboisier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3196,7 +3384,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "groseille": [
+    "Groseillier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3258,7 +3446,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "haricot": [
+    "Haricot": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3288,11 +3476,10 @@
         },
         "indicateur_final": 1,
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      }
-    ],
-    "haricot-sec": [
+      },
       {
         "id": 1,
+        "variante": "sec",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -3322,7 +3509,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "hysope": [
+    "Hysope": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -3432,9 +3619,10 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "laitue-romaine": [
+    "Laitue": [
       {
         "id": 1,
+        "variante": "romaine",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -3465,6 +3653,7 @@
       },
       {
         "id": 2,
+        "variante": "romaine",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -3489,6 +3678,7 @@
       },
       {
         "id": 3,
+        "variante": "romaine",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -3519,6 +3709,7 @@
       },
       {
         "id": 4,
+        "variante": "romaine",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 1,
@@ -3549,6 +3740,7 @@
       },
       {
         "id": 5,
+        "variante": "romaine",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 1,
@@ -3573,6 +3765,7 @@
       },
       {
         "id": 6,
+        "variante": "romaine",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 2,
@@ -3600,9 +3793,158 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "salade",
+        "etape": "semis_sous_abri",
+        "etape_code": 0,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-02",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "17-03",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "12-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "04-06",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 2,
+        "variante": "salade",
+        "etape": "mise_en_place_des_plants",
+        "etape_code": 2,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "17-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "14-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "eleve",
+        "risque_gel_code": 3,
+        "fenetre_recolte": {
+          "debut": null,
+          "fin": null
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 3,
+        "variante": "salade",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "18-03",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-06",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "eleve",
+        "risque_gel_code": 3,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "09-05",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "25-08",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 4,
+        "variante": "salade",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 1,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "09-07",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "08-09",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "30-08",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "16-11",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 1,
+        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
+      },
+      {
+        "id": 5,
+        "variante": "salade",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 2,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "23-08",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "08-10",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "non_renseigne_ou_non_applicable",
+        "risque_gel_code": -1,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "15-02",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "17-05",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "lavande": [
+    "Lavande": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3658,7 +4000,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "lentille": [
+    "Lentille": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3690,7 +4032,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "liveche": [
+    "Livèche": [
       {
         "id": 1,
         "etape": "plantation",
@@ -3746,7 +4088,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mache": [
+    "Mâche": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3808,7 +4150,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mais-doux": [
+    "Maïs doux": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -3840,7 +4182,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "marjolaine": [
+    "Marjolaine": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -3926,7 +4268,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "melisse": [
+    "Mélisse": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4012,7 +4354,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "melon": [
+    "Melon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4068,7 +4410,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "menthe": [
+    "Menthe": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4178,7 +4520,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mesclun": [
+    "Mesclun": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4240,7 +4582,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mizuna": [
+    "Mizuna": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4332,7 +4674,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "mure": [
+    "Mûre": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4394,7 +4736,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "myrtillier": [
+    "Myrtillier": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4456,7 +4798,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "navet": [
+    "Navet": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4518,7 +4860,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "oignon": [
+    "Oignon": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4610,7 +4952,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "origan": [
+    "Origan": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4690,7 +5032,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "oseille": [
+    "Oseille": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4752,7 +5094,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pak-choi": [
+    "Pak-choï": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4784,7 +5126,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "panais": [
+    "Panais": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -4816,7 +5158,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pasteque": [
+    "Pastèque": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4872,7 +5214,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "patate-douce": [
+    "Patate douce": [
       {
         "id": 1,
         "etape": "plantation",
@@ -4904,7 +5246,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "patisson": [
+    "Pâtisson": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -4990,7 +5332,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "persil": [
+    "Persil": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5082,7 +5424,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "persil-tubereux": [
+    "Persil tubéreux": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5114,9 +5456,10 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "petit-pois": [
+    "Pois": [
       {
         "id": 1,
+        "variante": "petit pois",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 0,
@@ -5147,6 +5490,7 @@
       },
       {
         "id": 2,
+        "variante": "petit pois",
         "etape": "semis_en_pleine_terre",
         "etape_code": 1,
         "code_secondaire": 1,
@@ -5174,9 +5518,40 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
+      },
+      {
+        "id": 1,
+        "variante": "mange-tout",
+        "etape": "semis_en_pleine_terre",
+        "etape_code": 1,
+        "code_secondaire": 0,
+        "fenetre_etape": {
+          "debut": {
+            "jour_mois": "01-02",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "30-04",
+            "decalage_annee": 0
+          }
+        },
+        "risque_gel": "eleve",
+        "risque_gel_code": 3,
+        "fenetre_recolte": {
+          "debut": {
+            "jour_mois": "12-04",
+            "decalage_annee": 0
+          },
+          "fin": {
+            "jour_mois": "28-08",
+            "decalage_annee": 0
+          }
+        },
+        "indicateur_final": 0,
+        "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "physalis": [
+    "Physalis": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5232,7 +5607,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "piment": [
+    "Piment": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5288,7 +5663,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "poireau": [
+    "Poireau": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5398,7 +5773,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pois-chiche": [
+    "Pois chiche": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5430,39 +5805,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "pois-mange-tout": [
-      {
-        "id": 1,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-02",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "30-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "eleve",
-        "risque_gel_code": 3,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "12-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "28-08",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "poivron": [
+    "Poivron": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5518,7 +5861,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "pomme-de-terre": [
+    "Pomme de terre": [
       {
         "id": 1,
         "etape": "plantation",
@@ -5548,11 +5891,10 @@
         },
         "indicateur_final": 0,
         "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "pomme-de-terre-primeur": [
+      },
       {
         "id": 1,
+        "variante": "primeur",
         "etape": "plantation",
         "etape_code": 3,
         "code_secondaire": 0,
@@ -5582,179 +5924,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "potimarron": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "31-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "30-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-05",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "26-05",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "30-07",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "23-09",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-05",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "15-06",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "09-08",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "13-10",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "potiron": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "31-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "30-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "29-06",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "27-09",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "30-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "26-05",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "30-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "15-06",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "tres_faible",
-        "risque_gel_code": 0,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "29-07",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "23-10",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 1,
-        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      }
-    ],
-    "pourpier": [
+    "Pourpier": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5786,7 +5956,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "radis": [
+    "Radis rose": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -5908,7 +6078,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "radis-noir": [
+    "Radis noir": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -5940,7 +6110,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "raifort": [
+    "Raifort": [
       {
         "id": 1,
         "etape": "plantation",
@@ -6032,7 +6202,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "rhubarbe": [
+    "Rhubarbe": [
       {
         "id": 1,
         "etape": "plantation",
@@ -6064,7 +6234,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "romarin": [
+    "Romarin": [
       {
         "id": 1,
         "etape": "plantation",
@@ -6150,7 +6320,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "roquette": [
+    "Roquette": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6242,7 +6412,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "rutabaga": [
+    "Rutabaga": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6304,153 +6474,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "salade": [
-      {
-        "id": 1,
-        "etape": "semis_sous_abri",
-        "etape_code": 0,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "01-02",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "17-03",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "12-04",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "04-06",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 2,
-        "etape": "mise_en_place_des_plants",
-        "etape_code": 2,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "17-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "14-04",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "eleve",
-        "risque_gel_code": 3,
-        "fenetre_recolte": {
-          "debut": null,
-          "fin": null
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 3,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 0,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "18-03",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-06",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "eleve",
-        "risque_gel_code": 3,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "09-05",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "25-08",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      },
-      {
-        "id": 4,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 1,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "09-07",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "08-09",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "30-08",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "16-11",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 1,
-        "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      },
-      {
-        "id": 5,
-        "etape": "semis_en_pleine_terre",
-        "etape_code": 1,
-        "code_secondaire": 2,
-        "fenetre_etape": {
-          "debut": {
-            "jour_mois": "23-08",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "08-10",
-            "decalage_annee": 0
-          }
-        },
-        "risque_gel": "non_renseigne_ou_non_applicable",
-        "risque_gel_code": -1,
-        "fenetre_recolte": {
-          "debut": {
-            "jour_mois": "15-02",
-            "decalage_annee": 0
-          },
-          "fin": {
-            "jour_mois": "17-05",
-            "decalage_annee": 0
-          }
-        },
-        "indicateur_final": 0,
-        "indicateur_final_libelle": "aucun_asterisque"
-      }
-    ],
-    "salsifis": [
+    "Salsifis": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6482,7 +6506,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "sarriette": [
+    "Sarriette": [
       {
         "id": 1,
         "etape": "plantation",
@@ -6538,7 +6562,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "sauge": [
+    "Sauge": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6594,7 +6618,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "scarole": [
+    "Scarole": [
       {
         "id": 1,
         "etape": "semis_en_pleine_terre",
@@ -6680,7 +6704,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "tetragone": [
+    "Tétragone": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6766,7 +6790,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "thym": [
+    "Thym": [
       {
         "id": 1,
         "etape": "plantation",
@@ -6852,7 +6876,7 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ],
-    "tomate": [
+    "Tomate": [
       {
         "id": 1,
         "etape": "semis_sous_abri",
@@ -6906,11 +6930,10 @@
         },
         "indicateur_final": 1,
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
-      }
-    ],
-    "tomate-cerise": [
+      },
       {
         "id": 1,
+        "variante": "cerise",
         "etape": "semis_sous_abri",
         "etape_code": 0,
         "code_secondaire": 0,
@@ -6935,6 +6958,7 @@
       },
       {
         "id": 2,
+        "variante": "cerise",
         "etape": "mise_en_place_des_plants",
         "etape_code": 2,
         "code_secondaire": 0,
@@ -6964,7 +6988,7 @@
         "indicateur_final_libelle": "recolte_marquee_avec_asterisque"
       }
     ],
-    "topinambour": [
+    "Topinambour": [
       {
         "id": 1,
         "etape": "plantation",
