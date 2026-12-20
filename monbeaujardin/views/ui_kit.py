@@ -33,7 +33,8 @@ NAV_TABS = {
                   ("financier", "Financier", "payments"),
                   ("rendement", "Rendement au m²", "square_foot"),
                   ("evolution", "Évolution", "trending_up"),
-                  ("vue", "Vue", "map"))),
+                  ("vue", "Vue", "map"),
+                  ("achat", "Achat", "shopping_cart"))),
 }
 
 CSS = """

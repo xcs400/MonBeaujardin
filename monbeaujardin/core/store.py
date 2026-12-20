@@ -383,6 +383,15 @@ class Store:
             return {r[0]: r[1] for r in con.execute(
                 f"SELECT {ref.pk}, {label} FROM {table} ORDER BY {ref.order}")}
 
+    def list_purchase_source(self) -> list[dict]:
+        """Séries avec ce qu'il faut pour la liste d'achat (type, dates, plants, graines, fournisseur)."""
+        sql = """
+        SELECT planting_id, crop, variety, seed_company, planting_type, sowing_date, planting_date,
+               plants_needed, plants_to_start, seeds_number
+        FROM planting_view"""
+        with self.read() as con:
+            return [dict(r) for r in con.execute(sql)]
+
     def used_refs(self) -> dict[str, set[int]]:
         """Familles, espèces et variétés utilisées par au moins une série (clés : family, crop, variety)."""
         with self.read() as con:
