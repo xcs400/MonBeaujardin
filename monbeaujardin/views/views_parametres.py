@@ -412,7 +412,7 @@ def user_tab() -> None:
 
 
 def hortaplan_tab() -> Callable[[int | None], None] | None:
-    """Carte « Calendrier théorique » de l'espèce sélectionnée : lignes de calendrier_hortaplan.json
+    """Carte « Calendrier de référence » de l'espèce sélectionnée : lignes de calendrier_hortaplan.json
     modifiables, puis (en consultation) les dates des séries existantes de cette espèce."""
     store = appstate.STORE
     crops = store.ref_options("crop")
@@ -467,40 +467,58 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
         state["dirty"] = True
         draw()
 
-    def bind(widget, row: dict, key: str, editable: bool):
+    def bind(widget, row: dict, key: str, editable: bool, after=None):
         """Recopie la saisie dans la ligne en cours d'édition (rien n'est écrit avant « Enregistrer »)."""
         def changed(event) -> None:
             row[key] = event.value
             mark_dirty()
+            if after:
+                after()
         widget.on_value_change(changed)
         if not editable:
             widget.disable()
         return widget
 
-    def window_fields(row: dict, index: int, prefix: str, title: str, hint: str, editable: bool) -> None:
-        with ui.row().classes("items-center gap-2"):
-            ui.label(title).classes("w-32 text-sm font-medium")
-            for part, caption in (("start", "Début"), ("end", "Fin")):
-                key = f"{prefix}_{part}"
-                bind(ui.input(caption, value=row[key], placeholder="JJ-MM").props(
-                    "outlined dense").classes("w-24").mark(f"hortaplan-{index}-{key}"), row, key, editable)
-                bind(ui.checkbox("année suivante", value=row[f"{key}_next"]).props("dense").mark(
-                    f"hortaplan-{index}-{key}_next"), row, f"{key}_next", editable)
-            ui.label(hint).classes("text-xs text-grey-7")
+    def window_fields(row: dict, index: int, prefix: str, title: str, hint: str, editable: bool,
+                      after) -> ui.label:
+        """Début et fin d'une fenêtre ; rend la ligne de texte « durée en jours et semaines » mise à jour en direct."""
+        with ui.column().classes("gap-0"):
+            with ui.row().classes("items-center gap-2"):
+                ui.label(title).classes("w-32 text-sm font-medium")
+                for part, caption in (("start", "Début"), ("end", "Fin")):
+                    key = f"{prefix}_{part}"
+                    bind(ui.input(caption, value=row[key], placeholder="JJ-MM").props(
+                        "outlined dense").classes("w-24").mark(f"hortaplan-{index}-{key}"), row, key, editable, after)
+                    bind(ui.checkbox("année suivante", value=row[f"{key}_next"]).props("dense").mark(
+                        f"hortaplan-{index}-{key}_next"), row, f"{key}_next", editable, after)
+                ui.label(hint).classes("text-xs text-grey-7")
+            return ui.label("").classes("text-xs").style("padding-left: 8.5rem").mark(
+                f"hortaplan-{index}-{prefix}-summary")
+
+    def period_text(row: dict, prefix: str) -> tuple[str, bool]:
+        """Texte sous une fenêtre : période, semaines et durée ; (texte, est_un_avertissement)."""
+        values = [row[f"{prefix}_{part}"] for part in ("start", "end")]
+        summary = hortaplan.window_summary(values[0], row[f"{prefix}_start_next"], values[1],
+                                           row[f"{prefix}_end_next"])
+        if summary:
+            return "Période " + summary, False
+        if not any(str(v or "").strip() for v in values):
+            return ("Pas de récolte pour cette ligne" if prefix == "harvest" else ""), False
+        return "Période incomplète ou invalide (la fin ne doit pas précéder le début)", True
 
     def draw() -> None:
         box.clear()
         crop_id = state["crop_id"]
         with box:
             if crop_id is None:
-                ui.label("Calendrier théorique (Hortaplan)").classes("text-lg font-medium")
-                ui.label("Sélectionne une espèce pour voir et modifier son calendrier théorique.").classes(
+                ui.label("Calendrier de référence").classes("text-lg font-medium")
+                ui.label("Sélectionne une espèce pour voir et modifier son calendrier de référence.").classes(
                     "text-grey-7 text-sm")
                 return
             crop = crops[crop_id]
             editable = store.writable
             with ui.row().classes("w-full items-center gap-2"):
-                ui.label(f"Calendrier théorique — {crop}").classes("text-lg font-medium")
+                ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-medium")
                 status_holder["label"] = ui.label("").classes("text-sm text-orange-8")
                 ui.space()
                 add = ui.button("Ajouter une ligne", icon="add", on_click=add_row).props(
@@ -513,11 +531,12 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                         button.disable()
             draw_status()
             ui.label(hortaplan.source_note() + " Les dates sont au format JJ-MM (jour-mois), sans année : "
-                     "« année suivante » reporte la date sur l'année d'après.").classes("text-xs text-grey-7")
+                     "« année suivante » reporte la date sur l'année d'après. Durées en jours (bornes comprises) ; "
+                     "les numéros de semaine (S) sont ceux de l'année en cours.").classes("text-xs text-grey-7")
             if not editable:
                 ui.label("Lecture seule : la base est ouverte en lecture seule.").classes("text-sm text-orange-8")
             if not state["rows"]:
-                ui.label("Pas de calendrier théorique pour cette espèce : « Ajouter une ligne » en crée un."
+                ui.label("Pas de calendrier de référence pour cette espèce : « Ajouter une ligne » en crée un."
                          ).classes("text-grey-7 text-sm")
             for index, row in enumerate(state["rows"]):
                 with ui.card().props("flat bordered").classes("w-full p-2 gap-1"):
@@ -533,7 +552,7 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                         bind(ui.number("Code secondaire", value=row["code_secondaire"], format="%d",
                                        min=0, step=1).props("outlined dense").classes("w-32").mark(
                             f"hortaplan-{index}-code_secondaire"), row, "code_secondaire", editable)
-                        bind(ui.checkbox("Récolte marquée ★", value=row["indicateur_final"]).props(
+                        bind(ui.checkbox("Récolte tardive possible", value=row["indicateur_final"]).props(
                             "dense").mark(f"hortaplan-{index}-indicateur_final"), row, "indicateur_final",
                             editable)
                         ui.space()
@@ -542,9 +561,23 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                             f"hortaplan-{index}-delete")
                         if not editable:
                             delete.disable()
-                    window_fields(row, index, "step", "Fenêtre de l'étape", "", editable)
-                    window_fields(row, index, "harvest", "Fenêtre de récolte",
-                                  "vides : pas de récolte pour cette ligne", editable)
+                    line_ui: dict = {"infos": {}, "bar": None}
+
+                    def refresh_line(row=row, line_ui=line_ui) -> None:
+                        for prefix, label in line_ui["infos"].items():
+                            text, warning = period_text(row, prefix)
+                            label.set_text(text)
+                            label.classes(replace="text-xs " + ("text-orange-8" if warning else "text-grey-7"))
+                        if line_ui["bar"] is not None:
+                            line_ui["bar"].set_content(hortaplan.row_bar_svg(row))
+
+                    line_ui["infos"]["step"] = window_fields(row, index, "step", "Fenêtre de l'étape", "",
+                                                             editable, refresh_line)
+                    line_ui["infos"]["harvest"] = window_fields(row, index, "harvest", "Fenêtre de récolte",
+                                                                "vides : pas de récolte pour cette ligne",
+                                                                editable, refresh_line)
+                    line_ui["bar"] = ui.html("", sanitize=False).classes("mt-1").mark(f"hortaplan-{index}-bar")
+                    refresh_line()
             ui.separator()
             draw_series(crop_id, crop)
 

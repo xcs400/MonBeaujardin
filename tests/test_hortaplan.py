@@ -34,6 +34,7 @@ def test_json_keys_are_the_exact_crop_names_of_the_database(db):
 
 # ---------------------------------------------------------------- édition du calendrier théorique
 import json
+import re
 
 import pytest
 
@@ -126,3 +127,75 @@ def test_unknown_crop_gets_a_new_key_and_an_empty_list_removes_it():
     hortaplan.save_crop("Plante test", [])
     assert "Plante test" not in json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
     assert hortaplan.editable_rows("Plante test") == []
+
+
+# ---------------------------------------------------------------- durées, semaines, graphique, vocabulaire
+@pytest.mark.parametrize("start,start_next,end,end_next,days", [
+    ("01-03", False, "31-03", False, 31),           # bornes comprises
+    ("15-11", False, "15-02", True, 93),            # passe le 31 décembre
+    ("05-05", False, "05-05", False, 1),
+    ("01-01", False, "31-12", False, 365),
+    ("29-02", False, "01-03", False, 2),            # le 29 février compte comme le 28 : plus de plantage
+])
+def test_window_days(start, start_next, end, end_next, days):
+    assert hortaplan.window_days(start, start_next, end, end_next) == days
+
+
+@pytest.mark.parametrize("args", [("", False, "31-03", False), ("01-03", False, "", False), ("31-03", False, "01-03", False),
+                                  ("31-02", False, "01-03", False), ("abc", False, "01-03", False)])
+def test_window_days_is_none_when_incomplete_or_invalid(args):
+    assert hortaplan.window_days(*args) is None and hortaplan.window_summary(*args) == ""
+
+
+def test_window_summary_gives_dates_weeks_and_duration():
+    assert hortaplan.window_summary("01-03", False, "31-03", False, 2026) == "du 01-03 (S9) au 31-03 (S14) · 31 jours"
+    assert hortaplan.window_summary("15-11", False, "15-02", True, 2026) == \
+        "du 15-11 (S46) au 15-02 (S7, année suivante) · 93 jours"
+    assert hortaplan.window_summary("05-05", False, "05-05", False, 2026).endswith("· 1 jour")
+
+
+def test_week_numbers_follow_the_year_and_handle_29_february():
+    assert hortaplan.window_info("01-01", False, "31-12", False, 2026)["start_week"] == 1
+    assert hortaplan.window_info("29-02", False, "01-03", False, 2025)["start_week"] == 9      # 29-02 inexistant en 2025 → 28-02
+    assert hortaplan.window_info("29-02", False, "01-03", False, 2024)["start_week"] == 9
+    assert hortaplan.window_extra(None) == "—" and hortaplan.window_extra({"debut": None, "fin": None}) == "—"
+    assert hortaplan.window_extra({"debut": {"jour_mois": "01-03", "decalage_annee": 0},
+                                   "fin": {"jour_mois": "31-03", "decalage_annee": 0}}, 2026) == "S9 → S14 · 31 j"
+
+
+def test_a_window_with_29_february_can_be_saved():
+    rows = hortaplan.editable_rows("Ail")
+    rows[0]["step_start"], rows[0]["step_end"] = "29-02", "15-03"
+    hortaplan.save_crop("Ail", rows)
+    assert hortaplan.editable_rows("Ail")[0]["step_start"] == "29-02"
+
+
+def _bars(svg):
+    return svg.count(f'fill="{hortaplan.GREY}"')
+
+
+def test_bar_graph_has_one_column_per_month_and_a_grey_bar_per_period():
+    svg = hortaplan.row_bar_svg({"step_start": "01-03", "step_start_next": False, "step_end": "31-03", "step_end_next": False,
+                                 "harvest_start": "01-06", "harvest_start_next": False, "harvest_end": "30-09",
+                                 "harvest_end_next": False})
+    assert svg.startswith("<svg") and svg.endswith("</svg>")
+    assert [m for m in "JFMAMJJASOND"] == [t for t in __import__("re").findall(r">([A-Z])</text>", svg)][:12]   # 12 mois
+    assert _bars(svg) == 2
+    assert "Étape : du 01-03 au 31-03, 31 jours" in svg and "Récolte : du 01-06 au 30-09, 122 jours" in svg
+
+
+def test_bar_graph_wraps_a_window_over_new_year_and_skips_missing_periods():
+    wrapped = hortaplan.row_bar_svg({"step_start": "15-11", "step_start_next": False, "step_end": "15-02",
+                                     "step_end_next": True, "harvest_start": "", "harvest_end": ""})
+    assert _bars(wrapped) == 2                                         # fin d'année + début d'année
+    assert _bars(hortaplan.row_bar_svg({"step_start": "01-03", "step_end": "31-03"})) == 1
+    assert hortaplan.row_bar_svg({}) == "" and hortaplan.row_bar_svg({"step_start": "31-03", "step_end": "01-03"}) == ""
+
+
+def test_decode_carries_the_durations_and_the_graph_for_the_help_window():
+    line = hortaplan.decode("Tomate")[0]["lines"][0]
+    assert re.fullmatch(r"S\d+ → S\d+ · \d+ j", line["window_extra"]) and line["bar"].startswith("<svg")
+
+
+def test_calendar_source_note_no_longer_names_the_original_product():
+    assert "Hortaplan" not in hortaplan.source_note() and hortaplan.source_note().startswith("Calendrier de référence")

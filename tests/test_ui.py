@@ -1437,7 +1437,7 @@ async def test_task_form_dates_are_dd_mm_yyyy_and_saved_as_iso(user: User, db):
         [("2027-03-01", "2027-03-02")]                           # la base garde l'ISO
 
 
-# ---------------------------------------------------------------- Paramètres : filtre « utilisés » + calendrier théorique
+# ---------------------------------------------------------------- Paramètres : filtre « utilisés » + calendrier de référence
 def _click_ref_item(user: User, label: str) -> None:
     from nicegui.testing.user_interaction import UserInteraction
     item_label = next(iter(user.find(label).elements))
@@ -1525,9 +1525,9 @@ async def test_species_card_shows_theoretical_calendar_and_existing_series(user:
     from monbeaujardin.core import appstate
     from monbeaujardin.logic import hortaplan
     await _open_plant_tab(user)
-    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier théorique.")
+    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier de référence.")
     _select_crop(user, "Tomate")
-    await user.should_see("Calendrier théorique — Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
     lines = hortaplan.editable_rows("Tomate")
     assert lines and _hp(user, "hortaplan-0-step_start").value == lines[0]["step_start"]
     assert _hp(user, f"hortaplan-{len(lines) - 1}-harvest_end").value == lines[-1]["harvest_end"]
@@ -1545,7 +1545,7 @@ async def test_editing_the_theoretical_calendar_saves_to_the_json_file(user: Use
     from monbeaujardin.logic import hortaplan
     await _open_plant_tab(user)
     _select_crop(user, "Tomate")
-    await user.should_see("Calendrier théorique — Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
     before = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
     _hp(user, "hortaplan-0-step_start").set_value("5-3")
     _hp(user, "hortaplan-0-step_end_next").set_value(True)
@@ -1567,7 +1567,7 @@ async def test_invalid_calendar_entry_is_refused_and_nothing_is_written(user: Us
     from monbeaujardin.logic import hortaplan
     await _open_plant_tab(user)
     _select_crop(user, "Tomate")
-    await user.should_see("Calendrier théorique — Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
     before = hortaplan.PATH.read_text("utf-8")
     _hp(user, "hortaplan-0-step_end").set_value("31-02")
     user.find(marker="hortaplan-save").click()
@@ -1581,7 +1581,7 @@ async def test_add_and_delete_calendar_lines_then_cancel_discards_edits(user: Us
     from monbeaujardin.logic import hortaplan
     await _open_plant_tab(user)
     _select_crop(user, "Tomate")
-    await user.should_see("Calendrier théorique — Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
     count = len(hortaplan.editable_rows("Tomate"))
     user.find(marker="hortaplan-add").click()
     await until(lambda: _has(user, f"hortaplan-{count}-step_start"))
@@ -1606,10 +1606,10 @@ async def test_add_and_delete_calendar_lines_then_cancel_discards_edits(user: Us
 async def test_species_without_calendar_can_get_one_and_series_list_can_be_empty(user: User, db):
     import json
     from monbeaujardin.logic import hortaplan
-    hortaplan.save_crop("Brocoli", [])                         # espèce sans calendrier théorique
+    hortaplan.save_crop("Brocoli", [])                         # espèce sans calendrier de référence
     await _open_plant_tab(user)
     _select_crop(user, "Brocoli")
-    await user.should_see("Pas de calendrier théorique pour cette espèce")
+    await user.should_see("Pas de calendrier de référence pour cette espèce")
     await user.should_see("Aucune série pour cette espèce.")
     user.find(marker="hortaplan-add").click()
     await until(lambda: _has(user, "hortaplan-0-step_start"))
@@ -1623,10 +1623,10 @@ async def test_species_without_calendar_can_get_one_and_series_list_can_be_empty
 async def test_changing_family_clears_the_species_card(user: User, db):
     await _open_plant_tab(user)
     _select_crop(user, "Tomate")
-    await user.should_see("Calendrier théorique — Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
     _click_ref_item(user, "Brassicacées")                      # autre famille : l'espèce n'est plus sélectionnée
-    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier théorique.")
-    await user.should_not_see("Calendrier théorique — Tomate")
+    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier de référence.")
+    await user.should_not_see("Calendrier de référence — Tomate")
 
 
 # ---------------------------------------------------------------- changer la longueur d'une série placée
@@ -1684,3 +1684,64 @@ async def test_changing_length_of_a_series_split_on_two_beds_keeps_the_split(use
     expected = dict(shown)
     expected[shown[-1][0]] += 2                       # la dernière planche (ordre d'affichage) absorbe l'écart
     assert beds == expected and sum(beds.values()) == length + 2
+
+
+# ---------------------------------------------------------------- calendrier de référence : durées, semaines, graphique
+async def test_reference_calendar_shows_duration_weeks_and_a_bar_graph_that_follows_the_edits(user: User, db):
+    from monbeaujardin.logic import hortaplan
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
+    first = hortaplan.editable_rows("Tomate")[0]
+    expected = "Période " + hortaplan.window_summary(first["step_start"], first["step_start_next"], first["step_end"],
+                                                     first["step_end_next"])
+    assert _hp(user, "hortaplan-0-step-summary").text == expected                  # durée + semaines + dates
+    assert "jours" in expected and "(S" in expected
+    bar = _hp(user, "hortaplan-0-bar")
+    assert bar.content.startswith("<svg") and hortaplan.GREY in bar.content       # barres grises sur les mois
+    before = bar.content
+    _hp(user, "hortaplan-0-step_start").set_value("01-03")
+    _hp(user, "hortaplan-0-step_end").set_value("31-03")
+    _hp(user, "hortaplan-0-step_start_next").set_value(False)
+    _hp(user, "hortaplan-0-step_end_next").set_value(False)
+    live = "Période " + hortaplan.window_summary("01-03", False, "31-03", False)
+    await until(lambda: _hp(user, "hortaplan-0-step-summary").text == live)
+    assert live.endswith("· 31 jours") and _hp(user, "hortaplan-0-bar").content != before
+    _hp(user, "hortaplan-0-step_end").set_value("15-02")                            # fin avant le début, sans « année suivante »
+    await until(lambda: "incomplète ou invalide" in _hp(user, "hortaplan-0-step-summary").text)
+    _hp(user, "hortaplan-0-step_end_next").set_value(True)                          # …avec « année suivante » : 352 jours
+    await until(lambda: _hp(user, "hortaplan-0-step-summary").text.endswith("· 352 jours"))
+    _hp(user, "hortaplan-0-harvest_start").set_value("")
+    _hp(user, "hortaplan-0-harvest_end").set_value("")
+    await until(lambda: _hp(user, "hortaplan-0-harvest-summary").text == "Pas de récolte pour cette ligne")
+
+
+async def test_the_starred_checkbox_is_now_called_late_harvest_possible(user: User, db):
+    await _open_plant_tab(user)
+    _select_crop(user, "Aubergine")
+    await user.should_see("Calendrier de référence — Aubergine")
+    await user.should_see("Récolte tardive possible")
+    await user.should_not_see("Récolte marquée")
+
+
+async def test_no_screen_names_the_original_calendar_product(user: User, db):
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
+    texts = " ".join(str(e.text) for e in user.find(kind=ui.label).elements)
+    assert "Hortaplan" not in texts and "théorique" not in texts
+
+
+async def test_series_form_help_window_shows_the_reference_calendar_with_durations_and_graph(user: User, db):
+    await open_new_series(user)
+    crop = pick(user, ui.select, label="Espèce")
+    crop.set_value(next(k for k, v in crop.options.items() if v == "Aubergine") if isinstance(crop.options, dict)
+                   else "Aubergine")
+    user.find(marker="series-calendar-help").click()
+    await user.should_see("Calendrier de référence — Aubergine")
+    table = next(t for t in user.find(kind=ui.table).elements if any(c["name"] == "bar" for c in t.columns))
+    assert "Calendrier" in [c["label"] for c in table.columns]
+    assert all("<svg" in r["bar"] and re.search(r"S\d+ → S\d+ · \d+ j", r["window"]) for r in table.rows)
+    assert any(r["note"] == "récolte tardive possible" for r in table.rows)
+    texts = " ".join(str(e.text) for e in user.find(kind=ui.label).elements)
+    assert "Hortaplan" not in texts
