@@ -1,8 +1,10 @@
 """Calendrier Hortaplan (calendrier_hortaplan.json) décodé pour l'aide du formulaire de série."""
 from __future__ import annotations
 
+import calendar
 import copy
 import datetime
+import html
 import json
 import os
 import re
@@ -71,8 +73,11 @@ def decode(crop: str) -> list[dict]:
             "step": STEPS.get(l["etape"], (l["etape"], 9))[0],
             "window": window_label(l.get("fenetre_etape")),
             "harvest": window_label(l.get("fenetre_recolte")),
+            "window_extra": window_extra(l.get("fenetre_etape")),
+            "harvest_extra": window_extra(l.get("fenetre_recolte")),
+            "bar": row_bar_svg(to_row(l), 300),
             "frost": FROST.get(l.get("risque_gel"), str(l.get("risque_gel"))),
-            "starred": bool(l.get("indicateur_final")),
+            "starred": bool(l.get("indicateur_final")),            # « récolte tardive possible »
             "secondary": l.get("code_secondaire"),
             "under_cover": l["etape"] == "semis_sous_abri",
         } for l in lines],
@@ -82,12 +87,132 @@ def decode(crop: str) -> list[dict]:
 def source_note() -> str:
     data = load()
     place = data.get("localisation", {})
-    return (f"Hortaplan — {place.get('nom', '')} ({place.get('departement', '')}), "
+    return (f"Calendrier de référence — {place.get('nom', '')} ({place.get('departement', '')}), "
             f"altitude {place.get('altitude_m', '?')} m. Fenêtres récurrentes, sans année fixe.")
 
 
 # ---------------------------------------------------------------------------------------------
-# Édition du calendrier théorique (Paramètres → espèce sélectionnée)
+# Durées, semaines et graphique des périodes
+# ---------------------------------------------------------------------------------------------
+GREY = "#9e9e9e"
+
+
+def window_days(start, start_next, end, end_next) -> int | None:
+    """Durée d'une fenêtre en jours, bornes comprises (1er → 31 mars : 31). None si la fenêtre est incomplète
+    ou invalide. Les fenêtres n'ont pas d'année : on compte dans une année de 365 jours."""
+    try:
+        first = _ordinal(parse_day_month(start), bool(start_next))
+        last = _ordinal(parse_day_month(end), bool(end_next))
+    except HortaplanError:
+        return None
+    return last - first + 1 if last >= first else None
+
+
+def _iso_week(day_month: str, next_year: bool, year: int) -> int:
+    day, month = (int(x) for x in day_month.split("-"))
+    year += 1 if next_year else 0
+    return datetime.date(year, month, min(day, calendar.monthrange(year, month)[1])).isocalendar().week
+
+
+def window_info(start, start_next, end, end_next, year: int | None = None) -> dict | None:
+    """Durée en jours et semaines (ISO) de début et de fin d'une fenêtre, pour l'année donnée (par défaut
+    l'année en cours : les numéros de semaine varient d'une année à l'autre)."""
+    days = window_days(start, start_next, end, end_next)
+    if days is None:
+        return None
+    year = year or datetime.date.today().year
+    begin, finish = parse_day_month(start), parse_day_month(end)
+    return {"days": days, "start": begin, "end": finish,
+            "start_week": _iso_week(begin, bool(start_next), year), "end_week": _iso_week(finish, bool(end_next), year)}
+
+
+def window_summary(start, start_next, end, end_next, year: int | None = None) -> str:
+    """« du 01-03 (S9) au 31-03 (S13) · 31 jours » (vide si la fenêtre est incomplète ou invalide)."""
+    info = window_info(start, start_next, end, end_next, year)
+    if not info:
+        return ""
+    after = ", année suivante" if end_next else ""
+    before = ", année suivante" if start_next else ""
+    return (f"du {info['start']} (S{info['start_week']}{before}) au {info['end']} (S{info['end_week']}{after}) · "
+            f"{info['days']} jour{'s' if info['days'] > 1 else ''}")
+
+
+def window_extra(window: dict | None, year: int | None = None) -> str:
+    """Semaines et durée d'une fenêtre du fichier : « S41 → S51 · 76 j » (« — » sans fenêtre)."""
+    if not window or not window.get("debut") or not window.get("fin"):
+        return "—"
+    begin, finish = window["debut"], window["fin"]
+    info = window_info(begin["jour_mois"], begin.get("decalage_annee"), finish["jour_mois"],
+                       finish.get("decalage_annee"), year)
+    return f"S{info['start_week']} → S{info['end_week']} · {info['days']} j" if info else "—"
+
+
+def _segments(first: int, last: int) -> list[tuple[int, int]]:
+    """Tronçons (début, fin) en jours de 0 à 365 d'une fenêtre de rang first..last ; passé le 31 décembre,
+    la fenêtre continue en janvier (à gauche du graphique)."""
+    if first > YEAR_DAYS:
+        return [(first - YEAR_DAYS - 1, last - YEAR_DAYS)]
+    if last > YEAR_DAYS:
+        return [(first - 1, YEAR_DAYS), (0, last - YEAR_DAYS)]
+    return [(first - 1, last)]
+
+
+def bar_svg(periods: list[dict], width: int = 420) -> str:
+    """Petit graphique en barres des périodes : une colonne par mois (J F M A M J J A S O N D), une barre grise
+    par période. ``periods`` : [{label, start, start_next, end, end_next}] ; une période invalide ou vide laisse
+    sa ligne sans barre. Vide si aucune période n'est valide."""
+    drawn = []
+    for period in periods:
+        days = window_days(period.get("start"), period.get("start_next"), period.get("end"), period.get("end_next"))
+        if days is None:
+            drawn.append((period["label"], None, None))
+            continue
+        first = _ordinal(parse_day_month(period["start"]), bool(period.get("start_next")))
+        last = _ordinal(parse_day_month(period["end"]), bool(period.get("end_next")))
+        text = (f"{period['label']} : du {parse_day_month(period['start'])} au {parse_day_month(period['end'])}, "
+                f"{days} jour{'s' if days > 1 else ''}")
+        drawn.append((period["label"], _segments(first, last), text))
+    if not any(segments for _, segments, _ in drawn):
+        return ""
+    gutter, head, row_h = 50, 12, 13
+    plot = width - gutter - 2
+    height = head + row_h * len(drawn) + 2
+
+    def x(day: float) -> float:
+        return round(gutter + plot * day / YEAR_DAYS, 1)
+
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
+             f'height="{height}" role="img" aria-label="Périodes du calendrier de référence" '
+             f'style="max-width:100%;height:auto;display:block">']
+    for month in range(12):
+        left, right = x(MONTH_STARTS[month]), x(MONTH_STARTS[month] + MONTH_DAYS[month])
+        if month % 2 == 0:
+            parts.append(f'<rect x="{left}" y="0" width="{round(right - left, 1)}" height="{height}" '
+                         f'fill="currentColor" opacity="0.07"/>')
+        parts.append(f'<text x="{round((left + right) / 2, 1)}" y="9" font-size="9" text-anchor="middle" '
+                     f'fill="currentColor" opacity="0.75">{MONTH_INITIALS[month]}</text>')
+    for index, (label, segments, text) in enumerate(drawn):
+        top = head + index * row_h
+        parts.append(f'<text x="2" y="{top + 9}" font-size="9" fill="currentColor" opacity="0.75">'
+                     f'{html.escape(label)}</text>')
+        for begin, finish in segments or []:
+            parts.append(f'<rect x="{x(begin)}" y="{top + 2}" width="{max(2.0, round(x(finish) - x(begin), 1))}" '
+                         f'height="9" rx="1.5" fill="{GREY}"><title>{html.escape(text)}</title></rect>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def row_bar_svg(row: dict, width: int = 420) -> str:
+    """Graphique des deux périodes d'une ligne de formulaire (étape, récolte)."""
+    return bar_svg([
+        {"label": "Étape", "start": row.get("step_start"), "start_next": row.get("step_start_next"),
+         "end": row.get("step_end"), "end_next": row.get("step_end_next")},
+        {"label": "Récolte", "start": row.get("harvest_start"), "start_next": row.get("harvest_start_next"),
+         "end": row.get("harvest_end"), "end_next": row.get("harvest_end_next")}], width)
+
+
+# ---------------------------------------------------------------------------------------------
+# Édition du calendrier de référence (Paramètres → espèce sélectionnée)
 # ---------------------------------------------------------------------------------------------
 class HortaplanError(ValueError):
     """Saisie invalide dans le calendrier théorique (message prêt à afficher)."""
@@ -114,9 +239,17 @@ def parse_day_month(text) -> str:
     raise HortaplanError(f"« {str(text).strip()} » n'est pas un jour-mois valide (attendu JJ-MM, par exemple 15-03).")
 
 
+MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)            # année de référence : non bissextile
+MONTH_STARTS = tuple(sum(MONTH_DAYS[:i]) for i in range(12))             # jours écoulés avant le 1er de chaque mois
+MONTH_INITIALS = "JFMAMJJASOND"
+YEAR_DAYS = 365
+
+
 def _ordinal(day_month: str, next_year: bool) -> int:
+    """Rang du jour dans l'année de référence (1er janvier = 1) ; +365 pour l'année suivante.
+    Le 29 février (accepté à la saisie) compte comme le 28."""
     day, month = (int(x) for x in day_month.split("-"))
-    return datetime.date(2023, month, day).timetuple().tm_yday + (365 if next_year else 0)
+    return MONTH_STARTS[month - 1] + min(day, MONTH_DAYS[month - 1]) + (YEAR_DAYS if next_year else 0)
 
 
 def _point(text, next_year: bool) -> dict:

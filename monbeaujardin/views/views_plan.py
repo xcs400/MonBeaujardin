@@ -279,27 +279,30 @@ def section(icon: str, title: str) -> None:
 
 
 def show_calendar(crop: str) -> None:
-    """Fenêtre d'aide : lignes du calendrier Hortaplan de la culture, sous abri ou non."""
+    """Fenêtre d'aide : lignes du calendrier de référence de la culture, sous abri ou non."""
     from monbeaujardin.logic import hortaplan
-    with ui.dialog() as dialog, ui.card().classes("w-[min(900px,96vw)] max-w-none gap-2"):
-        ui.label(f"Calendrier Hortaplan — {crop}").classes("text-lg font-bold")
+    with ui.dialog() as dialog, ui.card().classes("w-[min(1100px,96vw)] max-w-none gap-2"):
+        ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-bold")
         groups = hortaplan.decode(crop)
         if not groups:
-            ui.label("Aucune donnée Hortaplan pour cette culture.").classes("text-grey-7")
+            ui.label("Aucun calendrier de référence pour cette culture.").classes("text-grey-7")
         for group in groups:
             if len(groups) > 1:
                 ui.label(group["name"]).classes("font-bold mt-2")
-            ui.table(
+            table = ui.table(
                 columns=[{"name": n, "label": l, "field": n, "align": "left"} for n, l in (
-                    ("step", "Étape"), ("window", "Période de l'étape"),
-                    ("harvest", "Récolte"), ("frost", "Risque de gel"), ("note", ""))],
+                    ("step", "Étape"), ("window", "Période de l'étape"), ("harvest", "Récolte"),
+                    ("bar", "Calendrier"), ("frost", "Risque de gel"), ("note", ""))],
                 rows=[{"step": f"{'🏠 ' if line['under_cover'] else ''}{line['step']}",
-                       "window": line["window"], "harvest": line["harvest"],
-                       "frost": line["frost"], "note": "récolte marquée *" if line["starred"] else ""}
+                       "window": f"{line['window']}\n{line['window_extra']}",
+                       "harvest": f"{line['harvest']}\n{line['harvest_extra']}",
+                       "bar": line["bar"], "frost": line["frost"],
+                       "note": "récolte tardive possible" if line["starred"] else ""}
                       for line in group["lines"]],
                 row_key="step",
             ).props("dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
-                "w-full")
+                "w-full pre-line-cells")
+            table.add_slot("body-cell-bar", '<q-td :props="props"><div v-html="props.row.bar"></div></q-td>')
         ui.label(hortaplan.source_note()).classes("text-caption text-grey-7")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
@@ -346,7 +349,8 @@ def open_series_dialog(store, planting_id: int | None,
                 "text-xl font-bold")
             help_button = ui.button(icon="help_outline", on_click=lambda: show_calendar(
                 crop_options.get(crop_select.value, ""))).props(
-                "flat round dense color=grey-7").tooltip("Calendrier Hortaplan de la culture")
+                "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
+                "series-calendar-help")
 
         # --- Culture + type -------------------------------------------------
         section("eco", "Culture")

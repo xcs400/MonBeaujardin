@@ -40,6 +40,7 @@ NAV_TABS = {
 CSS = """
 .q-table tbody tr { cursor: pointer; }
 .cumul tbody tr { cursor: default; }
+.pre-line-cells td { white-space: pre-line; }
 .cumul-total td { font-weight: 700; background: #c9ddb8 !important; color: #1b2a12; }
 .cumul-sub td { font-weight: 700; background: #e8f0e3 !important; color: #1b2a12; }
 @media print {
