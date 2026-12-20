@@ -129,6 +129,21 @@ Installez les dépendances de développement puis lancez les tests :
 Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte de `data/dbgarden.db`
 (voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
 
+## Analyses → Achat : la liste des courses
+
+L'entrée **Achat** du menu Analyses liste ce qu'il faut acheter pour une année, en trois tableaux regroupés par culture,
+variété et fournisseur :
+
+- **Plants à acheter** : séries « Plant acheté » (nombre de plants, à avoir à la plantation) ;
+- **Graines — semis direct** : séries « Semis direct » (plants × graines par trou, à semer sur la planche) ;
+- **Graines — semis en pépinière** : séries « Mes plants » (graines à semer en pépinière, perte comprise, avec le nombre
+  de plants à produire).
+
+Chaque ligne donne la quantité totale, le nombre de séries, la date la plus proche et le détail « date : quantité » de
+chaque série. L'année proposée est celle du prochain achat ; la case « Seulement à partir d'aujourd'hui » masque ce
+qui est déjà passé. Les quantités sont celles du plan de culture, toujours arrondies au supérieur (on n'achète pas
+0,6 graine). La logique est dans `monbeaujardin/logic/achat.py`.
+
 ## Paramètres : familles, espèces, variétés
 
 - **Filtre** : la case en haut de l'onglet « Familles, espèces, variétés » ne garde que les familles, espèces et
