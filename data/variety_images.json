@@ -13,6 +13,12 @@
       "source": "User"
     },
     {
+      "espece": "Artichaut",
+      "variete": "Inconnue",
+      "image": "brocoli-inconnue-8d2b6de2.jpg",
+      "source": "User"
+    },
+    {
       "espece": "Aubergine",
       "variete": "Black beauty",
       "image": "aubergine.png",
@@ -79,6 +85,12 @@
       "source": "automatique"
     },
     {
+      "espece": "Brocoli",
+      "variete": "Inconnue",
+      "image": "brocoli-inconnue-c74850de.jpg",
+      "source": "User"
+    },
+    {
       "espece": "Carotte",
       "variete": "Colmar",
       "image": "carotte.png",
@@ -128,6 +140,12 @@
     },
     {
       "espece": "Chou Kale",
+      "variete": "Inconnue",
+      "image": "chou_kale.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou Kale",
       "variete": "Kale",
       "image": "chou_kale.png",
       "source": "automatique"
@@ -141,6 +159,12 @@
     {
       "espece": "Chou pommé",
       "variete": "pommé vert",
+      "image": "chou_pomme_vert.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou pommé",
+      "variete": "Rouge",
       "image": "chou_pomme_vert.png",
       "source": "automatique"
     },
@@ -253,6 +277,12 @@
       "source": "automatique"
     },
     {
+      "espece": "Framboisier",
+      "variete": "Inconnu",
+      "image": "framboisier-inconnu-48b8557f.jpg",
+      "source": "User"
+    },
+    {
       "espece": "Gombo",
       "variete": "Inconnue",
       "image": "gombo.webp",
@@ -315,6 +345,12 @@
     {
       "espece": "Navet",
       "variete": "d'été",
+      "image": "navet_violet.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Navet",
+      "variete": "Inconnue",
       "image": "navet_violet.png",
       "source": "automatique"
     },
@@ -459,6 +495,12 @@
     {
       "espece": "Radis noir",
       "variete": "d'hivers",
+      "image": "radis_noir.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Radis noir",
+      "variete": "Inconnue",
       "image": "radis_noir.png",
       "source": "automatique"
     },
