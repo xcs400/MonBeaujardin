@@ -33,6 +33,7 @@ def db(tmp_path, monkeypatch):
     from monbeaujardin.logic import hortaplan, variety_images
     monkeypatch.setenv("DBGARDEN_NO_SAMPLE", "1")      # jamais de repli sur la base livrée
     monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
+    monkeypatch.setattr(store, "DATABASE_IMPORT_DIR", tmp_path / "imports")      # bases importées / restaurées
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
     monkeypatch.setattr(marche, "MAP_FILE", tmp_path / "rnm_mapping.json")   # jamais les vrais fichiers
     monkeypatch.setattr(rnm, "CACHE_DIR", tmp_path / "rnm_cache")

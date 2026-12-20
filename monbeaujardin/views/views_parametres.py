@@ -6,9 +6,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
-from nicegui import app, ui
+from nicegui import app, run, ui
 
-from monbeaujardin.core import appstate
+from monbeaujardin.core import appstate, archive
+from monbeaujardin.core import store as store_module
 from monbeaujardin.views import views_plan_parcelles
 from monbeaujardin.core import auth
 from monbeaujardin.core.store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGardenError, Store
@@ -879,8 +880,169 @@ def general_tab() -> None:
             "outlined dense").classes("w-64")
 
 
+def full_backup_cards() -> None:
+    """Sauvegarde complète (base + tout ce qui est hors base) et restauration depuis un zip."""
+    store = appstate.STORE
+    locked = bool(appstate.CFG.get("read_only"))
+
+    with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
+        ui.label("Sauvegarde complète").classes("text-lg font-medium")
+        ui.label("Un seul fichier zip avec la base de données et tout ce qui est en dehors : calendrier de référence, "
+                 "correspondances (images des variétés, prix du marché), illustrations et réglages d'affichage. "
+                 "Le mot de passe et le chemin de la base ne sont jamais inclus.").classes("text-grey-8 text-sm")
+        include_db = ui.checkbox("Inclure la base de données", value=store.available).mark("backup-full-include-db")
+        include_db.set_enabled(store.available)
+        table_box = ui.column().classes("w-full gap-1")
+
+        async def create() -> None:
+            try:
+                summary = await run.io_bound(archive.create_full_backup, store.path if store.available else None,
+                                             bool(include_db.value))
+            except (archive.ArchiveError, OSError) as exc:
+                notify_error(exc)
+                return
+            ui.notify(f"Sauvegarde créée : {summary['path'].name} ({summary['files']} fichiers, "
+                      f"{summary['size'] / 1024 / 1024:.1f} Mo)".replace(".", ","), type="positive")
+            ui.download(summary["path"], summary["path"].name, "application/zip")
+            draw_list()
+
+        ui.button("Créer et télécharger la sauvegarde", icon="archive", on_click=create).props(
+            "color=primary").mark("backup-full-create")
+
+        def draw_list() -> None:
+            table_box.clear()
+            items = archive.list_full_backups()
+            with table_box:
+                if not items:
+                    ui.label("Aucune sauvegarde complète pour l'instant.").classes("text-grey-7 text-sm")
+                    return
+                table = ui.table(
+                    columns=[{"name": k, "label": k.capitalize(), "field": k, "align": "left"}
+                             for k in ("date", "nom", "taille")] + [{"name": "actions", "label": "", "field": "nom"}],
+                    rows=items, row_key="nom").props("flat bordered dense").classes("w-full").mark("backup-full-table")
+                table.add_slot("body-cell-actions", """
+                    <q-td :props="props">
+                      <q-btn flat dense round icon="download" @click="$parent.$emit('download', props.row.nom)">
+                        <q-tooltip>Télécharger</q-tooltip></q-btn>
+                      <q-btn flat dense round icon="settings_backup_restore"
+                             @click="$parent.$emit('restore', props.row.nom)">
+                        <q-tooltip>Restaurer…</q-tooltip></q-btn>
+                    </q-td>""")
+                table.on("download", lambda e: ui.download(store_module.BACKUP_DIR / e.args, e.args, "application/zip")
+                         if any(i["nom"] == e.args for i in archive.list_full_backups())
+                         else ui.notify("Cette sauvegarde n'est plus disponible.", type="negative"))
+                table.on("restore", lambda e: open_restore(store_module.BACKUP_DIR / e.args))
+
+        draw_list()
+
+    with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
+        ui.label("Restaurer une sauvegarde complète").classes("text-lg font-medium")
+        if locked:
+            ui.label("Le verrou lecture seule est activé : la restauration est désactivée.").classes(
+                "text-sm text-orange-8")
+        ui.label("Choisis un zip créé par « Créer et télécharger la sauvegarde » (ou, dans la liste ci-dessus, l'icône "
+                 "de restauration). Tu pourras ne restaurer qu'une partie : par exemple seulement le calendrier de "
+                 "référence et les illustrations, sans toucher à la base.").classes("text-grey-8 text-sm")
+
+        async def uploaded(event) -> None:
+            folder = store_module.BACKUP_DIR
+            temp: Path | None = None
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                archive.purge_stale_uploads(folder)
+                with NamedTemporaryFile(mode="wb", prefix=".upload-", suffix=".zip", dir=folder, delete=False) as out:
+                    temp = Path(out.name)
+                    out.write(await event.file.read())
+            except OSError as exc:
+                notify_error(exc)
+                if temp:
+                    temp.unlink(missing_ok=True)
+                return
+            open_restore(temp, delete_after=True)
+
+        upload = ui.upload(label="Choisir la sauvegarde (.zip)", max_file_size=archive.MAX_UNCOMPRESSED,
+                           on_upload=uploaded, auto_upload=True).props("accept=.zip").classes("w-full").mark(
+            "restore-upload")
+        if locked:
+            upload.disable()
+
+    def open_restore(path: Path, delete_after: bool = False) -> None:
+        """Vérifie le zip puis demande quoi restaurer."""
+        def cleanup() -> None:
+            if delete_after:
+                path.unlink(missing_ok=True)
+
+        if locked:
+            ui.notify("Le verrou lecture seule est activé.", type="negative")
+            cleanup()
+            return
+        inspection = archive.inspect_archive(path)
+        if not inspection.ok:
+            ui.notify(inspection.error, type="negative", close_button=True)
+            cleanup()
+            return
+        checks: dict[str, ui.checkbox] = {}
+        with ui.dialog() as dialog, ui.card().classes("w-[min(640px,96vw)] gap-2"):
+            ui.label("Restaurer une sauvegarde").classes("text-lg font-bold")
+            created = inspection.created
+            ui.label("Créée le " + (dates.to_display(created[:10]) + created[10:16].replace("T", " à ")
+                                    if created else "—")).classes("text-sm text-grey-7")
+            ui.label("Que veux-tu restaurer ?").classes("font-medium mt-2")
+            for key, label in archive.CATEGORIES.items():
+                if key in inspection.categories:
+                    info = inspection.categories[key]
+                    size = f"{info['size'] / 1024 / 1024:.1f} Mo" if info["size"] >= 1024 * 1024 \
+                        else f"{max(1, round(info['size'] / 1024))} Ko"
+                    default = key != "database" or not store.available       # la base : uniquement si on le demande
+                    checks[key] = ui.checkbox(f"{label} — {info['count']} fichier(s), {size}",
+                                              value=default).mark(f"restore-cat-{key}")
+            ui.label("• Avant de restaurer, l'état actuel est sauvegardé automatiquement (avant-restauration-….zip).\n"
+                     "• Calendrier de référence et correspondances : les fichiers sont remplacés.\n"
+                     "• Illustrations : ajoutées ou remplacées, aucune n'est supprimée.\n"
+                     "• Base de données : la copie restaurée devient la base active ; la base actuelle reste sur le "
+                     "disque, intacte.").classes("text-xs text-grey-7 whitespace-pre-line mt-2")
+            with ui.row().classes("w-full justify-end"):
+                def close() -> None:
+                    dialog.close()
+                    cleanup()
+
+                async def confirm_restore() -> None:
+                    wanted = [key for key, box in checks.items() if box.value]
+                    if not wanted:
+                        ui.notify("Coche au moins une catégorie.", type="warning")
+                        return
+                    dialog.close()
+                    try:
+                        report = await run.io_bound(archive.restore_archive, path, wanted,
+                                                    current_db=store.path if store.available else None)
+                    except (archive.ArchiveError, OSError) as exc:
+                        notify_error(exc)
+                        cleanup()
+                        return
+                    cleanup()
+                    if report.settings:
+                        appstate.set_option(**report.settings)
+                    if report.database is not None:
+                        appstate.use_database(str(report.database))
+                    done = ", ".join(f"{archive.CATEGORIES[k].lower()} ({n})" for k, n in report.restored.items())
+                    ui.notify(f"Restauré : {done or 'rien'}." + (f" {len(report.skipped)} élément(s) ignoré(s)."
+                                                                 if report.skipped else ""),
+                              type="warning" if report.skipped else "positive", close_button=True)
+                    if report.skipped:
+                        ui.notify("Ignoré : " + " ; ".join(report.skipped[:5]), type="warning", close_button=True)
+                    ui.navigate.reload()
+
+                ui.button("Annuler", on_click=close).props("flat")
+                ui.button("Restaurer", icon="settings_backup_restore", on_click=confirm_restore).props(
+                    "color=primary").mark("restore-confirm")
+        dialog.props("persistent")                 # seuls les boutons ferment : le zip téléversé est toujours nettoyé
+        dialog.open()
+
+
 def backups_tab() -> None:
     store = appstate.STORE
+    full_backup_cards()
+    ui.label("Sauvegardes de la base seule").classes("text-lg font-medium mt-2")
     box = ui.column().classes("w-full max-w-3xl gap-3")
 
     def draw() -> None:

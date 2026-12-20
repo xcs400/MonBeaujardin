@@ -129,6 +129,39 @@ Installez les dépendances de développement puis lancez les tests :
 Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte de `data/dbgarden.db`
 (voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
 
+## Sauvegarde complète et restauration
+
+**Paramètres → Sauvegardes → Sauvegarde complète** crée un zip qui contient la base de données **et** tout ce qui vit
+en dehors d'elle :
+
+| Contenu | Fichiers |
+|---|---|
+| Base de données (case « Inclure la base de données ») | copie cohérente de la base |
+| Calendrier de référence | `calendrier_hortaplan.json` |
+| Correspondances | `variety_images.json` (images des variétés), `rnm_mapping.json` (prix du marché) |
+| Illustrations des variétés | le dossier `illustrations_potager/` |
+| Réglages d'affichage | format des dates, fournisseur |
+
+Le mot de passe, le secret de session et le chemin de la base ne sont **jamais** inclus : ils sont propres à chaque
+installation. Le zip est téléchargé et aussi gardé dans le dossier des sauvegardes (les 5 plus récentes, listées dans
+l'écran avec un bouton de téléchargement et de restauration).
+
+**Restaurer** : choisir un zip (ou l'icône de restauration d'une sauvegarde de la liste). L'application le vérifie
+d'abord, puis demande **quelles catégories** restaurer : on peut ne recharger que le calendrier et les illustrations sans
+toucher à la base.
+
+- La vérification refuse tout zip altéré, incomplet, fabriqué ou trop volumineux : `manifest.json` liste chaque fichier
+  avec sa taille et son empreinte SHA-256, seuls les noms attendus sont acceptés (aucun chemin ne peut sortir de son
+  dossier), les JSON doivent être lisibles et les images reconnues.
+- **Avant toute restauration**, l'état actuel est sauvegardé dans `avant-restauration-….zip` : une restauration se
+  défait. Si cette sauvegarde de sécurité échoue, rien n'est restauré.
+- Calendrier et correspondances : les fichiers sont remplacés. Illustrations : ajoutées ou remplacées, **jamais
+  supprimées**. Réglages : appliqués.
+- Base de données (décochée par défaut, sauf s'il n'y en a aucune) : la copie restaurée devient la base active ; la base
+  précédente reste intacte sur le disque. Le verrou lecture seule désactive la restauration.
+
+La logique est dans `monbeaujardin/core/archive.py` ; sous Docker, les zip vont dans `DBGARDEN_BACKUP_DIR` (le volume `/data`).
+
 ## Analyses → Achat : la liste des courses
 
 L'entrée **Achat** du menu Analyses liste ce qu'il faut acheter pour une année, en trois tableaux regroupés par culture,
