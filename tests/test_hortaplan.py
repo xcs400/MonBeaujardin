@@ -66,10 +66,9 @@ def test_every_existing_line_survives_the_form_round_trip():
 
 
 def test_to_line_recomputes_derived_codes_and_keeps_key_order():
-    line = hortaplan.to_line(_row(etape="semis_sous_abri", risque_gel="eleve", indicateur_final=True,
-                                  variante="rave", code_secondaire=2), 7)
+    line = hortaplan.to_line(_row(etape="semis_sous_abri", indicateur_final=True, variante="rave"), 7)
     assert list(line)[:3] == ["id", "variante", "etape"]
-    assert (line["etape_code"], line["risque_gel_code"]) == (0, 3)
+    assert line["etape_code"] == 0
     assert line["indicateur_final"] == 1 and line["indicateur_final_libelle"] == "recolte_marquee_avec_asterisque"
     assert line["fenetre_etape"]["debut"] == {"jour_mois": "09-10", "decalage_annee": 0}
     assert "variante" not in hortaplan.to_line(_row(variante="  "), 1)
@@ -199,3 +198,157 @@ def test_decode_carries_the_durations_and_the_graph_for_the_help_window():
 
 def test_calendar_source_note_no_longer_names_the_original_product():
     assert "Hortaplan" not in hortaplan.source_note() and hortaplan.source_note().startswith("Calendrier de référence")
+
+
+# ---------------------------------------------------------------- « risque de gel » et « code secondaire » supprimés
+def test_frost_risk_and_secondary_code_are_gone_from_the_data_and_the_model():
+    for crop, lines in hortaplan.load()["cultures"].items():
+        for line in lines:
+            assert not {"risque_gel", "risque_gel_code", "code_secondaire"} & set(line), (crop, line["id"])
+    assert set(hortaplan.load()["codes"]) == {"etape", "indicateur_final"}
+    assert not hasattr(hortaplan, "FROST") and not hasattr(hortaplan, "FROST_LABELS")
+    row = hortaplan.blank_row()
+    assert "risque_gel" not in row and "code_secondaire" not in row
+    assert not {"risque_gel", "risque_gel_code", "code_secondaire"} & set(hortaplan.to_line(_row(), 1))
+    line = hortaplan.decode("Tomate")[0]["lines"][0]
+    assert "frost" not in line and "secondary" not in line and line["row"]["etape"]
+
+
+def test_a_file_in_the_old_format_still_loads_and_loses_the_fields_when_the_crop_is_saved():
+    data = json.loads(hortaplan.PATH.read_text("utf-8"))
+    for line in data["cultures"]["Ail"]:
+        line.update(risque_gel="modere", risque_gel_code=2, code_secondaire=1)      # ancien format (volume Docker, sauvegarde)
+    data["codes"]["risque_gel"] = {"2": "modere"}
+    hortaplan.PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), "utf-8")
+    hortaplan.load.cache_clear()
+    rows = hortaplan.editable_rows("Ail")
+    assert rows and "risque_gel" not in rows[0]
+    hortaplan.save_crop("Ail", rows)
+    assert not {"risque_gel", "code_secondaire"} & set(json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]["Ail"][0])
+
+
+# ---------------------------------------------------------------- « Utiliser » : une ligne → une série
+from datetime import date, timedelta
+
+from monbeaujardin.logic import plan_logic
+
+
+def line(step="plantation", start="01-04", end="30-04", h0="10-06", h1="30-09", **kw):
+    row = hortaplan.blank_row()
+    row.update(etape=step, step_start=start, step_end=end, harvest_start=h0, harvest_end=h1)
+    row.update(kw)
+    return row
+
+
+def test_use_a_planting_line_sets_planting_date_and_harvest_timing():
+    plan = hortaplan.plan_from_line(line(), current_type=3, year=2027)
+    assert (plan["planting_type"], plan["planting_date"]) == (3, "2027-04-01")        # type de la série conservé
+    assert (plan["dtm"], plan["harvest_window"]) == (70, 112)                          # 01-04 → 10-06 ; 10-06 → 30-09
+    assert (plan["harvest_start"], plan["harvest_end"]) == ("2027-06-10", "2027-09-30") and plan["notes"] == []
+    assert plan["summary"].startswith("Plant acheté") and "récolte du 10-06-2027 (S23) au 30-09-2027 (S39)" in plan["summary"]
+
+
+def test_the_step_decides_the_series_type():
+    assert hortaplan.plan_from_line(line("semis_en_pleine_terre"), current_type=3, year=2027)["planting_type"] == 1
+    assert hortaplan.plan_from_line(line("semis_sous_abri"), current_type=1, year=2027)["planting_type"] == 2
+    assert hortaplan.plan_from_line(line("mise_en_place_des_plants"), current_type=1, year=2027)["planting_type"] == 2
+    assert hortaplan.plan_from_line(line("mise_en_place_des_plants"), current_type=3, year=2027)["planting_type"] == 3
+    assert hortaplan.plan_from_line(line("plantation"), current_type=2, year=2027)["planting_type"] == 2
+
+
+def test_a_nursery_sowing_line_sets_the_sowing_date_and_plants_later_by_the_nursery_days():
+    plan = hortaplan.plan_from_line(line("semis_sous_abri", start="15-02", end="31-03", h0="01-07", h1="30-09"),
+                                    current_type=1, dtt=40, year=2027)
+    assert plan["sowing_date"] == "2027-02-15" and plan["planting_date"] == "2027-03-27"      # semis + 40 jours
+    assert plan["dtm"] == (date(2027, 7, 1) - date(2027, 3, 27)).days
+    assert "semis 15-02-2027 (S7)" in plan["summary"] and "plantation 27-03-2027 (S12)" in plan["summary"]
+
+
+def test_year_is_the_given_one_or_the_next_occurrence_from_today():
+    assert hortaplan.plan_from_line(line(), year=2025)["planting_date"] == "2025-04-01"
+    assert hortaplan.plan_from_line(line(), today=date(2026, 12, 20))["planting_date"] == "2027-04-01"
+    assert hortaplan.plan_from_line(line(), today=date(2026, 3, 1))["planting_date"] == "2026-04-01"
+    assert hortaplan.plan_from_line(line(start="20-12"), today=date(2026, 12, 20))["planting_date"] == "2026-12-20"   # aujourd'hui compte
+
+
+def test_windows_over_new_year_and_29_february():
+    plan = hortaplan.plan_from_line(line(start="15-11", end="15-12", h0="01-02", h1="31-03", harvest_start_next=True,
+                                         harvest_end_next=True), year=2026)
+    assert plan["planting_date"] == "2026-11-15" and plan["harvest_start"] == "2027-02-01" and plan["dtm"] == 78
+    leap = hortaplan.plan_from_line(line(start="29-02", end="31-03", h0="29-02", h1="31-03"), year=2025)
+    assert leap["planting_date"] == "2025-02-28"                                  # pas de 29 février en 2025
+    assert hortaplan.plan_from_line(line(start="29-02", end="31-03"), year=2028)["planting_date"] == "2028-02-29"
+
+
+def test_a_line_without_harvest_leaves_the_harvest_fields_alone():
+    plan = hortaplan.plan_from_line(line(h0="", h1=""), year=2027)
+    assert plan["dtm"] is None and plan["harvest_window"] is None and plan["harvest_start"] is None
+    assert any("pas de récolte" in note for note in plan["notes"])
+
+
+def test_a_harvest_earlier_in_the_calendar_than_the_planting_is_the_year_after():
+    """Ail planté en octobre, récolté en juin : le fichier ne marque pas l'année suivante, l'application la déduit."""
+    plan = hortaplan.plan_from_line(line(start="09-10", end="23-12", h0="01-06", h1="17-07"), current_type=1, year=2027)
+    assert plan["planting_date"] == "2027-10-09" and plan["harvest_start"] == "2028-06-01" and plan["harvest_end"] == "2028-07-17"
+    assert plan["dtm"] == (date(2028, 6, 1) - date(2027, 10, 9)).days == 236 and plan["harvest_window"] == 46
+    assert any("année suivante" in note for note in plan["notes"])
+    garlic = hortaplan.editable_rows("Ail")[0]                             # la vraie ligne
+    assert hortaplan.plan_from_line(garlic, year=2027)["dtm"] == 236
+    shifted = hortaplan.plan_from_line(line(start="01-06", end="30-06", h0="01-04", h1="30-04"), year=2027)
+    assert shifted["harvest_start"] == "2028-04-01" and shifted["harvest_end"] == "2028-04-30"
+    assert hortaplan.plan_from_line(line(), year=2027)["notes"] == []        # récolte normale : aucune remarque
+
+
+def test_a_line_without_start_date_or_step_is_refused():
+    with pytest.raises(hortaplan.HortaplanError, match="début d'étape"):
+        hortaplan.plan_from_line(line(start=""))
+    with pytest.raises(hortaplan.HortaplanError, match="étape"):
+        hortaplan.plan_from_line({**line(), "etape": "inconnue"})
+
+
+def test_using_any_line_of_the_file_gives_a_series_whose_harvest_matches_the_line():
+    """Propriété sur les 238 lignes : la série calculée par l'application retombe sur les dates de la ligne."""
+    checked = 0
+    for crop in hortaplan.load()["cultures"]:
+        for group in hortaplan.decode(crop):
+            for item in group["lines"]:
+                row = item["row"]
+                if not row["harvest_start"]:
+                    continue
+                plan = hortaplan.plan_from_line(row, current_type=1, dtt=30, year=2027)
+                assert plan["dtm"] is not None and plan["dtm"] >= 0 and plan["harvest_window"] >= 0, (crop, row)
+                dates_ = plan_logic.compute_dates(plan["planting_type"], plan["planting_date"], 30, plan["dtm"],
+                                                  plan["harvest_window"])
+                assert (dates_["beg_harvest"], dates_["end_harvest"]) == (plan["harvest_start"], plan["harvest_end"]), (crop, row)
+                assert date.fromisoformat(plan["planting_date"]).strftime("%d-%m") == row["step_start"] or \
+                    row["etape"] == "semis_sous_abri" or row["step_start"] == "29-02", (crop, row)
+                checked += 1
+    assert checked == sum(1 for c in hortaplan.load()["cultures"].values() for l in c if l["fenetre_recolte"]["debut"])
+
+
+# ---------------------------------------------------------------- graphique de vraies dates
+def test_segments_cover_any_span():
+    assert hortaplan._segments(60, 90) == [(59, 90)]
+    assert hortaplan._segments(320, 410) == [(319, 365), (0, 45)]                  # passe le 31 décembre
+    assert hortaplan._segments(376, 386) == [(10, 21)]                              # tout dans l'année suivante
+    assert hortaplan._segments(1, 365) == [(0, 365)] and hortaplan._segments(30, 600) == [(0, 365)]   # un an ou plus : tout
+    assert hortaplan._segments(400, 430) == [(34, 65)]                              # début l'année suivante
+
+
+def test_dates_bar_graph_draws_real_dates_on_month_columns():
+    svg = hortaplan.dates_bar_svg([{"label": "Pépinière", "start": "2027-02-15", "end": "2027-03-27"},
+                                   {"label": "Culture", "start": "2027-03-27", "end": "2027-06-10"},
+                                   {"label": "Récolte", "start": "2027-06-10", "end": "2027-09-30"}])
+    assert svg.startswith("<svg") and svg.count(f'fill="{hortaplan.GREY}"') == 3
+    assert "Pépinière : du 15-02-2027 au 27-03-2027, 41 jours" in svg and "Récolte : du 10-06-2027 au 30-09-2027, 113 jours" in svg
+    assert "".join(__import__("re").findall(r">([A-Z])</text>", svg))[:12] == "JFMAMJJASOND"
+
+
+def test_dates_bar_graph_wraps_over_new_year_and_ignores_invalid_periods():
+    wrapped = hortaplan.dates_bar_svg([{"label": "Récolte", "start": "2026-11-20", "end": "2027-02-10"}])
+    assert wrapped.count(f'fill="{hortaplan.GREY}"') == 2                          # novembre-décembre puis janvier-février
+    assert hortaplan.dates_bar_svg([{"label": "x", "start": "", "end": ""}]) == ""
+    assert hortaplan.dates_bar_svg([{"label": "x", "start": "2027-05-01", "end": "2027-04-01"}]) == ""    # fin avant début
+    mixed = hortaplan.dates_bar_svg([{"label": "ok", "start": "2027-05-01", "end": "2027-05-31"},
+                                     {"label": "ko", "start": "n'importe quoi", "end": "2027-05-31"}])
+    assert mixed.count(f'fill="{hortaplan.GREY}"') == 1 and ">ko<" in mixed          # la ligne reste, sans barre

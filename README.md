@@ -182,8 +182,8 @@ qui est déjà passé. Les quantités sont celles du plan de culture, toujours a
 - **Filtre** : la case en haut de l'onglet « Familles, espèces, variétés » ne garde que les familles, espèces et
   variétés utilisées par au moins une série (toutes années confondues). Le choix est mémorisé.
 - **Calendrier de référence** : quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes
-  de `data/calendrier_hortaplan.json` (étape, fenêtre de l'étape, fenêtre de récolte, risque de gel, « récolte tardive
-  possible », variante, code secondaire). Les dates sont des jour-mois `JJ-MM` sans année ; « année suivante » reporte
+  de `data/calendrier_hortaplan.json` (étape, fenêtre de l'étape, fenêtre de récolte, « récolte tardive possible »,
+  variante). Les dates sont des jour-mois `JJ-MM` sans année ; « année suivante » reporte
   une date sur l'année d'après. Sous chaque fenêtre, la **durée en jours** (bornes comprises) et les **semaines** de
   début et de fin sont recalculées en direct (`du 01-03 (S9) au 31-03 (S14) · 31 jours` ; les numéros de semaine sont
   ceux de l'année en cours). Un **petit graphique** par ligne montre les périodes en barres grises sur 12 colonnes (une
@@ -191,6 +191,16 @@ qui est déjà passé. Les quantités sont celles du plan de culture, toujours a
   tout est validé d'abord, et le fichier garde la même mise en forme (pas de diff parasite). « Ajouter une ligne » permet
   aussi de créer le calendrier d'une espèce qui n'en a pas. Les modifications alimentent l'aide « calendrier de
   référence » (icône ? du formulaire de série), qui affiche aussi les durées, les semaines et le graphique.
+- **Utiliser une ligne pour une série** : dans cette aide, le bouton **Utiliser** applique la ligne choisie à la série en
+  cours de saisie (rien n'est enregistré avant « Enregistrer »). La **date de plantation** devient le début de la
+  fenêtre de l'étape (la prochaine occurrence ; l'année de la série quand on la modifie) ; le **type** suit l'étape
+  (semis en pleine terre → semis direct, semis sous abri → mes plants avec la plantation décalée des jours de pépinière,
+  mise en place des plants → mes plants si la série était en semis direct, plantation → inchangé) ; le **délai jusqu'à
+  récolte** et la **fenêtre de récolte** sont calculés pour que le début et la fin de récolte de la série tombent
+  exactement sur la fenêtre de la ligne. Une récolte qui tombe avant la plantation dans l'année (ail planté en octobre,
+  récolté en juin) est placée l'année suivante. Un message résume ce qui a été appliqué.
+- **Graphique du formulaire de série** : sous les dates calculées, le même calendrier de 12 colonnes de mois montre en
+  barres grises la pépinière (mes plants), la culture (plantation → début de récolte) et la récolte de la série.
 - **Séries existantes** : sous le calendrier, en consultation, les dates réelles (semis, repiquage, plantation, début et
   fin de récolte, en `JJ-MM-AAAA`) des séries de cette espèce, pour les comparer à la théorie.
 

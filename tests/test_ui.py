@@ -1549,7 +1549,7 @@ async def test_editing_the_theoretical_calendar_saves_to_the_json_file(user: Use
     before = json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"]
     _hp(user, "hortaplan-0-step_start").set_value("5-3")
     _hp(user, "hortaplan-0-step_end_next").set_value(True)
-    _hp(user, "hortaplan-0-risque_gel").set_value("eleve")
+    _hp(user, "hortaplan-0-variante").set_value("cerise")
     await user.should_see("modifications non enregistrées")
     assert json.loads(hortaplan.PATH.read_text("utf-8"))["cultures"] == before     # rien d'écrit avant « Enregistrer »
     user.find(marker="hortaplan-save").click()
@@ -1558,7 +1558,7 @@ async def test_editing_the_theoretical_calendar_saves_to_the_json_file(user: Use
     first = after["Tomate"][0]
     assert first["fenetre_etape"]["debut"] == {"jour_mois": "05-03", "decalage_annee": 0}
     assert first["fenetre_etape"]["fin"]["decalage_annee"] == 1
-    assert (first["risque_gel"], first["risque_gel_code"]) == ("eleve", 3)
+    assert first["variante"] == "cerise" and "risque_gel" not in first and "code_secondaire" not in first
     assert {k: v for k, v in after.items() if k != "Tomate"} == {k: v for k, v in before.items() if k != "Tomate"}
     await until(lambda: not [e for e in user.find(kind=ui.label).elements if "non enregistrées" in e.text])
 
@@ -1745,3 +1745,100 @@ async def test_series_form_help_window_shows_the_reference_calendar_with_duratio
     assert any(r["note"] == "récolte tardive possible" for r in table.rows)
     texts = " ".join(str(e.text) for e in user.find(kind=ui.label).elements)
     assert "Hortaplan" not in texts
+
+
+# ---------------------------------------------------------------- calendrier de référence : « Utiliser » et graphique de la série
+async def test_reference_calendar_no_longer_has_frost_risk_or_secondary_code(user: User, db):
+    await _open_plant_tab(user)
+    _select_crop(user, "Tomate")
+    await user.should_see("Calendrier de référence — Tomate")
+    await user.should_see("Récolte tardive possible")
+    await user.should_not_see("Risque de gel")
+    await user.should_not_see("Code secondaire")
+    assert not _has(user, "hortaplan-0-risque_gel") and not _has(user, "hortaplan-0-code_secondaire")
+
+
+async def _series_form_for(user: User, crop: str) -> None:
+    await open_new_series(user)
+    select = pick(user, ui.select, label="Espèce")
+    select.set_value(next(k for k, v in select.options.items() if v == crop) if isinstance(select.options, dict)
+                     else crop)
+
+
+def _field(user: User, kind, label: str):
+    return pick(user, kind, label=label)
+
+
+async def test_series_form_draws_the_entered_dates_on_month_columns(user: User, db):
+    await _series_form_for(user, "Aubergine")
+    type_select_el(user).set_value(1)                                                   # départ connu : semis direct
+    await until(lambda: "<svg" in _hp(user, "series-calendar-bar").content
+                and ">Pépinière<" not in _hp(user, "series-calendar-bar").content)
+    svg = _hp(user, "series-calendar-bar").content
+    assert ">Culture<" in svg and ">Récolte<" in svg and ">Pépinière<" not in svg      # type 1 : pas de pépinière
+    assert re.findall(r">([A-Z])</text>", svg)[:12] == list("JFMAMJJASOND")
+    type_select_el(user).set_value(2)                                                   # mes plants : la pépinière apparaît
+    await until(lambda: ">Pépinière<" in _hp(user, "series-calendar-bar").content)
+    before = _hp(user, "series-calendar-bar").content
+    _field(user, ui.number, "Jours jusqu'à récolte").set_value(120)                    # le graphique suit la saisie
+    await until(lambda: _hp(user, "series-calendar-bar").content != before)
+
+
+async def test_help_window_offers_use_and_applies_the_line_to_the_series(user: User, db):
+    from datetime import date
+    from monbeaujardin.logic import hortaplan
+    crop = "Aubergine"
+    groups = hortaplan.decode(crop)
+    index, item = next((i, l) for i, l in enumerate(groups[0]["lines"])
+                       if l["row"]["etape"] in ("plantation", "mise_en_place_des_plants") and l["row"]["harvest_start"])
+    await _series_form_for(user, crop)
+    user.find(marker="series-calendar-help").click()
+    await user.should_see("Calendrier de référence — Aubergine")
+    table = _hp(user, "calendar-table-0")
+    assert [c["name"] for c in table.columns][-1] == "use"                              # colonne du bouton « Utiliser »
+    assert "frost" not in [c["name"] for c in table.columns] and "Risque de gel" not in [c["label"] for c in table.columns]
+    user.find(marker="calendar-table-0").trigger("use", args=str(index))
+    row = item["row"]
+    await until(lambda: _field(user, ui.input, "Date de plantation").iso[5:] == _expected_md(row))
+    planting = date.fromisoformat(_field(user, ui.input, "Date de plantation").iso)
+    assert planting >= date.today()                                                       # prochaine occurrence
+    expected = hortaplan.plan_from_line(row, current_type=int(type_select_el(user).value), dtt=0, year=planting.year)
+    assert planting.isoformat() == expected["planting_date"] or row["etape"] == "mise_en_place_des_plants"
+    await until(lambda: _field(user, ui.number, "Jours jusqu'à récolte").value == expected["dtm"])
+    assert _field(user, ui.number, "Fenêtre récolte (j)").value == expected["harvest_window"]
+    # le début et la fin de récolte calculés par le formulaire sont ceux de la ligne
+    assert _field(user, ui.input, "Début récolte").value.startswith(date.fromisoformat(expected["harvest_start"]).strftime("%d-%m-%Y"))
+    assert _field(user, ui.input, "Fin récolte").value.startswith(date.fromisoformat(expected["harvest_end"]).strftime("%d-%m-%Y"))
+    await user.should_see("Calendrier de référence appliqué")
+
+
+def _expected_md(row: dict) -> str:
+    day, month = row["step_start"].split("-")
+    return f"{month}-{day}"
+
+
+async def test_using_a_sowing_line_switches_the_series_to_mes_plants(user: User, db):
+    from monbeaujardin.logic import hortaplan
+    crop = "Tomate"
+    index = next(i for i, l in enumerate(hortaplan.decode(crop)[0]["lines"]) if l["row"]["etape"] == "semis_sous_abri")
+    await _series_form_for(user, crop)
+    type_select_el(user).set_value(1)                                                   # départ connu : semis direct
+    await until(lambda: ">Pépinière<" not in _hp(user, "series-calendar-bar").content)
+    user.find(marker="series-calendar-help").click()
+    await user.should_see("Calendrier de référence — Tomate")
+    user.find(marker="calendar-table-0").trigger("use", args=str(index))
+    await until(lambda: type_select_el(user).value == 2)
+    await until(lambda: ">Pépinière<" in _hp(user, "series-calendar-bar").content)
+
+
+async def test_using_a_line_when_editing_keeps_the_year_of_the_series(user: User, db):
+    from monbeaujardin.logic import hortaplan
+    pid = await _open_placed_series(user, db)
+    year = q(db, "SELECT substr(planting_date,1,4) FROM planting_view WHERE planting_id=?", pid)[0][0]
+    crop = q(db, "SELECT crop FROM planting_view WHERE planting_id=?", pid)[0][0]
+    groups = hortaplan.decode(crop)
+    assert groups, crop
+    user.find(marker="series-calendar-help").click()
+    await user.should_see(f"Calendrier de référence — {crop}")
+    user.find(marker="calendar-table-0").trigger("use", args="0")
+    await until(lambda: _field(user, ui.input, "Date de plantation").iso[:4] == year)       # l'année de la série est conservée

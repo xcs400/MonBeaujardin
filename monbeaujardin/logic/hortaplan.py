@@ -24,10 +24,6 @@ STEPS = {                     # libellé lisible et ordre d'affichage
     "mise_en_place_des_plants": ("Mise en place des plants", 2),
     "plantation": ("Plantation", 3),
 }
-FROST = {
-    "non_renseigne_ou_non_applicable": "non renseigné",
-    "tres_faible": "très faible", "faible": "faible", "modere": "modéré", "eleve": "élevé",
-}
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFD", str(text).lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
@@ -76,9 +72,8 @@ def decode(crop: str) -> list[dict]:
             "window_extra": window_extra(l.get("fenetre_etape")),
             "harvest_extra": window_extra(l.get("fenetre_recolte")),
             "bar": row_bar_svg(to_row(l), 300),
-            "frost": FROST.get(l.get("risque_gel"), str(l.get("risque_gel"))),
             "starred": bool(l.get("indicateur_final")),            # « récolte tardive possible »
-            "secondary": l.get("code_secondaire"),
+            "row": to_row(l),                                   # ligne à plat, pour « Utiliser » (aide du formulaire de série)
             "under_cover": l["etape"] == "semis_sous_abri",
         } for l in lines],
     } for variant, lines in sorted(groups.items(), key=lambda g: (g[0] is not None, g[0] or ""))]
@@ -148,33 +143,23 @@ def window_extra(window: dict | None, year: int | None = None) -> str:
 
 
 def _segments(first: int, last: int) -> list[tuple[int, int]]:
-    """Tronçons (début, fin) en jours de 0 à 365 d'une fenêtre de rang first..last ; passé le 31 décembre,
-    la fenêtre continue en janvier (à gauche du graphique)."""
-    if first > YEAR_DAYS:
-        return [(first - YEAR_DAYS - 1, last - YEAR_DAYS)]
+    """Tronçons (début, fin) en jours de 0 à 365 d'une période de rang first..last (1er janvier = 1, +365 par année
+    suivante). Passé le 31 décembre, la période continue en janvier (à gauche du graphique) ; une période d'un an
+    ou plus remplit tout le graphique."""
+    if last - first + 1 >= YEAR_DAYS:
+        return [(0, YEAR_DAYS)]
+    shift = (first - 1) // YEAR_DAYS * YEAR_DAYS
+    first, last = first - shift, last - shift
     if last > YEAR_DAYS:
         return [(first - 1, YEAR_DAYS), (0, last - YEAR_DAYS)]
     return [(first - 1, last)]
 
 
-def bar_svg(periods: list[dict], width: int = 420) -> str:
-    """Petit graphique en barres des périodes : une colonne par mois (J F M A M J J A S O N D), une barre grise
-    par période. ``periods`` : [{label, start, start_next, end, end_next}] ; une période invalide ou vide laisse
-    sa ligne sans barre. Vide si aucune période n'est valide."""
-    drawn = []
-    for period in periods:
-        days = window_days(period.get("start"), period.get("start_next"), period.get("end"), period.get("end_next"))
-        if days is None:
-            drawn.append((period["label"], None, None))
-            continue
-        first = _ordinal(parse_day_month(period["start"]), bool(period.get("start_next")))
-        last = _ordinal(parse_day_month(period["end"]), bool(period.get("end_next")))
-        text = (f"{period['label']} : du {parse_day_month(period['start'])} au {parse_day_month(period['end'])}, "
-                f"{days} jour{'s' if days > 1 else ''}")
-        drawn.append((period["label"], _segments(first, last), text))
+def _render_bars(drawn: list[tuple], width: int) -> str:
+    """Dessine le graphique : ``drawn`` = [(libellé, tronçons ou None, infobulle)]. Vide si rien à dessiner."""
     if not any(segments for _, segments, _ in drawn):
         return ""
-    gutter, head, row_h = 50, 12, 13
+    gutter, head, row_h = 62, 12, 13
     plot = width - gutter - 2
     height = head + row_h * len(drawn) + 2
 
@@ -182,7 +167,7 @@ def bar_svg(periods: list[dict], width: int = 420) -> str:
         return round(gutter + plot * day / YEAR_DAYS, 1)
 
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
-             f'height="{height}" role="img" aria-label="Périodes du calendrier de référence" '
+             f'height="{height}" role="img" aria-label="Périodes du calendrier" '
              f'style="max-width:100%;height:auto;display:block">']
     for month in range(12):
         left, right = x(MONTH_STARTS[month]), x(MONTH_STARTS[month] + MONTH_DAYS[month])
@@ -202,6 +187,55 @@ def bar_svg(periods: list[dict], width: int = 420) -> str:
     return "".join(parts)
 
 
+def bar_svg(periods: list[dict], width: int = 420) -> str:
+    """Petit graphique en barres de périodes récurrentes : une colonne par mois (J F M A M J J A S O N D), une
+    barre grise par période. ``periods`` : [{label, start, start_next, end, end_next}] en jour-mois ; une période
+    invalide ou vide laisse sa ligne sans barre. Vide si aucune période n'est valide."""
+    drawn = []
+    for period in periods:
+        days = window_days(period.get("start"), period.get("start_next"), period.get("end"), period.get("end_next"))
+        if days is None:
+            drawn.append((period["label"], None, None))
+            continue
+        first = _ordinal(parse_day_month(period["start"]), bool(period.get("start_next")))
+        last = _ordinal(parse_day_month(period["end"]), bool(period.get("end_next")))
+        text = (f"{period['label']} : du {parse_day_month(period['start'])} au {parse_day_month(period['end'])}, "
+                f"{days} jour{'s' if days > 1 else ''}")
+        drawn.append((period["label"], _segments(first, last), text))
+    return _render_bars(drawn, width)
+
+
+def dates_bar_svg(periods: list[dict], width: int = 420) -> str:
+    """Même graphique pour de vraies dates (celles d'une série) : ``periods`` = [{label, start, end}] en ISO.
+    Les mois sont ceux de l'année civile ; une période qui passe le 31 décembre continue en janvier."""
+    parsed = []
+    for period in periods:
+        try:
+            first = datetime.date.fromisoformat(str(period["start"])[:10])
+            last = datetime.date.fromisoformat(str(period["end"])[:10])
+        except (TypeError, ValueError, KeyError):
+            first = last = None
+        parsed.append((period["label"], first, last if first and last and last >= first else None))
+    starts = [first for _, first, last in parsed if last]
+    if not starts:
+        return ""
+    base = min(starts).year
+
+    def rank(day: datetime.date) -> int:
+        return MONTH_STARTS[day.month - 1] + min(day.day, MONTH_DAYS[day.month - 1]) + YEAR_DAYS * (day.year - base)
+
+    drawn = []
+    for label, first, last in parsed:
+        if not last:
+            drawn.append((label, None, None))
+            continue
+        days = (last - first).days + 1
+        drawn.append((label, _segments(rank(first), rank(last)),
+                      f"{label} : du {first.strftime('%d-%m-%Y')} au {last.strftime('%d-%m-%Y')}, "
+                      f"{days} jour{'s' if days > 1 else ''}"))
+    return _render_bars(drawn, width)
+
+
 def row_bar_svg(row: dict, width: int = 420) -> str:
     """Graphique des deux périodes d'une ligne de formulaire (étape, récolte)."""
     return bar_svg([
@@ -215,11 +249,10 @@ def row_bar_svg(row: dict, width: int = 420) -> str:
 # Édition du calendrier de référence (Paramètres → espèce sélectionnée)
 # ---------------------------------------------------------------------------------------------
 class HortaplanError(ValueError):
-    """Saisie invalide dans le calendrier théorique (message prêt à afficher)."""
+    """Saisie invalide dans le calendrier de référence (message prêt à afficher)."""
 
 
 STEP_LABELS = {key: label for key, (label, _) in STEPS.items()}
-FROST_LABELS = dict(FROST)
 FINAL_CODES = {0: "aucun_asterisque", 1: "recolte_marquee_avec_asterisque"}   # indicateur_final → libellé
 
 
@@ -278,19 +311,13 @@ def _code_of(mapping: dict, label: str) -> int:
 def to_line(row: dict, line_id: int, codes: dict | None = None) -> dict:
     """Ligne de formulaire (à plat) → ligne du fichier JSON, dans l'ordre habituel des clés.
 
-    Les champs dérivés (``etape_code``, ``risque_gel_code``, ``indicateur_final_libelle``) sont recalculés
-    pour rester cohérents avec ce qui est choisi dans le formulaire.
+    Les champs dérivés (``etape_code``, ``indicateur_final_libelle``) sont recalculés pour rester cohérents
+    avec ce qui est choisi dans le formulaire.
     """
     codes = codes or load()["codes"]
-    step, frost = row.get("etape"), row.get("risque_gel")
+    step = row.get("etape")
     if step not in STEPS:
         raise HortaplanError("Choisis une étape.")
-    if frost not in FROST:
-        raise HortaplanError("Choisis un risque de gel.")
-    try:
-        secondary = int(row.get("code_secondaire") or 0)
-    except (TypeError, ValueError):
-        raise HortaplanError("Le code secondaire doit être un nombre entier.") from None
     final = 1 if row.get("indicateur_final") else 0
     line: dict = {"id": int(line_id)}
     if str(row.get("variante") or "").strip():
@@ -298,12 +325,9 @@ def to_line(row: dict, line_id: int, codes: dict | None = None) -> dict:
     line.update({
         "etape": step,
         "etape_code": _code_of(codes["etape"], step),
-        "code_secondaire": secondary,
         "fenetre_etape": _window(row.get("step_start"), row.get("step_start_next"),
                                  row.get("step_end"), row.get("step_end_next"),
                                  f"{STEP_LABELS[step]} (fenêtre de l'étape)", optional=False),
-        "risque_gel": frost,
-        "risque_gel_code": _code_of(codes["risque_gel"], frost),
         "fenetre_recolte": _window(row.get("harvest_start"), row.get("harvest_start_next"),
                                    row.get("harvest_end"), row.get("harvest_end_next"),
                                    f"{STEP_LABELS[step]} (fenêtre de récolte)", optional=True),
@@ -329,9 +353,7 @@ def to_row(line: dict) -> dict:
         "id": line.get("id"), "variante": line.get("variante") or "", "etape": line["etape"],
         "step_start": s0, "step_start_next": s0n, "step_end": s1, "step_end_next": s1n,
         "harvest_start": h0, "harvest_start_next": h0n, "harvest_end": h1, "harvest_end_next": h1n,
-        "risque_gel": line.get("risque_gel", "non_renseigne_ou_non_applicable"),
         "indicateur_final": bool(line.get("indicateur_final")),
-        "code_secondaire": line.get("code_secondaire", 0),
     }
 
 
@@ -339,8 +361,7 @@ def blank_row() -> dict:
     """Ligne vide proposée par « Ajouter une ligne »."""
     return {"id": None, "variante": "", "etape": "plantation", "step_start": "", "step_start_next": False,
             "step_end": "", "step_end_next": False, "harvest_start": "", "harvest_start_next": False,
-            "harvest_end": "", "harvest_end_next": False, "risque_gel": "non_renseigne_ou_non_applicable",
-            "indicateur_final": False, "code_secondaire": 0}
+            "harvest_end": "", "harvest_end_next": False, "indicateur_final": False}
 
 
 def crop_key(crop: str) -> str | None:
@@ -389,3 +410,91 @@ def _write(data: dict) -> None:
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, PATH)
     load.cache_clear()
+
+
+# ---------------------------------------------------------------------------------------------
+# « Utiliser » une ligne du calendrier de référence pour une série
+# ---------------------------------------------------------------------------------------------
+def _date_of(base_year: int, day_month: str, shift: int) -> datetime.date:
+    day, month = (int(x) for x in day_month.split("-"))
+    year = base_year + shift
+    return datetime.date(year, month, min(day, calendar.monthrange(year, month)[1]))
+
+
+def _next_year(day: datetime.date) -> datetime.date:
+    year = day.year + 1
+    return datetime.date(year, day.month, min(day.day, calendar.monthrange(year, day.month)[1]))
+
+
+def _shown(day: datetime.date) -> str:
+    return f"{day.strftime('%d-%m-%Y')} (S{day.isocalendar().week})"
+
+
+def plan_from_line(row: dict, *, current_type: int = 1, dtt: int = 0, year: int | None = None,
+                   today: datetime.date | None = None) -> dict:
+    """Valeurs d'une série déduites d'une ligne du calendrier de référence (ligne à plat, voir ``to_row``).
+
+    - la **date de la ligne** est le début de la fenêtre de l'étape : plantation (ou semis direct) ; pour un
+      « semis sous abri », c'est le semis et la plantation est décalée des jours de pépinière ``dtt`` ;
+    - le **type** de série suit l'étape : semis en pleine terre → semis direct ; semis sous abri → mes plants ; mise en
+      place des plants → mes plants si la série était en semis direct ; plantation → inchangé ;
+    - **récolte** : ``dtm`` (jours jusqu'à récolte) et ``harvest_window`` (fenêtre en jours) sont calculés pour que
+      le début et la fin de récolte de la série coïncident avec la fenêtre de la ligne. Une récolte qui tombe avant
+      la plantation dans le calendrier (ail planté en octobre, récolté en juin) a lieu l'année suivante : elle est
+      reportée d'un an et une remarque le dit. ``None`` si la ligne n'a pas de récolte ;
+    - ``year`` : année du début de fenêtre (celle de la série qu'on modifie) ; sans elle, la prochaine occurrence
+      à partir d'``today``.
+
+    Rend planting_type, planting_date, sowing_date, dtm, harvest_window, harvest_start, harvest_end, notes, summary.
+    """
+    step = row.get("etape")
+    if step not in STEPS:
+        raise HortaplanError("Cette ligne n'a pas d'étape.")
+    if not str(row.get("step_start") or "").strip():
+        raise HortaplanError("Cette ligne n'a pas de date de début d'étape.")
+    today = today or datetime.date.today()
+    start_text, start_shift = parse_day_month(row["step_start"]), 1 if row.get("step_start_next") else 0
+    if year is None:
+        year = today.year
+        if _date_of(year, start_text, 0) < today:
+            year += 1
+    base = year - start_shift
+    first = _date_of(base, start_text, start_shift)
+    current_type, dtt = int(current_type or 1), max(0, int(dtt or 0))
+    if step == "semis_en_pleine_terre":
+        planting_type, planting = 1, first
+    elif step == "semis_sous_abri":
+        planting_type, planting = 2, first + datetime.timedelta(days=dtt)
+    elif step == "mise_en_place_des_plants":
+        planting_type, planting = (2 if current_type == 1 else current_type), first
+    else:
+        planting_type, planting = current_type, first
+    sowing = (first if step == "semis_sous_abri" else
+              planting if planting_type == 1 else
+              planting - datetime.timedelta(days=dtt) if planting_type == 2 else None)
+
+    notes, dtm, window, harvest_start, harvest_end = [], None, None, None, None
+    if str(row.get("harvest_start") or "").strip() and str(row.get("harvest_end") or "").strip():
+        harvest_start = _date_of(base, parse_day_month(row["harvest_start"]), 1 if row.get("harvest_start_next") else 0)
+        harvest_end = _date_of(base, parse_day_month(row["harvest_end"]), 1 if row.get("harvest_end_next") else 0)
+        if harvest_start < planting:
+            harvest_start = _next_year(harvest_start)
+            notes.append("récolte l'année suivante (elle tombe avant la plantation dans le calendrier)")
+        while harvest_end < harvest_start:
+            harvest_end = _next_year(harvest_end)
+        dtm, window = (harvest_start - planting).days, (harvest_end - harvest_start).days
+    else:
+        notes.append("pas de récolte dans cette ligne : délai et fenêtre de récolte inchangés")
+
+    from monbeaujardin.logic.plan_sheet import PLANTING_TYPES
+    parts = [PLANTING_TYPES.get(planting_type, "")]
+    if planting_type == 2 and sowing:
+        parts.append(f"semis {_shown(sowing)}")
+    parts.append(f"{'semis' if planting_type == 1 else 'plantation'} {_shown(planting)}")
+    if harvest_start:
+        parts.append(f"récolte du {_shown(harvest_start)} au {_shown(harvest_end)}")
+    return {"planting_type": planting_type, "planting_date": planting.isoformat(),
+            "sowing_date": sowing.isoformat() if sowing else None, "dtm": dtm, "harvest_window": window,
+            "harvest_start": harvest_start.isoformat() if harvest_start else None,
+            "harvest_end": harvest_end.isoformat() if harvest_end else None,
+            "notes": notes, "summary": " · ".join(p for p in parts if p)}
