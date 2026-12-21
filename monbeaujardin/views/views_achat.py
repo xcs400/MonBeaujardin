@@ -9,6 +9,8 @@ from monbeaujardin.core import appstate
 from monbeaujardin.logic import achat, dates
 from monbeaujardin.views.ui_kit import fr_num
 
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
 SECTIONS = {
     "plants": ("Plants à acheter", "Séries « Plant acheté » : plants à avoir en main à la plantation.",
                "Plants", "À planter le"),
@@ -42,12 +44,13 @@ def render() -> None:
     if not years:
         ui.label("Rien à acheter : aucune série n'a de plants ni de graines à prévoir.").classes("text-grey-7")
         return
-    state = {"year": achat.default_year(series), "upcoming": False}
+    state = {"year": achat.default_year(series), "upcoming": False, "data": None}
 
     @ui.refreshable
     def lists() -> None:
         today = date.today().isoformat() if state["upcoming"] else None
-        data = achat.purchase_lists(series, state["year"], today)
+        state["data"] = achat.purchase_lists(series, state["year"], today)
+        data = state["data"]
         total = achat.totals(data)
         for kind, (title, hint, quantity_label, _) in SECTIONS.items():
             with ui.card().classes("w-full p-4 gap-1"):
@@ -72,6 +75,14 @@ def render() -> None:
             "outlined dense").classes("w-40").mark("achat-year")
         ui.checkbox("Seulement à partir d'aujourd'hui", value=False,
                     on_change=lambda e: (state.update(upcoming=bool(e.value)), changed())).mark("achat-upcoming")
+        ui.space()
+        ui.button("Excel (.xlsx)", icon="download",
+                  on_click=lambda: ui.download(achat.excel(state["data"]),
+                                               f"dbgarden_achat_{state['year']}.xlsx", XLSX)).props(
+            "flat no-caps dense")
+        ui.button("PDF", icon="picture_as_pdf",
+                  on_click=lambda: ui.run_javascript("window.print()")).props("flat no-caps dense").tooltip(
+            "Imprimer la liste d'achat ou l'enregistrer en PDF").mark("achat-pdf")
     ui.label("Quantités calculées pour chaque série du plan de culture, regroupées par variété et fournisseur. "
              "La date est celle où il faut avoir les plants ou les graines.").classes("text-xs text-grey-7")
     lists()

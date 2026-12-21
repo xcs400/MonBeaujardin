@@ -96,3 +96,43 @@ def purchase_lists(series: list[dict], year: int, from_date: str | None = None) 
 
 def totals(lists: dict[str, list[dict]]) -> dict[str, int]:
     return {kind: sum(row["quantity"] for row in rows) for kind, rows in lists.items()}
+
+
+# ------------------------------------------------------------------ export
+
+def excel(lists: dict[str, list[dict]]) -> bytes:
+    """Classeur Excel avec une feuille par liste d'achat (plants, graines direct, graines pépinière)."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from io import BytesIO
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Achats"
+
+    headers = ["Culture", "Variété", "Fournisseur", "Quantité", "Séries", "Date d'achat", "Détail"]
+    ws.append(headers)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+        cell.fill = PatternFill("solid", fgColor="C9DDB8")
+
+    for kind in ("plants", "seeds_direct", "seeds_nursery"):
+        for row in lists.get(kind, []):
+            ws.append([
+                row.get("crop", ""),
+                row.get("variety", ""),
+                row.get("company", ""),
+                row.get("quantity", 0),
+                row.get("series", 0),
+                row.get("first", ""),
+                row.get("detail", ""),
+            ])
+
+    for i, col in enumerate(ws.columns, start=1):
+        w = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+        ws.column_dimensions[get_column_letter(i)].width = min(max(w + 2, 8), 60)
+
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

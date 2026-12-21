@@ -953,6 +953,8 @@ def full_backup_cards() -> None:
                  "Le mot de passe et le chemin de la base ne sont jamais inclus.").classes("text-grey-8 text-sm")
         include_db = ui.checkbox("Inclure la base de données", value=store.available).mark("backup-full-include-db")
         include_db.set_enabled(store.available)
+        if store.available:
+            ui.label(f"Base qui serait incluse : {store.path}").classes("text-xs text-grey-7")
         table_box = ui.column().classes("w-full gap-1")
 
         async def create() -> None:
