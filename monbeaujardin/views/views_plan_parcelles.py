@@ -208,8 +208,18 @@ def prepare_elements(plot, children, plot_data):
 # VUE D'ENSEMBLE
 # ============================================================
 
-def prepare_global(parents, data):
-    """Parcelles de la vue d'ensemble ; les nouvelles sont alignées en dessous."""
+def drawable(items):
+    """Éléments qu'on peut dessiner : une largeur et une hauteur sont indispensables (``load_layout`` ne les donne
+    pas pour les planches, qui viennent de leurs dimensions : voir ``prepare_elements``)."""
+    return [i for i in items if isinstance(i, dict) and positive_number(i.get("w")) and positive_number(i.get("h"))]
+
+
+def prepare_global(parents, data, elements_by_plot=None):
+    """Parcelles de la vue d'ensemble ; les nouvelles sont alignées en dessous.
+
+    ``elements_by_plot`` : {id de parcelle: éléments de ``prepare_elements``}, les mêmes planches et allées que
+    dans l'éditeur de la parcelle. Sans eux, seuls les éléments déjà dimensionnés (les allées) sont dessinés.
+    """
     result, new = [], []
 
     for plot in parents:
@@ -220,9 +230,11 @@ def prepare_global(parents, data):
             continue
 
         plot_data = get_plot_data(data, plot["location_id"])
+        children = (elements_by_plot or {}).get(plot["location_id"])
         item = {
             "id": str(plot["location_id"]), "type": "plot", "name": plot["name"],
-            "w": length, "h": width, "children": plot_data["elements"],
+            "w": length, "h": width,
+            "children": drawable(plot_data["elements"] if children is None else children),
         }
         position = plot_data.get("global")
 
@@ -534,7 +546,7 @@ GARDEN_SCRIPT = r"""
                             : item.orientation === 'vertical' ? '#91c5e8' : '#a9d18e',
                         stroke: '#53634d', 'stroke-width': 1,
                         'vector-effect': 'non-scaling-stroke'}));
-                    (item.children || []).forEach(c => g.appendChild(make('rect', {
+                    (item.children || []).filter(c => c.w > 0 && c.h > 0).forEach(c => g.appendChild(make('rect', {
                         x: c.x, y: c.y, width: c.w, height: c.h,
                         fill: c.type === 'aisle' ? '#c9c9c9' : '#a9d18e'})));
                     label(g, 0, 0, item.w, item.h, item.name);
@@ -803,6 +815,79 @@ def location_dialog(year, refresh, location=None, parent_id=None):
     dialog.open()
 
 
+def describe_duplication(info: dict) -> tuple[str, bool]:
+    """Texte de l'aperçu d'une duplication et indicateur d'avertissement (retraits ou remplacement)."""
+    sub = info["locations"] - 1
+    content = f"{sub} sous-parcelle{'s' if sub > 1 else ''} et {info['aisles']} allée{'s' if info['aisles'] > 1 else ''}"
+    lines = []
+    if info["exists"]:
+        lines.append(f"« {info['plot']} » existe déjà dans le plan {info['target_year']} : elle sera remplacée par "
+                     f"celle de {info['source_year']} ({content}).")
+    else:
+        lines.append(f"« {info['plot']} » sera ajoutée au plan {info['target_year']} ({content}).")
+    if info["plan_created"]:
+        lines.append(f"{info['target_year']} n'a pas de plan propre : il reprend celui de {info['target_plan']}. "
+                     f"Il en reçoit un, avec cette parcelle copiée, et les autres parcelles restent comme elles sont.")
+    warning = info["exists"]
+    if info["removed"]:
+        warning = True
+        names = ", ".join(info["removed"])
+        lines.append(f"⚠ {len(info['removed'])} sous-parcelle(s) du plan {info['target_year']} n'existent pas en "
+                     f"{info['source_year']} et seront retirées de ce plan : {names}."
+                     + (f" {info['placed_on_removed']} série(s) y étaient placées et redeviendront « à placer »."
+                        if info["placed_on_removed"] else ""))
+    return "\n".join(lines), warning
+
+
+def duplicate_dialog(year, plot, refresh):
+    """Duplique une parcelle et ses sous-parcelles (dimensions, positions, allées) vers une autre année."""
+    store = appstate.STORE
+    with ui.dialog() as dialog, ui.card().classes("w-[min(560px,96vw)] gap-2"):
+        ui.label(f"Dupliquer « {plot['name']} » vers une autre année").classes("text-h6")
+        ui.label(f"Copie la parcelle, ses sous-parcelles et leurs allées du plan {year} vers l'année choisie. "
+                 "Si la parcelle existe déjà cette année-là, elle est remplacée."
+                 ).classes("text-sm text-grey-8")
+        target = ui.number("Année de destination", value=year + 1, format="%d", min=1900, max=2200).props(
+            "outlined dense").classes("w-48").mark("duplicate-year")
+        preview = ui.label("").classes("text-sm whitespace-pre-line").mark("duplicate-preview")
+
+        def refresh_preview(_=None):
+            try:
+                info = store.preview_duplicate_plot(plot["location_id"], year, int(target.value))
+            except Exception as exc:
+                preview.set_text(str(exc))
+                preview.classes(replace="text-sm whitespace-pre-line text-negative")
+                confirm_button.disable()
+                return
+            text, warning = describe_duplication(info)
+            preview.set_text(text)
+            preview.classes(replace="text-sm whitespace-pre-line " + ("text-orange-9" if warning else "text-grey-8"))
+            confirm_button.enable()
+
+        def duplicate():
+            try:
+                info = store.duplicate_plot(plot["location_id"], year, int(target.value))
+            except Exception as exc:
+                ui.notify(str(exc), type="negative")
+                return
+            sub = info["locations"] - 1
+            ui.notify(f"« {plot['name']} » copiée dans le plan {info['target_year']} : {sub} sous-parcelle(s), "
+                      f"{info['aisles']} allée(s)."
+                      + (f" {len(info['removed'])} sous-parcelle(s) retirée(s)." if info["removed"] else ""),
+                      type="positive", close_button=True)
+            app.storage.user["garden_year"] = int(info["target_year"])      # on affiche le résultat
+            dialog.close()
+            refresh()
+
+        with ui.row().classes("w-full justify-end"):
+            ui.button("Annuler", on_click=dialog.close).props("flat")
+            confirm_button = ui.button("Dupliquer", icon="content_copy", on_click=duplicate).props(
+                "color=primary").mark("duplicate-confirm")
+        target.on_value_change(refresh_preview)
+        refresh_preview()
+    dialog.open()
+
+
 def confirm_delete(year, location, refresh):
     with ui.dialog() as dialog, ui.card():
         ui.label(f"Retirer « {location['name']} » du plan {year} ?").classes("text-h6")
@@ -1025,6 +1110,7 @@ def panel():
             ref = 1.1 * max(
                 positive_number(p["bed_length"], 1.0) for p in parents)
             overview = ui.column().classes("w-full")
+            prepared = {}
 
             for plot in parents:
                 plot_id = plot["location_id"]
@@ -1041,6 +1127,7 @@ def panel():
                     plot_children,
                     plot_data,
                 )
+                prepared[plot_id] = elements
 
                 with ui.card().classes("w-full"):
                     with ui.row().classes(
@@ -1049,6 +1136,15 @@ def panel():
                         ui.label(plot["name"]).classes("text-h6")
 
                         with ui.row():
+                            duplicate_button = ui.button(
+                                "Dupliquer vers une autre année",
+                                icon="content_copy",
+                                on_click=lambda p=plot:
+                                    duplicate_dialog(year, p, refresh),
+                            ).props("outline").mark(f"plot-duplicate-{plot_id}")
+                            if not appstate.STORE.writable:
+                                duplicate_button.disable()
+
                             ui.button(
                                 "Modifier",
                                 icon="edit",
@@ -1116,7 +1212,7 @@ def panel():
                     ).props("outline")
 
             # Remplie après les parcelles, pour montrer leurs planches à jour.
-            items = prepare_global(parents, data)
+            items = prepare_global(parents, data, prepared)
 
             if items:
                 with overview, ui.card().classes("w-full"):
