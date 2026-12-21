@@ -1842,3 +1842,28 @@ async def test_using_a_line_when_editing_keeps_the_year_of_the_series(user: User
     await user.should_see(f"Calendrier de référence — {crop}")
     user.find(marker="calendar-table-0").trigger("use", args="0")
     await until(lambda: _field(user, ui.input, "Date de plantation").iso[:4] == year)       # l'année de la série est conservée
+
+
+async def test_variety_merge_button_merges_without_error(user: User, db, caplog):
+    from nicegui.testing.user_interaction import UserInteraction
+    from monbeaujardin.core import appstate
+
+    await user.open("/parametres")
+    user.find("Familles, espèces, variétés").click()
+
+    def click_list_item(label: str) -> None:
+        item_label = next(iter(user.find(label).elements))
+        item = next(p for p in item_label.ancestors() if isinstance(p, ui.item))
+        UserInteraction(user, {item}, label).click()
+
+    click_list_item("Solanacées")
+    crop_id = next(i for i, n in appstate.STORE.ref_options("crop").items() if n == "Tomate")
+    source = appstate.STORE.ref_save("variety", {"variety": "Zz source"}, parent_id=crop_id)
+    target = appstate.STORE.ref_save("variety", {"variety": "Zz cible"}, parent_id=crop_id)
+    click_list_item("Tomate")
+    user.find(marker=f"ref-merge-{source}").trigger("click.stop")
+    pick(user, ui.select, label="Variété à conserver").set_value(target)
+    user.find(kind=ui.button, content="Fusionner").click()
+    await user.should_see("Fusion faite")
+    assert source not in [r["variety_id"] for r in appstate.STORE.ref_list("variety", crop_id)]
+    assert "has been deleted" not in caplog.text
