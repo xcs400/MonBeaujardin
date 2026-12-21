@@ -10,6 +10,8 @@ from monbeaujardin.core import appstate
 from monbeaujardin.core import auth
 from monbeaujardin.logic import dates
 
+APP_VERSION = "1.0"
+
 NAV = [  # clé, libellé, icône, route, raccourci
     ("plan", "Plan de culture", "view_timeline", "/plan", "1"),
     ("taches", "Calendrier des tâches", "task_alt", "/taches", "2"),
@@ -317,6 +319,7 @@ def page_frame(active: str):
 def about() -> None:
     with ui.dialog() as dlg, ui.card().classes("w-96"):
         ui.label("MonBeauJardin – saisie et suivi").classes("text-xl font-bold")
+        ui.label(f"Version {APP_VERSION} · {datetime.now().year}").classes("text-sm text-grey-7")
         ui.markdown(
             "Application de gestion de potager : planifie les cultures, suis les tâches et "
             "les récoltes, et analyse tes résultats.\n\n"

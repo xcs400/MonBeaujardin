@@ -121,6 +121,12 @@
       "source": "automatique"
     },
     {
+      "espece": "Cassissier",
+      "variete": "Inconnue",
+      "image": "cassissier-inconnue-9cf6ff2f.jpg",
+      "source": "User"
+    },
+    {
       "espece": "Céleri",
       "variete": "Inconnue",
       "image": "celeri.webp",
@@ -130,6 +136,18 @@
       "espece": "Céleri",
       "variete": "rave",
       "image": "celeri.webp",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou",
+      "variete": "Kale",
+      "image": "chou_kale.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Chou de Bruxelles",
+      "variete": "de Bruxelle",
+      "image": "choux-de-bruxelles.webp",
       "source": "automatique"
     },
     {
@@ -279,7 +297,7 @@
     {
       "espece": "Framboisier",
       "variete": "Inconnu",
-      "image": "framboisier-inconnu-48b8557f.jpg",
+      "image": "framboisier-inconnu-9cf6ff2f.jpg",
       "source": "User"
     },
     {
@@ -287,6 +305,12 @@
       "variete": "Inconnue",
       "image": "gombo.webp",
       "source": "automatique"
+    },
+    {
+      "espece": "Groseillier",
+      "variete": "Inconnue",
+      "image": "groseillier-inconnue-d5ecc53f.jpg",
+      "source": "User"
     },
     {
       "espece": "Haricot",
@@ -297,6 +321,12 @@
     {
       "espece": "Haricot",
       "variete": "Inconnue",
+      "image": "haricot_nain.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Haricot",
+      "variete": "nain",
       "image": "haricot_nain.png",
       "source": "automatique"
     },

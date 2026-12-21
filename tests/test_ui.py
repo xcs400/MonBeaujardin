@@ -304,9 +304,9 @@ async def test_database_selector_shows_paths_and_keeps_default_base(
     assert str(db.resolve()) in selector.options
     assert str(uploaded_db.resolve()) in selector.options
     await user.should_see(f"Base actuelle : {db.resolve()}")
-    selector.set_value("./dbgarden.db")
-    user.find(kind=ui.button, content="Utiliser cette base").click()
-    assert appstate.STORE.path == default_db
+    selector.set_value(str(uploaded_db.resolve()))
+    user.find(kind=ui.button, content="copier la selection").click()
+    assert default_db.read_bytes() == uploaded_db.read_bytes()
 
 
 async def test_species_selection_syncs_image_list_and_preview_in_variety_editor(

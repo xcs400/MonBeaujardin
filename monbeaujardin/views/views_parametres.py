@@ -1,6 +1,7 @@
 """Module Paramètres : base de données, réglages d'affichage, listes de référence, sauvegardes."""
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -829,7 +830,8 @@ def general_tab() -> None:
         None,
     )
 
-    def apply_database() -> None:
+    def copy_selected_to_default() -> None:
+        """Copie la base sélectionnée par-dessus DATA_DIR/dbgarden.db (écrasement)."""
         path = database_options().get(database_select.value)
         if path is None:
             ui.notify("Sélectionne une base disponible.", type="negative")
@@ -837,9 +839,13 @@ def general_tab() -> None:
         if err := Store.check_file(path):
             ui.notify(err, type="negative")
             return
-        appstate.use_database(str(path))
-        ui.notify(f"Base sélectionnée : {path.name}.", type="positive")
-        ui.navigate.reload()
+        destination = DEFAULT_DATABASE_PATH
+        try:
+            shutil.copy2(path, destination)
+        except OSError as exc:
+            notify_error(exc)
+            return
+        ui.notify(f"Base copiée dans {destination}.", type="positive")
 
     async def import_database(event) -> None:
         filename = event.file.name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -887,6 +893,19 @@ def general_tab() -> None:
         ui.notify(f"Base importée : {destination.name}. Sélectionne-la pour l'utiliser.",
                   type="positive")
 
+    def switch_database() -> None:
+        """Passe sur la base choisie dans la liste et la rend courante."""
+        name = database_select.value
+        path = database_options().get(name)
+        if path is None:
+            return
+        if err := Store.check_file(path):
+            ui.notify(err, type="negative")
+            return
+        appstate.use_database(str(path))
+        ui.notify(f"Base sélectionnée : {path.name}.", type="positive")
+        ui.navigate.reload()
+
     with ui.card().classes("w-full max-w-3xl p-4 gap-3"):
         ui.label("Base de données DBGarden").classes("text-lg font-medium")
         current_path = display_database_path(store.path) if store.path else "— aucune —"
@@ -895,10 +914,13 @@ def general_tab() -> None:
             {name: name for name in options},
             label="Base à utiliser",
             value=current_name,
-        ).props("outlined dense").classes("w-full")
+        ).props("outlined dense").classes("w-full").on_value_change(lambda _: switch_database())
         with ui.row().classes("w-full items-center gap-3"):
-            ui.button("Utiliser cette base", icon="check", on_click=apply_database
-                      ).set_enabled(bool(options))
+            ui.button(
+                "copier la selection dans /data/dbgarden.db (faire la copie en ecrasant)",
+                icon="save",
+                on_click=copy_selected_to_default,
+            ).set_enabled(bool(options))
             ui.upload(
                 label="Importer une base (.db / .sqlite)",
                 max_file_size=100 * 1024 * 1024,
