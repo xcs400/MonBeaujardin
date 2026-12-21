@@ -105,6 +105,12 @@ class RefPanel:
                                 edit = ui.button(icon="edit").props("flat round dense").mark(
                                     f"ref-edit-{self.name}-{iid}")
                                 edit.on("click.stop", lambda i=it: self.open_form(i))
+                                if self.name == "variety" and len(store.ref_list(
+                                        "variety", self.parent_id)) > 1:
+                                    ui.button(icon="merge").props("flat round dense").tooltip(
+                                        "Fusionner dans une autre variété").mark(
+                                        f"ref-merge-{iid}").on(
+                                        "click.stop", lambda i=it: self.ask_merge(i))
                                 ui.button(icon="delete").props("flat round dense color=negative").on(
                                     "click.stop", lambda i=it: self.ask_delete(i))
 
@@ -192,6 +198,45 @@ class RefPanel:
                 self.child.set_parent(self.selected)
             ui.notify("Enregistré.", type="positive")
 
+        dlg.open()
+
+    # ---- fusion ---------------------------------------------------------
+    def ask_merge(self, item: dict) -> None:
+        store = appstate.STORE
+        iid = item["variety_id"]
+        companies = store.ref_options("seed_company")
+        options = {}
+        for r in store.ref_list("variety", self.parent_id):
+            if r["variety_id"] != iid:
+                company = companies.get(r["seed_company_id"])
+                options[r["variety_id"]] = r["variety"] + (f" ({company})" if company else "")
+        count = sum(n for _, n, _ in store.ref_usage("variety", iid))
+        with ui.dialog() as dlg, ui.card().classes("w-96"):
+            ui.label(f"Fusionner « {item['variety']} »").classes("text-lg font-bold")
+            ui.label(f"{count} série(s) seront rattachées à la variété choisie, puis "
+                     f"« {item['variety']} » sera supprimée.").classes("text-grey-7")
+            target = ui.select(options, label="Variété à conserver").props(
+                "outlined dense").classes("w-full")
+
+            def merge() -> None:
+                if target.value is None:
+                    ui.notify("Choisis la variété à conserver.", type="warning")
+                    return
+                try:
+                    moved = store.merge_varieties(iid, target.value)
+                except DBGardenError as e:
+                    notify_error(e)
+                    return
+                dlg.close()
+                if self.selected == iid:
+                    self.selected = None
+                self.render()
+                ui.notify(f"Fusion faite : {moved} série(s) déplacée(s).", type="positive")
+
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Annuler", on_click=dlg.close).props("flat")
+                ui.button("Fusionner", on_click=merge).props("color=negative")
+        dlg.on("hide", dlg.delete)
         dlg.open()
 
     # ---- suppression ----------------------------------------------------
