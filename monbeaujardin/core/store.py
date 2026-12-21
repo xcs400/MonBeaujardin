@@ -730,6 +730,24 @@ class Store:
         with self.read() as con:
             return parcel_store.effective_year(con, year)
 
+    def preview_duplicate_plot(self, plot_id: int, source_year: int, target_year: int) -> dict:
+        """Ce que ferait ``duplicate_plot`` (remplacements, retraits), sans rien modifier."""
+        self._parcels()
+        with self.read() as con:
+            try:
+                return parcel_store.duplicate_preview(con, plot_id, source_year, target_year)
+            except ValueError as exc:
+                raise DBGardenError(str(exc)) from None
+
+    def duplicate_plot(self, plot_id: int, source_year: int, target_year: int) -> dict:
+        """Copie une parcelle, ses sous-parcelles et leurs allées d'une année vers une autre (remplace l'existant)."""
+        self._parcels()
+        with self.write() as con:
+            try:
+                return parcel_store.duplicate_plot(con, plot_id, source_year, target_year)
+            except ValueError as exc:
+                raise DBGardenError(str(exc)) from None
+
     def save_layout(self, year: int, plot_id: int | None, elements: list[dict]) -> None:
         """Positions d'une parcelle, ou de la vue d'ensemble si `plot_id` est None."""
         self._parcels()

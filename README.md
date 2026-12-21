@@ -278,6 +278,24 @@ type (ou mode) sont consultées : un semis direct ne prête jamais ses durées �
 manquantes ne sont complétées que par une série de même type et de même mode.
 
 
+## Paramètres : plan des parcelles
+
+L'onglet **Plan des parcelles** dessine, année par année, les parcelles, leurs sous-parcelles (planches) et leurs allées,
+puis une **vue d'ensemble** qui les place les unes par rapport aux autres. Le plan d'une année reprend celui de la
+précédente tant qu'il n'est pas modifié ; modifier un plan fige les années passées pour que les séries déjà faites ne
+changent pas.
+
+- **Dupliquer vers une autre année** : le bouton de chaque parcelle copie la parcelle, ses sous-parcelles et leurs
+  allées (dimensions, positions, orientation, place dans la vue d'ensemble) du plan affiché vers l'année choisie.
+  **Si la parcelle existe déjà cette année-là, elle est remplacée.** La fenêtre montre d'abord ce qui va se passer : ce
+  qui est ajouté ou remplacé, et un avertissement si des sous-parcelles du plan de destination n'existent pas dans la
+  source (elles en sont retirées, et les séries de cette période qui y étaient placées redeviennent « à placer »).
+  Les autres parcelles de l'année de destination ne sont pas touchées ; une année sans plan propre en reçoit un.
+  Les emplacements gardent leur identité d'une année à l'autre (nom, historique des séries) : seule leur géométrie est
+  copiée. Désactivé en lecture seule. Voir `monbeaujardin/core/parcel_store.py` (`duplicate_plot`).
+- **Vue d'ensemble** : elle montre les planches et les allées de chaque parcelle dès l'ouverture (avant, les planches
+  n'apparaissaient qu'après avoir modifié un terrain).
+
 ## Parcellaire et assolement
 
 La page **Parcellaire** affiche l'arbre des emplacements, les séries de chaque saison,

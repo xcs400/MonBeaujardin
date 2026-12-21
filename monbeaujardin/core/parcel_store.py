@@ -144,3 +144,98 @@ def remove(con, year: int, ids: set[int]) -> None:
         f"location_id NOT IN (SELECT location_id FROM {t})" for t in
         ("location_year", "planting_location", "location_task", "location_note", "location_expense"))
     con.execute(f"DELETE FROM location WHERE location_id IN ({marks}) AND {used}", args)
+
+
+# ---------------------------------------------------------------------------------------------
+# Dupliquer une parcelle pour une autre année
+# ---------------------------------------------------------------------------------------------
+def _marks(ids) -> str:
+    return ",".join("?" for _ in ids)
+
+
+def subtree_ids(con, root_id: int) -> set[int]:
+    """Un emplacement et tous ses descendants (sous-parcelles, planches…), quelle que soit l'année."""
+    rows = con.execute(
+        "WITH RECURSIVE sub(id) AS (SELECT ? UNION ALL SELECT l.location_id FROM location l "
+        "JOIN sub ON l.parent_id = sub.id) SELECT id FROM sub", (int(root_id),)).fetchall()
+    return {int(r[0]) for r in rows}
+
+
+def duplicate_preview(con, plot_id: int, source_year: int, target_year: int) -> dict:
+    """Ce que ferait ``duplicate_plot`` (sans rien écrire) ; ``ValueError`` si la copie est impossible."""
+    source_year, target_year = int(source_year), int(target_year)
+    if source_year == target_year:
+        raise ValueError("L'année de destination doit être différente de l'année affichée.")
+    if not 1900 <= target_year <= 2200:
+        raise ValueError("Année de destination invalide.")
+    row = con.execute("SELECT name, parent_id FROM location WHERE location_id=?", (int(plot_id),)).fetchone()
+    if row is None:
+        raise ValueError("Cette parcelle n'existe plus.")
+    if row["parent_id"] is not None:
+        raise ValueError("Seule une parcelle (pas une sous-parcelle) peut être dupliquée.")
+    ids = sorted(subtree_ids(con, plot_id))
+    marks = _marks(ids)
+
+    def present(year: int) -> set[int]:
+        return {int(r[0]) for r in con.execute(
+            f"SELECT location_id FROM location_year WHERE year=? AND location_id IN ({marks})", (year, *ids))}
+
+    def aisles(year: int) -> int:
+        return con.execute(f"SELECT COUNT(*) FROM aisle WHERE year=? AND parent_id IN ({marks})",
+                           (year, *ids)).fetchone()[0]
+
+    source = effective_year(con, source_year)
+    target_plan = effective_year(con, target_year)
+    in_source, in_target = present(source), present(target_plan)
+    if int(plot_id) not in in_source:
+        raise ValueError(f"Cette parcelle n'existe pas dans le plan {source_year}.")
+    removed = sorted(in_target - in_source)           # présentes en destination, absentes de la source
+    placed = 0
+    if removed:                                       # séries que ce retrait renverrait « à placer »
+        # Années gouvernées par le plan de destination : de lui jusqu'au plan suivant. Les années d'avant ne sont
+        # jamais touchées : un plan plus ancien les gouverne, ou ``ensure_year`` les fige dans un plan précédent
+        # quand on modifie le plus ancien plan.
+        following = con.execute("SELECT MIN(year) FROM plan_year WHERE year>?", (target_year,)).fetchone()[0]
+        years = "CAST(substr(pv.planting_date,1,4) AS INTEGER)"
+        placed = con.execute(
+            f"SELECT COUNT(DISTINCT pl.planting_id) FROM planting_location pl "
+            f"JOIN planting_view pv USING (planting_id) WHERE pl.location_id IN ({_marks(removed)}) "
+            f"AND {years} >= ?" + (f" AND {years} < ?" if following else ""),
+            (*removed, target_year, *((following,) if following else ()))).fetchone()[0]
+    names = {int(r[0]): r[1] for r in con.execute(
+        f"SELECT location_id, name FROM location WHERE location_id IN ({_marks(removed or [0])})",
+        (*removed,) if removed else (0,))}
+    return {
+        "plot": row["name"], "ids": ids, "source_year": source_year, "target_year": target_year,
+        "source_plan": source, "target_plan": target_plan,
+        "plan_created": con.execute("SELECT 1 FROM plan_year WHERE year=?", (target_year,)).fetchone() is None,
+        "exists": int(plot_id) in in_target,          # la parcelle est déjà dans le plan de destination
+        "locations": len(in_source), "aisles": aisles(source),
+        "replaced": len(in_source & in_target), "added": len(in_source - in_target),
+        "aisles_replaced": aisles(target_plan),
+        "removed_ids": removed, "removed": [names.get(i, str(i)) for i in removed], "placed_on_removed": placed,
+    }
+
+
+def duplicate_plot(con, plot_id: int, source_year: int, target_year: int) -> dict:
+    """Copie une parcelle, ses sous-parcelles et leurs allées du plan d'une année vers une autre.
+
+    La copie remplace ce que l'année de destination a déjà pour cette parcelle : les emplacements du plan de
+    destination absents de la source en sont retirés (leurs séries redeviennent « à placer »). Une année sans plan
+    propre en reçoit un avant la copie, comme pour toute modification. L'identité des emplacements (nom,
+    historique) est la même d'une année à l'autre : seules leurs positions et dimensions sont copiées.
+    """
+    info = duplicate_preview(con, plot_id, source_year, target_year)
+    source = info["source_plan"]
+    target = ensure_year(con, int(target_year))
+    marks = _marks(info["ids"])
+    if info["removed_ids"]:
+        remove(con, target, set(info["removed_ids"]))
+    con.execute(f"DELETE FROM aisle WHERE year=? AND parent_id IN ({marks})", (target, *info["ids"]))
+    con.execute(f"INSERT OR REPLACE INTO location_year (year, {GEOMETRY}) "
+                f"SELECT ?, {GEOMETRY} FROM location_year WHERE year=? AND location_id IN ({marks})",
+                (target, source, *info["ids"]))
+    con.execute(f"INSERT OR REPLACE INTO aisle (year, {AISLE}) "
+                f"SELECT ?, {AISLE} FROM aisle WHERE year=? AND parent_id IN ({marks})",
+                (target, source, *info["ids"]))
+    return {**info, "target_plan": target}
