@@ -377,13 +377,74 @@ def open_series_dialog(store, planting_id: int | None,
         with ui.row().classes("w-full gap-3 items-end flex-wrap"):
             crop_select = with_icon(ui.select(crop_options, value=crop_id,
                                     label="Espèce").props("outlined dense").classes("w-44"), "eco")
-            variety_select = with_icon(ui.select(variety_options, value=variety_id,
+            with ui.row().classes("items-center gap-1"):
+                variety_select = with_icon(ui.select(variety_options, value=variety_id,
                                        label="Variété").props("outlined dense").classes("w-44"), "spa")
+                variety_edit = ui.button(icon="edit", on_click=lambda: edit_variety()).props(
+                    "flat round dense").tooltip("Renommer la variété sélectionnée")
+                variety_add = ui.button(icon="add", on_click=lambda: edit_variety(new=True)).props(
+                    "flat round dense color=positive").tooltip("Ajouter une nouvelle variété pour cette espèce")
             type_select = ui.radio(
                 {1: "Semis direct", 2: "Mes plants", 3: "Plant acheté"},
                 value=planting["planting_type"] if planting else 1
             ).props("dense inline")
         culture_note = ui.label().classes("text-caption text-primary")
+
+        def edit_variety(new: bool = False) -> None:
+            """Ouvre une boîte pour créer ou renommer la variété de l'espèce sélectionnée.
+
+            Si ``new`` est vrai, force la création d'une nouvelle variété (champ vide).
+            """
+            cid = crop_select.value
+            if cid in (None, ""):
+                ui.notify("Choisis d'abord une espèce.", type="warning")
+                return
+            if new:
+                current_id = None
+                current_name = ""
+            else:
+                current_id = variety_select.value
+                current_name = (variety_select.options or {}).get(current_id, "") if current_id is not None else ""
+            opts = variety_select.options or {}
+            with ui.dialog() as dlg2, ui.card().classes("w-64 p-4 gap-2"):
+                ui.label("Nom de la variété").classes("text-subtitle1")
+                name_in = ui.input(value=current_name).props("outlined dense").classes("w-full")
+                with ui.row().classes("justify-end gap-2"):
+                    ui.button("Annuler", on_click=dlg2.close).props("flat")
+
+                    def do_save() -> None:
+                        nom = (name_in.value or "").strip()
+                        if not nom:
+                            ui.notify("Le nom est obligatoire.", type="warning")
+                            return
+                        # une variété avec ce nom existe-t-elle déjà pour ce crop ?
+                        existing_id = next((vid for vid, v in opts.items() if v == nom), None)
+                        if existing_id is not None and existing_id != current_id:
+                            # on sélectionne l'existante plutôt que d'en créer une deuxième
+                            variety_select.set_value(existing_id)
+                            variety_select.update()
+                            ui.notify(f"Variété « {nom} » sélectionnée.", type="positive")
+                        elif current_id is not None:
+                            # renomme la variété sélectionnée (visible aussi dans Paramètres)
+                            store.ref_save("variety", {"variety": nom}, item_id=int(current_id))
+                            ui.notify(f"Variété renommée « {nom} ».", type="positive")
+                            refresh_varieties()
+                            variety_select.set_value(current_id)
+                            variety_select.update()
+                        else:
+                            # crée une nouvelle variété pour cette espèce
+                            new_id = store.ref_save("variety", {"variety": nom}, parent_id=int(cid))
+                            ui.notify(f"Variété « {nom} » créée.", type="positive")
+                            refresh_varieties()
+                            variety_select.set_value(new_id)
+                            variety_select.update()
+                        dlg2.close()
+
+                    ui.button("Enregistrer", icon="save", on_click=do_save).props("color=primary")
+            dlg2.open()
+
+        variety_edit.bind_enabled_from(crop_select, "value", backward=lambda v: v not in (None, ""))
+        variety_add.bind_enabled_from(crop_select, "value", backward=lambda v: v not in (None, ""))
 
         # --- Calendrier (saisie en ligne + résultats calculés) --------------
         section("event", "Calendrier")
@@ -625,11 +686,27 @@ def open_series_dialog(store, planting_id: int | None,
             notify_error(exc)
             return
         planting_date_in.set_iso(plan["planting_date"])
+        # Variante de la ligne de référence (ex: « rave », « branche ») → variété de la série
+        variante = (row.get("variante") or "").strip()
+        if variante:
+            cid = crop_select.value
+            if cid not in (None, ""):
+                opts = dict(variety_select.options or {})
+                vid = next((k for k, v in opts.items() if v == variante), None)
+                if vid is None:
+                    # crée la variété (visible aussi dans Paramètres / famille espèces variétés)
+                    vid = store.ref_save("variety", {"variety": variante}, parent_id=int(cid))
+                    opts = {r["variety_id"]: r["variety"]
+                            for r in store.ref_list("variety", int(cid))}
+                    variety_select.options = opts
+                variety_select.set_value(vid)
+                variety_select.update()
         if plan["dtm"] is not None:
             dtm_in.set_value(plan["dtm"])
             window_in.set_value(plan["harvest_window"])
         refresh_preview()
-        ui.notify(f"Calendrier de référence appliqué ({label}) : {plan['summary']}"
+        variety_msg = f" — variété « {variante} »" if variante else ""
+        ui.notify(f"Calendrier de référence appliqué ({label}) : {plan['summary']}{variety_msg}"
                   + ("".join(f" — {note}" for note in plan["notes"])), close_button=True,
                   type="warning" if plan["notes"] else "positive")
 
