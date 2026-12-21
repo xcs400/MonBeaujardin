@@ -133,10 +133,16 @@ SCRIPT = """
         tip.style.top = (e.clientY + 14) + 'px';
     });
     document.addEventListener('click', e => {
-        if (!e.target.closest?.('.vue-culture')) return;
+        const culture = e.target.closest('.vue-culture');
+        const bed = e.target.closest('[data-bed]');
+        if (!culture && !bed) return;
         tip.style.display = 'none';
-        emitEvent('vue_serie', cultures(e).map(
-            i => [Number(i.dataset.serie), i.dataset.info]));
+        if (culture) {
+            emitEvent('vue_serie', cultures(e).map(
+                i => [Number(i.dataset.serie), i.dataset.info]));
+        } else {
+            emitEvent('vue_bed', Number(bed.dataset.bed));
+        }
     });
 })();
 </script>
@@ -193,7 +199,7 @@ def bed_svg(bed: dict, series: list[dict], image_of) -> str:
         x, y, bw, bh = (a, c, da, dc) if horizontal else (c, a, dc, da)
         return f'x="{x:.3f}" y="{y:.3f}" width="{bw:.3f}" height="{bh:.3f}"'
 
-    parts = [f'<g transform="translate({bed["x"]},{bed["y"]})">',
+    parts = [f'<g transform="translate({bed["x"]},{bed["y"]})" class="vue-bed" data-bed="{bed["id"]}" style="cursor:pointer">',
              f'<rect width="{w}" height="{h}" fill="#c8a97e" stroke="#6d5535" stroke-width="0.02"/>']
     for index, (item, (start, real)) in enumerate(zip(series, placed)):
         color = html.escape(item["crop_color"] or "#4caf50")
@@ -348,5 +354,12 @@ def render() -> None:
                     choice.close(), edit_serie(int(pid)))).props("flat no-caps")
         choice.open()
 
+    def open_bed(event) -> None:
+        bed_id = int(event.args)
+        with dialogs:
+            open_series_dialog(store, None, content.refresh,
+                               default_location_id=bed_id)
+
     ui.on("vue_serie", open_serie)
+    ui.on("vue_bed", open_bed)
     ui.add_body_html(SCRIPT)

@@ -452,12 +452,6 @@
     },
     {
       "espece": "Pois",
-      "variete": "mange-tout",
-      "image": "pois_mangetout.png",
-      "source": "automatique"
-    },
-    {
-      "espece": "Pois",
       "variete": "mangetout",
       "image": "pois_mangetout.png",
       "source": "automatique"
