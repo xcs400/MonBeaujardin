@@ -11,7 +11,7 @@ from monbeaujardin.core import appstate
 from monbeaujardin.logic import parcel_logic
 from monbeaujardin.logic import plan_logic
 from monbeaujardin.logic import plan_sheet
-from monbeaujardin.core.store import DBGardenError
+from monbeaujardin.core.store import DBGardenError, name_key
 from monbeaujardin.logic import dates as datefmt
 from monbeaujardin.logic import hortaplan
 from monbeaujardin.views.ui_kit import (DateInput, confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
@@ -421,8 +421,10 @@ def open_series_dialog(store, planting_id: int | None,
                             ui.notify("Le nom est obligatoire.", type="warning")
                             return
                         # une variété avec ce nom existe-t-elle déjà pour ce crop ?
-                        existing_id = next((vid for vid, v in opts.items() if v == nom), None)
-                        if existing_id is not None and existing_id != current_id:
+                        existing_id = store.find_variety(int(cid), nom)
+                        # changer seulement la casse ou les accents reste un renommage
+                        same_name = current_id is not None and name_key(nom) == name_key(current_name)
+                        if existing_id is not None and existing_id != current_id and not same_name:
                             # on sélectionne l'existante plutôt que d'en créer une deuxième
                             variety_select.set_value(existing_id)
                             variety_select.update()
@@ -698,7 +700,7 @@ def open_series_dialog(store, planting_id: int | None,
             cid = crop_select.value
             if cid not in (None, ""):
                 opts = dict(variety_select.options or {})
-                vid = next((k for k, v in opts.items() if v == variante), None)
+                vid = store.find_variety(int(cid), variante)
                 if vid is None:
                     # crée la variété (visible aussi dans Paramètres / famille espèces variétés)
                     vid = store.ref_save("variety", {"variety": variante}, parent_id=int(cid))

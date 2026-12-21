@@ -29,6 +29,12 @@ KEEP_BACKUPS = 15
 
 from monbeaujardin.core import parcel_store
 
+def name_key(name: str | None) -> str:
+    """Clé de comparaison d'un nom : sans majuscules, accents, espaces ni ponctuation."""
+    text = unicodedata.normalize("NFKD", (name or "").casefold())
+    return "".join(c for c in text if c.isalnum())
+
+
 class DBGardenError(Exception):
     """Erreur affichable telle quelle à l'utilisateur."""
 
@@ -449,6 +455,8 @@ class Store:
         ref = REFS[name]
         data = self._clean(ref, values)
         with self.write() as con:
+            if name == "variety":
+                self._check_variety_name(con, data["variety"], item_id, parent_id)
             if item_id is None:
                 cols = list(data) + ([ref.parent] if ref.parent else [])
                 args = list(data.values()) + ([parent_id] if ref.parent else [])
@@ -470,6 +478,45 @@ class Store:
                 else:
                     con.execute(f"UPDATE {ref.table} SET is_default=0 WHERE {ref.pk}<>?", (item_id,))
         return item_id
+
+    @staticmethod
+    def _check_variety_name(con, variety: str, item_id: int | None, crop_id: int | None) -> None:
+        """Refuse un nom déjà pris dans l'espèce (un doublon ancien reste modifiable)."""
+        if item_id is not None:
+            old = con.execute("SELECT variety, crop_id FROM variety WHERE variety_id=?",
+                              (item_id,)).fetchone()
+            if old is None or name_key(old[0]) == name_key(variety):
+                return
+            crop_id = old[1]
+        for vid, other in con.execute(
+                "SELECT variety_id, variety FROM variety WHERE crop_id=?", (crop_id,)):
+            if vid != item_id and name_key(other) == name_key(variety):
+                raise DBGardenError(f"La variété « {other} » existe déjà pour cette espèce.")
+
+    def find_variety(self, crop_id: int, variety: str) -> int | None:
+        """Variété de l'espèce portant ce nom (le nom exact est prioritaire)."""
+        key = name_key(variety)
+        matches = [r for r in self.ref_list("variety", crop_id) if name_key(r["variety"]) == key]
+        matches.sort(key=lambda r: (r["variety"] != variety.strip(), r["variety_id"]))
+        return matches[0]["variety_id"] if matches else None
+
+    def merge_varieties(self, source_id: int, target_id: int) -> int:
+        """Rattache les séries de ``source`` à ``target`` puis supprime ``source``."""
+        if source_id == target_id:
+            raise DBGardenError("Choisis deux variétés différentes.")
+        with self.write() as con:
+            sql = "SELECT crop_id, seed_company_id, is_default FROM variety WHERE variety_id=?"
+            source = con.execute(sql, (source_id,)).fetchone()
+            target = con.execute(sql, (target_id,)).fetchone()
+            if source is None or target is None or source[0] != target[0]:
+                raise DBGardenError("Les deux variétés doivent exister pour la même espèce.")
+            moved = con.execute("UPDATE planting SET variety_id=? WHERE variety_id=?",
+                                (target_id, source_id)).rowcount
+            con.execute("UPDATE variety SET seed_company_id=COALESCE(seed_company_id, ?), "
+                        "is_default=MAX(is_default, ?) WHERE variety_id=?",
+                        (source[1], source[2], target_id))
+            con.execute("DELETE FROM variety WHERE variety_id=?", (source_id,))
+        return moved
 
     def ref_usage(self, name: str, item_id: int) -> list[tuple[str, int, bool]]:
         out = []
