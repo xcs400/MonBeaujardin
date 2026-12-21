@@ -191,12 +191,12 @@ class RefPanel:
                 notify_error(e)
                 return
             dlg.close()
+            ui.notify("Enregistré.", type="positive")
             if not item:
                 self.selected = new_id
             self.render()
             if self.child:
                 self.child.set_parent(self.selected)
-            ui.notify("Enregistré.", type="positive")
 
         dlg.open()
 
@@ -228,10 +228,10 @@ class RefPanel:
                     notify_error(e)
                     return
                 dlg.close()
+                ui.notify(f"Fusion faite : {moved} série(s) déplacée(s).", type="positive")
                 if self.selected == iid:
                     self.selected = None
                 self.render()
-                ui.notify(f"Fusion faite : {moved} série(s) déplacée(s).", type="positive")
 
             with ui.row().classes("w-full justify-end"):
                 ui.button("Annuler", on_click=dlg.close).props("flat")
@@ -264,12 +264,12 @@ class RefPanel:
         except DBGardenError as e:
             notify_error(e)
             return
+        ui.notify("Supprimé.", type="positive")
         if self.selected == iid:
             self.selected = None
             if self.child:
                 self.child.set_parent(None)
         self.render()
-        ui.notify("Supprimé.", type="positive")
 
 
 def _hierarchy(names: list[str], hints: list[str],
