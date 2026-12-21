@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import html
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote
 
 from nicegui import app, ui
@@ -300,10 +300,16 @@ def render() -> None:
             return
         view["day"] = app.storage.user["vue_date"] = day.isoformat()
         week.set_text(week_label())
+        # Recaler le slider si l'année change
+        if day.year != slider_state["year"]:
+            slider_state["year"] = day.year
+            slider.min = 1
+            slider.max = date(day.year, 12, 31).timetuple().tm_yday
+            slider.update()
+        slider.set_value(day.timetuple().tm_yday)
         if field.iso != view["day"]:
             field.set_iso(view["day"])
-        else:
-            content.refresh()
+        content.refresh()
 
     def jump(direction: int) -> None:
         day = next_change(change_days(store), view["day"], direction)
@@ -325,6 +331,26 @@ def render() -> None:
         week = ui.label(week_label()).classes("font-bold")
         ui.toggle({100: "100 %", 200: "200 %", 400: "400 %"}, value=100,
                   on_change=lambda e: (view.update(zoom=e.value), content.refresh()))
+
+    # Slider horizontal : parcourir l'année courante jour par jour
+    slider_state = {"year": int(view["day"][:4])}
+    day_obj = date.fromisoformat(view["day"])
+    current_yday = day_obj.timetuple().tm_yday
+    end_yday = date(slider_state["year"], 12, 31).timetuple().tm_yday
+
+    slider = ui.slider(min=1, max=end_yday, value=current_yday).props(
+        "label-always").classes("w-full max-w-4xl no-print")
+
+    def slider_change(e) -> None:
+        yday = int(e.value)
+        new_day = date(slider_state["year"], 1, 1) + timedelta(days=yday - 1)
+        view["day"] = app.storage.user["vue_date"] = new_day.isoformat()
+        week.set_text(week_label())
+        field.set_iso(new_day.isoformat())
+        slider.set_value(new_day.timetuple().tm_yday)
+        content.refresh()
+
+    slider.on_value_change(slider_change)
 
     @ui.refreshable
     def content() -> None:
