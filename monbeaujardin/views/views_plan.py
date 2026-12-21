@@ -13,6 +13,7 @@ from monbeaujardin.logic import plan_logic
 from monbeaujardin.logic import plan_sheet
 from monbeaujardin.core.store import DBGardenError
 from monbeaujardin.logic import dates as datefmt
+from monbeaujardin.logic import hortaplan
 from monbeaujardin.views.ui_kit import (DateInput, confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
                     require_db)
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
@@ -278,31 +279,50 @@ def section(icon: str, title: str) -> None:
         ui.label(title).classes("text-subtitle1 font-medium text-primary")
 
 
-def show_calendar(crop: str) -> None:
-    """Fenêtre d'aide : lignes du calendrier de référence de la culture, sous abri ou non."""
+def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None) -> None:
+    """Fenêtre d'aide : lignes du calendrier de référence de la culture, sous abri ou non.
+
+    Avec ``on_use``, chaque ligne a un bouton « Utiliser » : la fenêtre se ferme et ``on_use(ligne, libellé)`` est
+    appelé pour appliquer cette ligne à la série en cours de saisie."""
     from monbeaujardin.logic import hortaplan
     with ui.dialog() as dialog, ui.card().classes("w-[min(1100px,96vw)] max-w-none gap-2"):
         ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-bold")
         groups = hortaplan.decode(crop)
         if not groups:
             ui.label("Aucun calendrier de référence pour cette culture.").classes("text-grey-7")
-        for group in groups:
+        for index, group in enumerate(groups):
             if len(groups) > 1:
                 ui.label(group["name"]).classes("font-bold mt-2")
+            columns = [{"name": n, "label": l, "field": n, "align": "left"} for n, l in (
+                ("step", "Étape"), ("window", "Période de l'étape"), ("harvest", "Récolte"),
+                ("bar", "Calendrier"), ("note", ""))]
+            if on_use:
+                columns.append({"name": "use", "label": "", "field": "key", "align": "right"})
             table = ui.table(
-                columns=[{"name": n, "label": l, "field": n, "align": "left"} for n, l in (
-                    ("step", "Étape"), ("window", "Période de l'étape"), ("harvest", "Récolte"),
-                    ("bar", "Calendrier"), ("frost", "Risque de gel"), ("note", ""))],
-                rows=[{"step": f"{'🏠 ' if line['under_cover'] else ''}{line['step']}",
+                columns=columns,
+                rows=[{"key": str(i), "step": f"{'🏠 ' if line['under_cover'] else ''}{line['step']}",
                        "window": f"{line['window']}\n{line['window_extra']}",
                        "harvest": f"{line['harvest']}\n{line['harvest_extra']}",
-                       "bar": line["bar"], "frost": line["frost"],
+                       "bar": line["bar"],
                        "note": "récolte tardive possible" if line["starred"] else ""}
-                      for line in group["lines"]],
-                row_key="step",
+                      for i, line in enumerate(group["lines"])],
+                row_key="key",
             ).props("dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
-                "w-full pre-line-cells")
+                "w-full pre-line-cells").mark(f"calendar-table-{index}")
             table.add_slot("body-cell-bar", '<q-td :props="props"><div v-html="props.row.bar"></div></q-td>')
+            if on_use:
+                table.add_slot("body-cell-use", """
+                    <q-td :props="props">
+                      <q-btn dense unelevated no-caps color="primary" icon="check" label="Utiliser"
+                             @click="$parent.$emit('use', props.row.key)">
+                        <q-tooltip>Appliquer cette ligne à la série</q-tooltip></q-btn>
+                    </q-td>""")
+
+                def use(event, group=group) -> None:
+                    line = group["lines"][int(event.args)]
+                    dialog.close()
+                    on_use(line["row"], f"{group['name']} · {line['step']}")
+                table.on("use", use)
         ui.label(hortaplan.source_note()).classes("text-caption text-grey-7")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
@@ -348,7 +368,7 @@ def open_series_dialog(store, planting_id: int | None,
             ui.label("Modifier la série" if editing else "Nouvelle série").classes(
                 "text-xl font-bold")
             help_button = ui.button(icon="help_outline", on_click=lambda: show_calendar(
-                crop_options.get(crop_select.value, ""))).props(
+                crop_options.get(crop_select.value, ""), use_reference_line)).props(
                 "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
                 "series-calendar-help")
 
@@ -409,6 +429,8 @@ def open_series_dialog(store, planting_id: int | None,
                                       min=0).props("outlined dense").classes(f"w-44 {in_cls}"), "date_range")
                 harvest_end_out = ui.input("Fin récolte").props(
                     "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
+
+        calendar_chart = ui.html("", sanitize=False).classes("mt-1").mark("series-calendar-bar")
 
         with ui.row().classes("w-full items-center gap-3"):
             perennial_in = ui.checkbox(
@@ -523,6 +545,11 @@ def open_series_dialog(store, planting_id: int | None,
                      + timedelta(days=repot_days)).isoformat()))
             harvest_start_out.set_value(date_with_week(dates["beg_harvest"]))
             harvest_end_out.set_value(date_with_week(dates["end_harvest"]))
+            bars = ([{"label": "Pépinière", "start": dates["sowing"], "end": dates["planting"]}]
+                    if ptype == 2 and dates["sowing"] else [])
+            bars += [{"label": "Culture", "start": dates["planting"], "end": dates["beg_harvest"]},
+                     {"label": "Récolte", "start": dates["beg_harvest"], "end": dates["end_harvest"]}]
+            calendar_chart.set_content(hortaplan.dates_bar_svg(bars))        # mêmes colonnes de mois que le calendrier de référence
             quantities = plan_logic.compute_quantities(
                 float(length_in.value or 0), int(rows_in.value or 0),
                 int(spacing_in.value or 0), loss_value,
@@ -574,6 +601,37 @@ def open_series_dialog(store, planting_id: int | None,
             harvest_end_out.set_value("")
             alert_preview.set_text("")
             free_preview.set_text("")
+            calendar_chart.set_content("")
+
+    def use_reference_line(row: dict, label: str) -> None:
+        """« Utiliser » une ligne du calendrier de référence : type, date de plantation, délai et fenêtre de récolte
+        de la série en cours de saisie (rien n'est enregistré avant « Enregistrer »)."""
+        year = None
+        if editing:                                   # on modifie une série : on garde son année
+            try:
+                year = date.fromisoformat(planting_date_in.iso).year
+            except ValueError:
+                year = None
+
+        def compute() -> dict:
+            return hortaplan.plan_from_line(row, current_type=int(type_select.value or 1),
+                                            dtt=int(dtt_in.value or 0), year=year)
+        try:
+            plan = compute()
+            if plan["planting_type"] != int(type_select.value or 1):
+                type_select.set_value(plan["planting_type"])          # peut préremplir les jours de pépinière…
+                plan = compute()                                      # …donc on recalcule avec les valeurs à jour
+        except (hortaplan.HortaplanError, ValueError, TypeError) as exc:
+            notify_error(exc)
+            return
+        planting_date_in.set_iso(plan["planting_date"])
+        if plan["dtm"] is not None:
+            dtm_in.set_value(plan["dtm"])
+            window_in.set_value(plan["harvest_window"])
+        refresh_preview()
+        ui.notify(f"Calendrier de référence appliqué ({label}) : {plan['summary']}"
+                  + ("".join(f" — {note}" for note in plan["notes"])), close_button=True,
+                  type="warning" if plan["notes"] else "positive")
 
     def on_planting_date_change(event) -> None:
         value = str(event.value or "").strip()

@@ -547,12 +547,6 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                         bind(ui.select(hortaplan.STEP_LABELS, value=row["etape"], label="Étape").props(
                             "outlined dense").classes("w-56").mark(f"hortaplan-{index}-etape"),
                             row, "etape", editable)
-                        bind(ui.select(hortaplan.FROST_LABELS, value=row["risque_gel"],
-                                       label="Risque de gel").props("outlined dense").classes("w-44").mark(
-                            f"hortaplan-{index}-risque_gel"), row, "risque_gel", editable)
-                        bind(ui.number("Code secondaire", value=row["code_secondaire"], format="%d",
-                                       min=0, step=1).props("outlined dense").classes("w-32").mark(
-                            f"hortaplan-{index}-code_secondaire"), row, "code_secondaire", editable)
                         bind(ui.checkbox("Récolte tardive possible", value=row["indicateur_final"]).props(
                             "dense").mark(f"hortaplan-{index}-indicateur_final"), row, "indicateur_final",
                             editable)
