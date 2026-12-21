@@ -329,7 +329,8 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
 
 
 def open_series_dialog(store, planting_id: int | None,
-                       refresh_page: Callable[[], object]) -> None:
+                       refresh_page: Callable[[], object],
+                       default_location_id: int | None = None) -> None:
     if planting_id is not None:
         planting = store.get_planting(planting_id)
         if planting is None:
@@ -347,6 +348,8 @@ def open_series_dialog(store, planting_id: int | None,
     crop_options = store.ref_options("crop")
     unit_options = store.ref_options("unit")
     selected_location_ids = {r["location_id"] for r in planting["emplacements"]} if planting else set()
+    if default_location_id is not None:
+        selected_location_ids.add(default_location_id)
     location_options = {
         r["location_id"]: r["path"] for r in store.list_locations()
         if r["is_leaf"] or r["location_id"] in selected_location_ids
@@ -544,9 +547,12 @@ def open_series_dialog(store, planting_id: int | None,
 
         # --- Emplacement (alertes / libre uniquement) ----------------------
         section("place", "Emplacement")
+        default_values = [r["location_id"] for r in planting["emplacements"]] if planting else []
+        if not planting and default_location_id is not None and default_location_id in location_options:
+            default_values = [default_location_id]
         location_select = with_icon(ui.select(
             location_options,
-            value=[r["location_id"] for r in planting["emplacements"]] if planting else [],
+            value=default_values,
             label="Emplacements",
             multiple=True).props("outlined dense use-chips").classes("min-w-[260px] w-full"), "place")
         alert_preview = ui.label().classes(
