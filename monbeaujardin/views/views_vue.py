@@ -199,7 +199,9 @@ def bed_svg(bed: dict, series: list[dict], image_of) -> str:
         x, y, bw, bh = (a, c, da, dc) if horizontal else (c, a, dc, da)
         return f'x="{x:.3f}" y="{y:.3f}" width="{bw:.3f}" height="{bh:.3f}"'
 
-    parts = [f'<g transform="translate({bed["x"]},{bed["y"]})" class="vue-bed" data-bed="{bed["id"]}" style="cursor:pointer">',
+    clickable = (f' class="vue-bed" data-bed="{bed["id"]}" style="cursor:pointer"'
+                 if "id" in bed else "")
+    parts = [f'<g transform="translate({bed["x"]},{bed["y"]})"{clickable}>',
              f'<rect width="{w}" height="{h}" fill="#c8a97e" stroke="#6d5535" stroke-width="0.02"/>']
     for index, (item, (start, real)) in enumerate(zip(series, placed)):
         color = html.escape(item["crop_color"] or "#4caf50")
