@@ -14,6 +14,8 @@ Trois sous-onglets : **Série** (le calendrier), **Tableur** et **Achat** (liste
 
 ## Sous-onglet « Série » : le calendrier annuel
 
+![Sous-onglet Série — calendrier annuel](images/02-plan-serie.png)
+
 Chaque série apparaît sur une ligne de calendrier, sous le nom de la culture et de la variété,
 filtres par année. Les barres distinguent la pépinière, la croissance et la récolte.
 
@@ -63,9 +65,13 @@ la théorie.
 
 ## Sous-onglet « Tableur »
 
+![Sous-onglet Tableur](images/02-plan-tableur.png)
+
 Les séries filtrées en tableau triable, exportable, éditable au clic.
 
 ## Sous-onglet « Achat » : la liste des courses
+
+![Sous-onglet Achat — liste des courses](images/02-plan-achat.png)
 
 **Achat** liste ce qu'il faut acheter pour une année, en trois tableaux regroupés par culture,
 variété et fournisseur :

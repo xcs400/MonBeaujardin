@@ -26,5 +26,21 @@ sous-totaux.
 - **Rendement au m²** : rendement par culture et classement (rendement en unité/m², CA en €/m²).
 - **Évolution** : l'évolution des récoltes par mois ou par semaine.
 
+*Sous-onglet Cumul*
+
+![Sous-onglet Cumul](images/06-analyses-cumul.png)
+
+*Sous-onglet Financier*
+
+![Sous-onglet Financier](images/06-analyses-financier.png)
+
+*Sous-onglet Rendement au m²*
+
+![Sous-onglet Rendement au m²](images/06-analyses-rendement.png)
+
+*Sous-onglet Évolution*
+
+![Sous-onglet Évolution](images/06-analyses-evolution.png)
+
 La base est lue en **lecture seule** : ces analyses ne modifient jamais les données. Pour
 comparer tes prix de vente aux prix du marché, voir [Prix du marché](07-parametres.md).

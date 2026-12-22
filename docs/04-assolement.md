@@ -11,6 +11,8 @@ L'entrée **Assolement** du menu (raccourci 3) présente trois onglets : **Parce
 
 ## Onglet « Parcellaire »
 
+![Onglet Parcellaire](images/04-assolement-parcellaire.png)
+
 L'arbre des emplacements, les séries de chaque saison, les séries restant à placer, ainsi que
 l'historique et les alertes de capacité et de rotation.
 
@@ -31,10 +33,14 @@ l'historique et les alertes de capacité et de rotation.
 
 ## Onglet « Assolement » (historique)
 
+![Onglet Assolement — historique](images/04-assolement-historique.png)
+
 L'historique des cultures par planche et par année : quelles familles ont occupé chaque
 emplacement, pour vérifier les rotations sur la durée.
 
 ## Onglet « Vue »
+
+![Onglet Vue — vue des planches](images/04-assolement-vue.png)
 
 Une vue visuelle des planches avec les séries en place (positionnement des plantations sur les
 planches, avec repérage des conflits éventuels).

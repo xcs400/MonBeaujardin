@@ -13,7 +13,11 @@ La page **Paramètres** est organisée en 8 onglets (le dernier ouvert est mémo
 Le mot de passe (onglet User) est décrit dans [Démarrage](01-demarrage.md) ; le plan des
 parcelles dans [Assolement](04-assolement.md).
 
+![Onglet User — mot de passe et protection](images/07-parametres-user.png)
+
 ## Général : base de données et réglages
+
+![Onglet Général](images/07-parametres-general.png)
 
 L'onglet **Général** gère la base de données et deux réglages :
 
@@ -37,6 +41,8 @@ Ces réglages sont enregistrés dans `config.json` à la racine (conservé dans 
 `dbgarden_data`).
 
 ## Familles, espèces, variétés
+
+![Onglet Familles, espèces, variétés](images/07-parametres-familles.png)
 
 Trois panneaux liés : famille → espèce → variété (le détail de chaque fiche s'affiche à droite
 de la sélection).
@@ -79,19 +85,27 @@ ces mêmes informations et permet d'appliquer une ligne à une série.
 
 ## Tâches
 
+![Onglet Tâches](images/07-parametres-taches.png)
+
 Types de tâches et méthodes : deux listes de référence éditables (le type pilote les en-têtes
 et icônes de la page [Calendrier des tâches](03-calendrier-des-taches.md)).
 
 ## Unités
+
+![Onglet Unités](images/07-parametres-unites.png)
 
 Unités éditables avec taux de conversion (ex. `1 = 0,3 kg`). Les analyses reconnaissent les
 unités « g » et « kg ».
 
 ## Plan des parcelles
 
+![Onglet Plan des parcelles](images/07-parametres-plan.png)
+
 Voir [Assolement → Plan des parcelles](04-assolement.md).
 
 ## Prix du marché (RNM FranceAgriMer)
+
+![Onglet Prix du marché](images/07-parametres-prix.png)
 
 L'onglet compare les prix de vente saisis dans DBGarden (champ « prix moyen » des plantations)
 aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>). On associe chaque
@@ -118,6 +132,8 @@ plantation », un prix en g vaut le prix au kg ÷ 1000. Seules les séries vendu
 sont concernées. Une sauvegarde de la base est faite avant la première écriture.
 
 ## Sauvegardes
+
+![Onglet Sauvegardes](images/07-parametres-sauvegardes.png)
 
 Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde complète**
 (base + fichiers, manuelle).

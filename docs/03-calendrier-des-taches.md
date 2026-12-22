@@ -10,6 +10,8 @@ La page **Calendrier des tâches** (raccourci 2) a deux onglets : **Liste** et *
 
 ## Onglet « Liste »
 
+![Onglet Liste](images/03-taches-liste.png)
+
 - Vue **hebdomadaire** (semaine ISO, lundi → dimanche) ; saisie directe de la semaine et de
   l'année, bouton « Aujourd'hui ».
 - Statuts : **faite** (rangée à sa date de réalisation), **à faire** (date prévue), **en
@@ -43,6 +45,8 @@ de passage de l'un à l'autre en édition).
 Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-parametres.md).
 
 ## Onglet « Calendrier » (vue globale)
+
+![Onglet Calendrier](images/03-taches-calendrier.png)
 
 - Vues **Semaine** (7 jours ; empilés en portrait), **Mois** (grille de semaines complètes) et
   **Année**, navigation ‹ › et « Aujourd'hui ».
