@@ -2,6 +2,10 @@
 
 [Sommaire](index.md) · Précédent : [Plan de culture](02-plan-de-culture.md) · Suivant : [Assolement](04-assolement.md)
 
+![Page Calendrier des tâches](images/03-taches.png)
+
+*[Vue complète de la page](images/03-taches-complet.png)*
+
 La page **Calendrier des tâches** (raccourci 2) a deux onglets : **Liste** et **Calendrier**.
 
 ## Onglet « Liste »
@@ -33,9 +37,8 @@ de passage de l'un à l'autre en édition).
   modification, l'onglet de l'autre sorte est désactivé.
 - Les dates (prévue et de réalisation) se saisissent à la main ou avec le **calendrier
   flottant**.
-- Les tâches de semis/plantation (types 1, 2, 3) définissent les dates d'une série : elles se
-  **reportent** mais ne se **suppriment** pas ici. Les tâches liées de DBGarden
-  (`link_task_id`) suivent automatiquement un report.
+- Les tâches de semis/plantation définissent les dates d'une série : elles se **reportent** mais
+  ne se **suppriment** pas ici. Les tâches liées suivent automatiquement un report.
 
 Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-parametres.md).
 
@@ -56,8 +59,8 @@ Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-p
   période.
 - **Glisser-déposer** (souris uniquement) : on glisse une tâche sur un autre jour (vues
   semaine, mois et année) pour changer sa date prévue ; la case cible s'entoure en pointillés
-  vert. Les tâches liées suivent grâce aux déclencheurs SQL. **Désactivé sur écran tactile**
-  (le défilement ne doit pas décaler les tâches).
+  vert. Les tâches liées suivent automatiquement. **Désactivé sur écran tactile** (le défilement
+  ne doit pas décaler les tâches).
 - **Simple clic** sur une tâche : formulaire d'édition. Clic sur un numéro de jour (ou « +N
   autres ») : vue semaine de ce jour.
 - Sur écran tactile : touche la tâche pour ouvrir le formulaire et change sa date avec le

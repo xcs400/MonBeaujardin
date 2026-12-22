@@ -2,6 +2,10 @@
 
 [Sommaire](index.md) · Précédent : [Calendrier des tâches](03-calendrier-des-taches.md) · Suivant : [Récoltes](05-recoltes.md)
 
+![Page Assolement (parcellaire)](images/04-parcellaire.png)
+
+*[Vue complète de la page](images/04-parcellaire-complet.png)*
+
 L'entrée **Assolement** du menu (raccourci 3) présente trois onglets : **Parcellaire**,
 **Assolement** (historique) et **Vue**.
 
@@ -19,9 +23,9 @@ l'historique et les alertes de capacité et de rotation.
   juillet–septembre, octobre–décembre) ; c'est un état d'affichage, pas des données
   persistées.
 - **Conflit de rotation** : signalé sur la série la plus récente lorsque la même famille a été
-  cultivée sur un emplacement lié moins de `family.interval` années civiles auparavant (les
-  séries de la même année sont comparées par date de plantation). L'intervalle par famille se
-  règle dans [Paramètres → Familles](07-parametres.md).
+  cultivée sur un emplacement lié trop récemment (moins d'années que l'intervalle de rotation de
+  la famille). L'intervalle par famille se règle dans
+  [Paramètres → Familles](07-parametres.md).
 - Une planche sans longueur connue est considérée **sans limite** pour la répartition ; sa
   surface reste inconnue.
 
@@ -55,5 +59,3 @@ parcelles les unes par rapport aux autres.
 - **Vue d'ensemble** : elle montre les planches et les allées de chaque parcelle dès
   l'ouverture.
 
-Le schéma SQLite DBGarden n'est pas modifié (aucune nouvelle table) : la géométrie est stockée
-dans les emplacements existants.

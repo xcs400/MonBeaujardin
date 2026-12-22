@@ -2,6 +2,10 @@
 
 [Sommaire](index.md) · Précédent : [Assolement](04-assolement.md) · Suivant : [Analyses](06-analyses.md)
 
+![Page Récoltes](images/05-recoltes.png)
+
+*[Vue complète de la page](images/05-recoltes-complet.png)*
+
 La page **Récoltes** (raccourci 4) gère la saisie : la liste des récoltes de la saison,
 l'ajout (multi-séries) et la modification.
 

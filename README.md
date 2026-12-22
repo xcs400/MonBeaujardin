@@ -4,6 +4,22 @@
   <img src="splash.png" alt="Capture d'écran de MonBeaujardin" width="800">
 </p>
 
+# Fonctionnalités
+
+| Module | En bref | Documentation |
+|---|---|---|
+| **Démarrage** | mono-utilisateur (mot de passe sans nom d'utilisateur), menu à raccourcis 1–5, dates en `JJ-MM-AAAA` partout | [01-demarrage](docs/01-demarrage.md) |
+| **Plan de culture** (1) | calendrier annuel des séries (pépinière, croissance, récolte), préremplissage, tableur, liste des courses (Achat), aide « calendrier de référence » | [02-plan-de-culture](docs/02-plan-de-culture.md) |
+| **Calendrier des tâches** (2) | liste hebdomadaire (statuts, filtres, regroupement par type) et vue Calendrier (semaine/mois/année, glisser-déposer, raccourcis clavier) | [03-calendrier-des-taches](docs/03-calendrier-des-taches.md) |
+| **Assolement** (3) | emplacements et planches, répartition des séries, alertes de rotation, historique, vue visuelle, plan des parcelles | [04-assolement](docs/04-assolement.md) |
+| **Récoltes** (4) | saisie de la saison : liste, ajout multi-séries, modification | [05-recoltes](docs/05-recoltes.md) |
+| **Analyses** (5) | cumul par famille/culture, chiffre d'affaires, rendement au m², évolution, exports Excel/CSV | [06-analyses](docs/06-analyses.md) |
+| **Paramètres** | base de données, familles/espèces/variétés, calendrier de référence, tâches, unités, prix du marché bio (RNM), images des variétés, sauvegardes, mot de passe | [07-parametres](docs/07-parametres.md) |
+
+📖 **Documentation utilisateur complète, par module : [`docs/index.md`](docs/index.md)**
+
+---
+
 Application locale de suivi des récoltes et des paramètres du jardin, construite avec Python et NiceGUI.
 
 Ce logiciel est inspiré de 'Grop' https://qrop.frama.io/ , et d'un moindre mesure Brinjel (son evolution), mais s'adresse plutôt à des jardiniers qu'a des maraichés, donc certain modules sont supprimés.
@@ -15,7 +31,7 @@ L'application s'affiche sous le nom **« 🥕 MonBeauJardin — saisie et suivi 
 
 ---
 
-# Partie 1 — Installation
+# Installation
 
 ## Prérequis
 
@@ -26,7 +42,7 @@ ou
 
 - Docker
 
-Les trois modes d'installation sont décrits ci-dessous :
+Choisissez votre mode d'installation :
 
 | Mode | Plateforme | Accès |
 |---|---|---|
@@ -34,7 +50,7 @@ Les trois modes d'installation sont décrits ci-dessous :
 | Manuel | Tous (Python seul) | <http://localhost:8080> |
 | Docker | Serveur | <http://serveur:9090> |
 
-## Mode 1 — Linux (scripts fournis)
+## Linux (scripts fournis)
 
 ```bash
 ./scripts/install.sh
@@ -53,14 +69,14 @@ Les options de `main.py` peuvent être transmises à `lancer.sh`, par exemple :
 
 L'interface locale est disponible sur <http://localhost:8080>.
 
-## Mode 2 — Windows
+## Windows
 
 Lancez `scripts\lancer_saisie.bat` : il crée l'environnement virtuel et installe les dépendances au
 premier lancement, puis lance l'application.
 
 L'interface locale est disponible sur <http://localhost:8080>.
 
-## Mode 3 — Installation manuelle (sans les scripts)
+## Installation manuelle (sans les scripts)
 
 ```bash
 python -m venv .venv
@@ -71,12 +87,10 @@ python -m venv .venv
 `main.py` doit être lancé depuis la racine du dépôt. L'interface locale est disponible sur
 <http://localhost:8080>.
 
-## Mode 4 — Docker Compose
+## Docker Compose
 
-Docker Engine et le plugin Docker Compose doivent être installés. L'image est construite depuis le
-`Dockerfile` avec Python 3.12 ; les dépendances et le code (`main.py`, `monbeaujardin/` et `data/`)
-sont intégrés dans l'image. Les tests, `legacy/`, `docs/` et `scripts/` n'y sont pas copiés
-(voir `.dockerignore`). Le script de démarrage est `docker/docker-entrypoint.sh`.
+Docker Engine et le plugin Docker Compose doivent être installés. Le code et les dépendances sont
+intégrés dans l'image (Python 3.12) : il n'y a rien d'autre à installer.
 
 ```bash
 docker compose up --build -d
@@ -96,23 +110,14 @@ choisir d'autres mots de passe.
 
 ### Volumes persistants
 
-- `dbgarden_data` : au premier démarrage, il est initialisé depuis `data/` (`dbgarden.db`,
-  correspondances JSON, illustrations) et avec un `config.json` minimal. Il conserve ensuite la
-  base active, les bases importées depuis Paramètres sous `/data/imports`, les paramètres
-  d'images, les correspondances RNM, les sauvegardes sous `/data/backups`, le cache RNM sous
-  `/data/rnm_cache` et les fichiers à importer.
-- `sftp_config` : conserve la configuration SSH.
+- `dbgarden_data` : **toutes les données persistantes** — base active, bases importées, calendrier
+  de référence, correspondances, illustrations, sauvegardes. Il est initialisé au premier
+  démarrage à partir des données du dépôt, puis conservé tel quel.
+- `sftp_config` : la configuration SSH.
 
-L'application s'exécute depuis `/opt/dbgarden`, pas depuis un volume : les mises à jour GitOps
-remplacent donc bien le code. Git est la source du code et chaque redéploiement utilise celui de
-la nouvelle image.
-
-- Les fichiers JSON existants de `dbgarden_source` sont récupérés au premier démarrage dans
-  `dbgarden_data` s'ils n'y existent pas déjà ; le volume historique est monté en lecture seule
-  sous `/legacy-source` pour cette migration et n'est pas exposé en SFTP.
-- Les correspondances modifiées ensuite dans l'application restent dans `dbgarden_data` et ne sont
-  pas écrasées par les mises à jour Git.
-- Les nouvelles dépendances sont installées à la reconstruction de l'image.
+Le code s'exécute depuis l'image, pas depuis un volume : une mise à jour (Stack Portainer,
+`docker compose up --build`) remplace bien le code, **sans jamais écraser vos données** — base,
+calendrier et correspondances modifiés, sauvegardes restent en place.
 
 ### Serveur SFTP
 
@@ -136,7 +141,7 @@ images et fichiers déposés en SFTP seront perdus. Ne supprimez pas les volumes
 jour de la Stack ; après une mise à jour, vérifiez que Portainer a reconstruit l'image depuis le
 dépôt Git.
 
-## Installation des dépendances de développement et tests
+## Développement : tests
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
@@ -144,8 +149,8 @@ dépôt Git.
 .venv/bin/python -m pytest tests/test_store.py tests/test_ui.py
 ```
 
-Les tests utilisent une copie jetable de `tests/data/dbgarden_test.db`, une base figée distincte
-de `data/dbgarden.db` (voir `tests/data/README.md`). Aucun test n'écrit dans `data/`.
+Les tests travaillent sur une copie jetable d'une base de test figée : ils n'écrivent jamais dans
+vos données (`data/`).
 
 ## Structure du dépôt
 
@@ -168,30 +173,11 @@ docs/                     documentation utilisateur par module (sommaire : docs/
 Dockerfile, docker-compose.yml
 ```
 
-Les pages (`views/`) s'appuient sur `core/` et `logic/`. `logic/` et `core/` ne dépendent ni de
-`views/` ni de NiceGUI : la logique métier se teste sans interface (seule exception d'import :
-`core/store.py` charge `logic/parcel_logic.py` au moment de l'appel, pas à l'import). Les fichiers
-créés à l'exécution (`config.json`, `backups/`, `imports/`, `.rnm_cache/`, `.nicegui/`) sont à la
-racine du dépôt et ignorés par Git.
+Les fichiers créés à l'exécution (`config.json`, `backups/`, `imports/`, `.rnm_cache/`,
+`.nicegui/`) sont à la racine du dépôt et ignorés par Git.
 
 `data/dbgarden.db` est la base initiale incluse dans le dépôt. Sélectionnez votre base depuis
 l'application ou définissez son chemin dans les paramètres.
-
----
-
-# Fonctionnalités (en bref)
-
-| Module | En bref | Documentation |
-|---|---|---|
-| **Démarrage** | mono-utilisateur (mot de passe sans nom d'utilisateur), menu à raccourcis 1–5, dates en `JJ-MM-AAAA` partout | [01-demarrage](docs/01-demarrage.md) |
-| **Plan de culture** (1) | calendrier annuel des séries (pépinière, croissance, récolte), préremplissage, tableur, liste des courses (Achat), aide « calendrier de référence » | [02-plan-de-culture](docs/02-plan-de-culture.md) |
-| **Calendrier des tâches** (2) | liste hebdomadaire (statuts, filtres, regroupement par type) et vue Calendrier (semaine/mois/année, glisser-déposer, raccourcis clavier) | [03-calendrier-des-taches](docs/03-calendrier-des-taches.md) |
-| **Assolement** (3) | emplacements et planches, répartition des séries, alertes de rotation, historique, vue visuelle, plan des parcelles | [04-assolement](docs/04-assolement.md) |
-| **Récoltes** (4) | saisie de la saison : liste, ajout multi-séries, modification | [05-recoltes](docs/05-recoltes.md) |
-| **Analyses** (5) | cumul par famille/culture, chiffre d'affaires, rendement au m², évolution, exports Excel/CSV | [06-analyses](docs/06-analyses.md) |
-| **Paramètres** | base de données, familles/espèces/variétés, calendrier de référence, tâches, unités, prix du marché bio (RNM), images des variétés, sauvegardes, mot de passe | [07-parametres](docs/07-parametres.md) |
-
-📖 **Documentation utilisateur complète, par module : [`docs/index.md`](docs/index.md)**
 
 ---
 
@@ -255,9 +241,7 @@ catégories** restaurer : on peut ne recharger que le calendrier et les illustra
 - Les zip téléversés puis abandonnés (fenêtre fermée, navigateur quitté) sont supprimés
   automatiquement au bout d'une heure.
 
-La logique est dans `monbeaujardin/core/archive.py` (création, vérification, restauration) et
-`monbeaujardin/core/store.py` (sauvegardes de la base seule) ; sous Docker, les zip vont dans
-`DBGARDEN_BACKUP_DIR` (le volume `/data`).
+Sous Docker, les sauvegardes sont conservées dans le volume des données (`/data`).
 
 
 > Détails complets dans la documentation : [Paramètres → Sauvegardes](docs/07-parametres.md).

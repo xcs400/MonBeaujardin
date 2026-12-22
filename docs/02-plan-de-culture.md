@@ -2,6 +2,10 @@
 
 [Sommaire](index.md) · Précédent : [Démarrage](01-demarrage.md) · Suivant : [Calendrier des tâches](03-calendrier-des-taches.md)
 
+![Page Plan de culture](images/02-plan.png)
+
+*[Vue complète de la page](images/02-plan-complet.png)*
+
 La page **Plan de culture** (raccourci 1) présente les séries sur un **calendrier annuel**,
 avec leurs périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
 dupliquer ou supprimer une série et d'ajouter des notes.

@@ -39,16 +39,14 @@ les paramètres.
 
 ## Format des dates
 
-Partout dans l'interface (formulaires, tableaux, infobulles, exports CSV et Excel), les dates se
-saisissent et s'affichent en **`JJ-MM-AAAA`** (par exemple `31-12-2026`).
+Les dates se saisissent et s'affichent en **`JJ-MM-AAAA`** (par exemple `31-12-2026`).
 
-- Le champ accepte aussi `31/12/2026`, `31.12.2026` et l'ISO (`2026-12-31`) ; le calendrier
-  flottant (icône à droite) remplit le champ.
+- Le champ accepte aussi `31/12/2026`, `31.12.2026` et `2026-12-31` ; le calendrier flottant
+  (icône à droite) remplit le champ.
 - Dans le formulaire de série, la date de plantation accepte aussi une semaine : `S41` donne le
   lundi de la semaine 41.
-- **Paramètres → Format des dates** : « Semaine (S41) » affiche les dates des listes et des
-  calendriers sous forme de numéro de semaine, « Complète (31-12-2026) » affiche la date entière.
-  Les champs de saisie restent toujours en `JJ-MM-AAAA`.
+- **Paramètres → Format des dates** : « Semaine (S41) » ou « Complète (31-12-2026) » change
+  l'affichage des listes et des calendriers (la saisie reste toujours en `JJ-MM-AAAA`).
 
 ## État de la base
 
@@ -56,5 +54,5 @@ La barre sous le titre affiche un avertissement quand quelque chose ne va pas :
 
 - **Aucune base sélectionnée** : indique l'emplacement du fichier dans
   [Paramètres → Général](07-parametres.md).
-- **Lecture seule** : verrou activé, ou version de schéma différente de la version attendue
-  (sécurité). Aucune écriture n'est possible tant que la base n'est pas conforme.
+- **Lecture seule** : verrou activé, ou base dont le schéma ne correspond pas à la version
+  attendue (sécurité). Aucune écriture n'est possible tant que la base n'est pas conforme.

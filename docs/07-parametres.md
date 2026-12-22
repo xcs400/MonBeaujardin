@@ -2,6 +2,10 @@
 
 [Sommaire](index.md) · Précédent : [Analyses](06-analyses.md)
 
+![Page Paramètres](images/07-parametres.png)
+
+*[Vue complète de la page](images/07-parametres-complet.png)*
+
 La page **Paramètres** est organisée en 8 onglets (le dernier ouvert est mémorisé) :
 **Général**, **Familles, espèces, variétés**, **Tâches**, **Unités**, **Plan des parcelles**,
 **Prix du marché**, **Sauvegardes**, **User**.
@@ -15,10 +19,8 @@ L'onglet **Général** gère la base de données et deux réglages :
 
 - **Base à utiliser** : une liste déroulante propose la base par défaut (`data/dbgarden.db`),
   la base courante et les fichiers `.db`/`.sqlite`/`.sqlite3` du dossier des imports
-  (`imports/`). Seuls les fichiers qui ressemblent à une base DBGarden (tables `planting`,
-  `harvest`, `crop`, `family` présentes) y figurent. Choisir une base la rend active : le
-  chemin est mémorisé dans `config.json` et des corrections de données sont appliquées à
-  l'ouverture.
+  (`imports/`). Seuls les fichiers reconnus comme bases DBGarden valides y figurent.
+  Choisir une base la rend active ; le choix est mémorisé pour les prochains lancements.
 - **Importer une base** : téléverse un fichier `.db`, `.sqlite` ou `.sqlite3` (100 Mo max) ;
   il est posé dans le dossier des imports sous un nom dédoublonné, puis il suffit de le
   sélectionner dans la liste.
@@ -51,8 +53,8 @@ de la sélection).
 
 ### Calendrier de référence
 
-Quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes de
-`data/calendrier_hortaplan.json` (étape, fenêtre de l'étape, fenêtre de récolte, « récolte
+Quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes du
+calendrier de référence (étape, fenêtre de l'étape, fenêtre de récolte, « récolte
 tardive possible », variante). Les dates sont des jour-mois `JJ-MM` sans année ; « année
 suivante » reporte une date sur l'année d'après.
 
@@ -68,10 +70,9 @@ suivante » reporte une date sur l'année d'après.
   cette espèce (semis, repiquage, plantation, début et fin de récolte), pour les comparer à la
   théorie.
 
-Le calendrier de référence n'est pas dans la base DBGarden : il suit le fichier JSON. Sous
-Docker, il est copié dans le volume (`/data/calendrier_hortaplan.json`, variable
-`DBGARDEN_HORTAPLAN`) au premier démarrage et n'est plus écrasé ensuite, ce qui garde vos
-modifications d'une mise à jour à l'autre.
+Le calendrier de référence n'est pas dans la base DBGarden : c'est un fichier séparé, inclus dans
+les sauvegardes complètes. Sous Docker, vos modifications sont conservées d'une mise à jour à
+l'autre.
 
 L'aide « calendrier de référence » du [formulaire de série](02-plan-de-culture.md) affiche
 ces mêmes informations et permet d'appliquer une ligne à une série.
@@ -101,13 +102,11 @@ pages, une par culture, avec une barre de progression.
   expédition, grossistes…), écart en € et en %, et une suggestion selon l'écart toléré. Le
   détail par légume permet d'exclure des variantes, d'afficher le conventionnel et de charger
   l'historique sur 12 mois.
-- Les pages lues sont gardées 6 h dans `.rnm_cache` à la racine (ignoré par Git) ; à
-  l'ouverture de la page, les prix encore frais s'affichent sans accès au site.
-- La correspondance est enregistrée dans `data/rnm_mapping.json` (variable `DBGARDEN_RNM_MAP`
-  pour la déplacer). Elle ne perd plus les cultures qui n'ont plus de prix.
-- Le site n'a pas d'API : si son HTML change, `monbeaujardin/logic/rnm.py` (`parse_prices`) est
-  le seul endroit à adapter.
-- Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
+- Les prix lus sont gardés 6 h : à l'ouverture de la page, ils s'affichent sans réaccéder au
+  site.
+- La correspondance culture ↔ produit RNM est mémorisée (elle est conservée même si un produit
+  n'a plus de prix).
+- Seuls les prix au kg sont comparés (pas les prix à la pièce ou à la botte).
 
 **Modifier un prix** : clique sur une ligne du tableau de comparaison. Le dialogue montre le
 prix actuel et celui du marché ; « Appliquer le prix du marché » le recopie dans le champ,
@@ -128,9 +127,8 @@ Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde 
 - Une copie de la base (copie cohérente via l'API SQLite) est faite **automatiquement avant la
   première écriture de chaque session** — chaque session de travail commence donc par une
   sauvegarde. Le bouton **« Sauvegarder maintenant »** en crée une à la demande.
-- Les fichiers sont posés dans le dossier `backups/` (variable `DBGARDEN_BACKUP_DIR`) sous la
-  forme `<base>-AAAAMMJJ-HHMMSS-<marque>.db` (marque `avant-ecriture` ou `manuelle`).
-  **Les 15 plus récentes sont conservées** ; les anciennes sont supprimées.
+- Les fichiers sont posés dans le dossier `backups/`. **Les 15 plus récentes sont conservées** ;
+  les anciennes sont supprimées.
 - La liste (date, nom, taille) offre un bouton de téléchargement pour chaque sauvegarde.
 
 ### Sauvegarde complète
@@ -178,4 +176,4 @@ qui a été restauré et les fichiers éventuellement ignorés.
 - Les zip téléversés puis abandonnés (fenêtre fermée, navigateur quitté) sont supprimés
   automatiquement au bout d'une heure.
 
-Sous Docker, les zip vont dans `DBGARDEN_BACKUP_DIR` (le volume `/data`).
+Sous Docker, les sauvegardes sont conservées dans le volume des données (`/data`).

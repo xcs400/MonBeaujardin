@@ -2,9 +2,13 @@
 
 [Sommaire](index.md) · Précédent : [Récoltes](05-recoltes.md) · Suivant : [Paramètres](07-parametres.md)
 
+![Page Analyses](images/06-analyses.png)
+
+*[Vue complète de la page](images/06-analyses-complet.png)*
+
 La page **Analyses** (raccourci 5) regroupe quatre sous-onglets : **Cumul**, **Financier**,
-**Rendement au m²** et **Évolution**. Le cumul reprend l'analyse de l'ancienne application
-Streamlit (`legacy/app.py`) : totaux par famille botanique ou par culture avec sous-totaux.
+**Rendement au m²** et **Évolution** — les totaux par famille botanique ou par culture, avec
+sous-totaux.
 
 ## Filtres et options de calcul
 
