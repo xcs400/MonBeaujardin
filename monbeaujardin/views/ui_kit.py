@@ -22,7 +22,8 @@ NAV = [  # clé, libellé, icône, route, raccourci
 NAV_TABS = {
     "plan": ("plan_filters", "tab", "calendrier",
              (("calendrier", "Série", "calendar_month"),
-              ("tableur", "Tableur", "table_chart"))),
+              ("tableur", "Tableur", "table_chart"),
+              ("achat", "Achat", "shopping_cart"))),
     "taches": ("tasks_tab", None, "liste",
                (("liste", "Liste", "view_list"),
                 ("calendrier", "Calendrier", "calendar_month"))),
@@ -35,8 +36,7 @@ NAV_TABS = {
                  (("cumul", "Cumul", "summarize"),
                   ("financier", "Financier", "payments"),
                   ("rendement", "Rendement au m²", "square_foot"),
-                  ("evolution", "Évolution", "trending_up"),
-                  ("achat", "Achat", "shopping_cart")))
+                  ("evolution", "Évolution", "trending_up")))
 }
 
 CSS = """

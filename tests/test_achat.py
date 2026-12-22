@@ -98,7 +98,7 @@ def _expected(db, year):
 
 async def test_achat_tab_lists_plants_and_seeds_for_the_chosen_year(user, db):
     from nicegui import ui
-    await user.open("/analyses")
+    await user.open("/plan")
     user.find(content="Achat").click()          # le menu recharge la page sur la sous-page choisie
     await user.should_see("Plants à acheter")
     await user.should_see("Graines — semis direct")

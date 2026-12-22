@@ -14,6 +14,7 @@ from monbeaujardin.logic import plan_sheet
 from monbeaujardin.core.store import DBGardenError, name_key
 from monbeaujardin.logic import dates as datefmt
 from monbeaujardin.logic import hortaplan
+from monbeaujardin.views import views_achat
 from monbeaujardin.views.ui_kit import (DateInput, confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
                     require_db)
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
@@ -949,10 +950,15 @@ def render() -> None:
         if sort not in sort_options:
             sort = "espèce"
         tab = saved_filters.get("tab")
-        if tab not in ("calendrier", "tableur"):
+        if tab not in ("calendrier", "tableur", "achat"):
             tab = "calendrier"
         saved_show_weeks = saved_filters.get("show_weeks", True)
         show_weeks = saved_show_weeks if isinstance(saved_show_weeks, bool) else True
+
+        if tab == "achat":
+            views_achat.render()
+            return
+
         columns = saved_sheet_columns()
         view = {
             "year": year,
