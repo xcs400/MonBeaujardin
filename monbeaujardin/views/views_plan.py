@@ -366,14 +366,21 @@ def open_series_dialog(store, planting_id: int | None,
         week_year = [date.today().year]
 
     with ui.dialog() as dlg, ui.card().classes(
-            "w-[min(1180px,98vw)] max-w-none max-h-[92vh] overflow-y-auto gap-2 p-4"):
+            "w-[min(1180px,98vw)] max-w-none max-h-[88vh] overflow-y-auto gap-2 p-4"):
         with ui.row().classes("w-full items-center justify-between no-wrap"):
             ui.label("Modifier la série" if editing else "Nouvelle série").classes(
                 "text-xl font-bold")
-            help_button = ui.button(icon="help_outline", on_click=lambda: show_calendar(
-                crop_options.get(crop_select.value, ""), use_reference_line)).props(
-                "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
-                "series-calendar-help")
+            with ui.row().classes("items-center gap-3"):
+                with ui.row().classes("items-center gap-1"):
+                    if editing:
+                        ui.button("Dupliquer", icon="content_copy",
+                                  on_click=lambda: duplicate_it()).props("dense")
+                        ui.button("Supprimer", icon="delete",
+                                  on_click=lambda: delete_it()).props("flat color=negative dense")
+                with ui.row().classes("items-center gap-1 pl-2 border-l border-grey-3"):
+                    ui.button("Annuler", on_click=dlg.close).props("flat dense")
+                    ui.button("Enregistrer", icon="check",
+                              on_click=lambda: save()).props("color=primary dense")
 
         # --- Culture + type -------------------------------------------------
         section("eco", "Culture")
@@ -452,7 +459,13 @@ def open_series_dialog(store, planting_id: int | None,
         variety_add.bind_enabled_from(crop_select, "value", backward=lambda v: v not in (None, ""))
 
         # --- Calendrier (saisie en ligne + résultats calculés) --------------
-        section("event", "Calendrier")
+        with ui.row().classes("items-center gap-2 mt-1"):
+            ui.icon("event", color="primary")
+            ui.label("Calendrier").classes("text-subtitle1 font-medium text-primary")
+            ui.button(icon="help_outline", on_click=lambda: show_calendar(
+                crop_options.get(crop_select.value, ""), use_reference_line)).props(
+                "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
+                "series-calendar-help")
         # Chaque champ calculé (vert) est placé sous la saisie qui règle sa date, sur PC.
         # Sur mobile les cellules sont « transparentes » (contents) : saisies puis champs verts, comme avant.
         cell_cls = "contents md:flex md:flex-col md:gap-1"
@@ -496,9 +509,8 @@ def open_series_dialog(store, planting_id: int | None,
                 harvest_end_out = ui.input("Fin récolte").props(
                     "outlined dense readonly").classes(f"w-44 bg-green-1 {out_cls}")
 
-        calendar_chart = ui.html("", sanitize=False).classes("mt-1").mark("series-calendar-bar")
-
-        with ui.row().classes("w-full items-center gap-3"):
+        with ui.row().classes("w-full items-center gap-4 mt-1"):
+            calendar_chart = ui.html("", sanitize=False).classes("flex-shrink-0").mark("series-calendar-bar")
             perennial_in = ui.checkbox(
                 "Plante pérenne", value=bool(planting and planting.get("perennial_end"))
             ).tooltip("Reste en place plusieurs années : la récolte revient aux mêmes dates "
@@ -552,14 +564,16 @@ def open_series_dialog(store, planting_id: int | None,
         default_values = [r["location_id"] for r in planting["emplacements"]] if planting else []
         if not planting and default_location_id is not None and default_location_id in location_options:
             default_values = [default_location_id]
-        location_select = with_icon(ui.select(
-            location_options,
-            value=default_values,
-            label="Emplacements",
-            multiple=True).props("outlined dense use-chips").classes("min-w-[260px] w-full"), "place")
-        alert_preview = ui.label().classes(
-            "whitespace-pre-line text-orange-9 text-sm")
-        free_preview = ui.label().classes("text-sm text-grey-7")
+        with ui.row().classes("w-full items-start gap-4"):
+            location_select = with_icon(ui.select(
+                location_options,
+                value=default_values,
+                label="Emplacements",
+                multiple=True).props("outlined dense use-chips").classes("min-w-[360px] w-120"), "place")
+            with ui.column().classes("gap-1 min-w-0"):
+                alert_preview = ui.label().classes(
+                    "whitespace-pre-line text-orange-9 text-sm")
+                free_preview = ui.label().classes("text-sm text-grey-7")
 
         # --- Notes ----------------------------------------------------------
         if editing:
@@ -569,19 +583,18 @@ def open_series_dialog(store, planting_id: int | None,
                         lambda nid, text: store.update_planting_note(planting_id, nid, text),
                         lambda nid: store.delete_planting_note(planting_id, nid))
 
-        with ui.row().classes("w-full justify-between items-center mt-1"):
-            left_buttons = ui.row().classes("gap-1")
-            with left_buttons:
-                if editing:
-                    duplicate_btn = ui.button("Dupliquer", icon="content_copy",
-                                              on_click=lambda: duplicate_it()).props("dense")
-                    ui.button("Supprimer", icon="delete",
-                              on_click=lambda: delete_it()).props("flat color=negative dense")
-            with ui.row().classes("gap-1"):
-                ui.button("Annuler", on_click=dlg.close).props("flat dense")
-                ui.button("Enregistrer", icon="check",
-                          on_click=lambda: save()).props("color=primary dense")
-    dlg.on("hide", dlg.delete)
+    def on_hide() -> None:
+        if touched:
+            confirm(
+                "Des modifications n'ont pas été enregistrées.\n"
+                "Voulez-vous les sauvegarder avant de fermer ?",
+                lambda: save(),
+                yes_label="Enregistrer",
+                danger=False,
+            )
+        dlg.delete()
+
+    dlg.on("hide", on_hide)
 
     def refresh_varieties() -> None:
         cid = crop_select.value
@@ -825,7 +838,7 @@ def open_series_dialog(store, planting_id: int | None,
 
     def duplicate_it() -> None:
         try:
-            store.duplicate_planting(planting_id, 365)
+            store.duplicate_planting(planting_id, 0)
         except DBGardenError as e:
             notify_error(e)
             return
@@ -955,6 +968,9 @@ def render() -> None:
             "delete_mode": False,
         }
         ui.add_css(SHEET_CSS)
+        ui.add_css("""
+            .q-tooltip { font-size: 1.05rem !important; }
+        """)
 
         def save_filters() -> None:
             app.storage.user["plan_filters"] = {
@@ -1190,10 +1206,11 @@ def render() -> None:
                                 ui.label(beds).classes(
                                     "w-[64px] sm:w-[104px] shrink-0 truncate text-xs text-grey-8"
                                 ).tooltip(beds)
-                                if row.get("note_count"):
+                                note_texts = row.get("note_texts") or ""
+                                if note_texts:
                                     ui.icon("text_fields", color="primary").classes(
                                         "w-[40px] sm:w-[48px] shrink-0 text-xs").tooltip(
-                                        f"{row['note_count']} commentaire(s)")
+                                        note_texts)
                                 else:
                                     ui.element("div").classes("w-[40px] sm:w-[48px] shrink-0")
                     svg_host = ui.html(svg, sanitize=False).classes("plan-svg-host")

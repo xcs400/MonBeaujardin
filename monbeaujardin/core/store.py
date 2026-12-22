@@ -615,6 +615,8 @@ class Store:
                (SELECT group_concat(l.name, ', ') FROM planting_location pl
                   JOIN location l USING (location_id) WHERE pl.planting_id = pv.planting_id) AS emplacements,
                (SELECT COUNT(*) FROM planting_note pn WHERE pn.planting_id = pv.planting_id) AS note_count,
+               (SELECT group_concat(n.content, ' | ') FROM planting_note pn
+                  JOIN note n USING (note_id) WHERE pn.planting_id = pv.planting_id) AS note_texts,
                (SELECT COALESCE(t.completed_date, t.assigned_date) FROM planting_task ptr
                   JOIN task t USING (task_id)
                   WHERE ptr.planting_id = pv.planting_id AND t.task_type_id = 27

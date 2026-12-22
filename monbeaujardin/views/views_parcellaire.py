@@ -14,6 +14,7 @@ from monbeaujardin.logic import parcel_logic
 from monbeaujardin.views.views_plan import open_series_dialog
 from monbeaujardin.logic import parcel_drag
 from monbeaujardin.core.store import DBGardenError
+from monbeaujardin.views import views_vue
 from monbeaujardin.views.ui_kit import confirm, fmt_date, fr_num, notify_error, page_frame, require_db
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 
@@ -64,7 +65,7 @@ def render() -> None:
         }
 
         selected_tab = app.storage.user.get("parcellaire_tab", "Parcellaire")
-        if selected_tab not in ("Parcellaire", "Assolement"):
+        if selected_tab not in ("Parcellaire", "Assolement", "Vue"):
             selected_tab = "Parcellaire"
 
         def save_calendar_position() -> None:
@@ -76,7 +77,13 @@ def render() -> None:
         with ui.tabs(value=selected_tab).classes("hidden") as tabs:
             main_tab = ui.tab("Parcellaire")
             rotation_tab = ui.tab("Assolement")
-        initial_tab = main_tab if selected_tab == "Parcellaire" else rotation_tab
+            vue_tab = ui.tab("Vue").mark("vue-tab")
+        if selected_tab == "Parcellaire":
+            initial_tab = main_tab
+        elif selected_tab == "Assolement":
+            initial_tab = rotation_tab
+        else:
+            initial_tab = vue_tab
         with ui.tab_panels(tabs, value=initial_tab).classes("w-full"):
             with ui.tab_panel(main_tab):
                 @ui.refreshable
@@ -690,6 +697,9 @@ def render() -> None:
             view["picked"] = None
             ui.notify(message, type="positive")
             refresh_parcel_views()
+
+            with ui.tab_panel(vue_tab):
+                views_vue.render()
 
         ui.on("parcel_drop", on_drop)
         ui.add_body_html(parcel_drag.SCRIPT)

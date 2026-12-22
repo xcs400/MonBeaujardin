@@ -15,7 +15,7 @@ from nicegui import app, run, ui
 from monbeaujardin.core.store import DBGardenError
 from monbeaujardin.views.ui_kit import notify_error, page_frame, require_db
 from monbeaujardin.views import views_cumul
-from monbeaujardin.views import views_achat, views_vue
+from monbeaujardin.views import views_achat
 from monbeaujardin.views.views_cumul import XLSX, fixed
 
 COMPARE_COLUMNS = [
@@ -54,10 +54,6 @@ def render() -> None:
         with ui.row().classes("w-full items-center gap-3 no-print"):
             ui.label("Analyses").classes("text-2xl font-bold")
         box = ui.column().classes("w-full gap-2")
-        if app.storage.user.get("analysis_cumul_subtab") == "vue":
-            with box:
-                views_vue.render()
-            return
         if app.storage.user.get("analysis_cumul_subtab") == "achat":
             with box:
                 views_achat.render()

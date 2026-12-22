@@ -90,9 +90,8 @@ def test_stale_reserved_length_does_not_change_the_plants_drawn(db):
 
 
 async def test_vue_tab_draws_the_garden(user, db):
-    await user.open("/analyses")
-    user.find("Vue").click()
-    await user.open("/analyses")
+    await user.open("/parcellaire")
+    user.find(marker="vue-tab").click()
     await user.should_see("Un point = un plant")
 
 
@@ -104,9 +103,8 @@ def test_arrows_jump_between_changes():
 
 
 async def test_vue_shows_the_week(user, db):
-    await user.open("/analyses")
-    user.find("Vue").click()
-    await user.open("/analyses")
+    await user.open("/parcellaire")
+    user.find(marker="vue-tab").click()
     await user.should_see("Semaine ")
     assert views_vue.change_days(views_vue.appstate.STORE)
 

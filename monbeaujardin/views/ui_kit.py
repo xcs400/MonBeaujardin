@@ -15,7 +15,7 @@ APP_VERSION = "1.0"
 NAV = [  # clé, libellé, icône, route, raccourci
     ("plan", "Plan de culture", "view_timeline", "/plan", "1"),
     ("taches", "Calendrier des tâches", "task_alt", "/taches", "2"),
-    ("parcellaire", "Parcellaire", "grid_view", "/parcellaire", "3"),
+    ("parcellaire", "Assolement", "grid_view", "/parcellaire", "3"),
     ("recoltes", "Récoltes", "shopping_basket", "/recoltes", "4"),
     ("analyses", "Analyses", "insights", "/analyses", "5"),
 ]
@@ -28,15 +28,15 @@ NAV_TABS = {
                 ("calendrier", "Calendrier", "calendar_month"))),
     "parcellaire": ("parcellaire_tab", None, "Parcellaire",
                     (("Parcellaire", "Parcellaire", "grid_view"),
-                     ("Assolement", "Assolement", "yard"))),
+                     ("Assolement", "Historique", "yard"),
+                     ("vue", "Vue", "map"))),
     # Cumul et ses sous-pages sont directement dépliés sous « Analyses » (Prix du marché : Paramètres)
     "analyses": ("analysis_cumul_subtab", None, "cumul",
                  (("cumul", "Cumul", "summarize"),
                   ("financier", "Financier", "payments"),
                   ("rendement", "Rendement au m²", "square_foot"),
                   ("evolution", "Évolution", "trending_up"),
-                  ("vue", "Vue", "map"),
-                  ("achat", "Achat", "shopping_cart"))),
+                  ("achat", "Achat", "shopping_cart")))
 }
 
 CSS = """
