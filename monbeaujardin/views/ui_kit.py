@@ -30,7 +30,7 @@ NAV_TABS = {
     "parcellaire": ("parcellaire_tab", None, "Parcellaire",
                     (("Parcellaire", "Parcellaire", "grid_view"),
                      ("Assolement", "Historique", "yard"),
-                     ("vue", "Vue", "map"))),
+                     ("Vue", "Vue", "map"))),
     # Cumul et ses sous-pages sont directement dépliés sous « Analyses » (Prix du marché : Paramètres)
     "analyses": ("analysis_cumul_subtab", None, "cumul",
                  (("cumul", "Cumul", "summarize"),

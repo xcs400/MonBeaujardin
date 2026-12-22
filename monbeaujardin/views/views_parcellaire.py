@@ -629,6 +629,9 @@ def render() -> None:
 
                 rotation_content()
 
+            with ui.tab_panel(vue_tab):
+                views_vue.render()
+
         def refresh_parcel_views() -> None:
             parcel_content.refresh()
             rotation_content.refresh()
@@ -697,9 +700,6 @@ def render() -> None:
             view["picked"] = None
             ui.notify(message, type="positive")
             refresh_parcel_views()
-
-            with ui.tab_panel(vue_tab):
-                views_vue.render()
 
         ui.on("parcel_drop", on_drop)
         ui.add_body_html(parcel_drag.SCRIPT)
