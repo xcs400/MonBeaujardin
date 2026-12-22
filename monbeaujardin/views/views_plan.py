@@ -1160,6 +1160,7 @@ def render() -> None:
                                 f"height:{plan_logic.HEADER_HEIGHT}px"):
                             ui.label("Culture").classes("flex-1")
                             ui.label("Planche").classes("w-[64px] sm:w-[104px] shrink-0")
+                            ui.label("Comment").classes("w-[40px] sm:w-[48px] shrink-0")
                         for row in shown:
                             if row.get("separator"):
                                 ui.label(row["separator"]).classes(
@@ -1189,6 +1190,12 @@ def render() -> None:
                                 ui.label(beds).classes(
                                     "w-[64px] sm:w-[104px] shrink-0 truncate text-xs text-grey-8"
                                 ).tooltip(beds)
+                                if row.get("note_count"):
+                                    ui.icon("text_fields", color="primary").classes(
+                                        "w-[40px] sm:w-[48px] shrink-0 text-xs").tooltip(
+                                        f"{row['note_count']} commentaire(s)")
+                                else:
+                                    ui.element("div").classes("w-[40px] sm:w-[48px] shrink-0")
                     svg_host = ui.html(svg, sanitize=False).classes("plan-svg-host")
                     with ui.element("div").style(
                             f"position:absolute;left:0;top:{plan_logic.HEADER_HEIGHT}px;width:100%;"
