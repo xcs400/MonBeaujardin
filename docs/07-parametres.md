@@ -1,0 +1,181 @@
+# 7. Paramètres
+
+[Sommaire](index.md) · Précédent : [Analyses](06-analyses.md)
+
+La page **Paramètres** est organisée en 8 onglets (le dernier ouvert est mémorisé) :
+**Général**, **Familles, espèces, variétés**, **Tâches**, **Unités**, **Plan des parcelles**,
+**Prix du marché**, **Sauvegardes**, **User**.
+
+Le mot de passe (onglet User) est décrit dans [Démarrage](01-demarrage.md) ; le plan des
+parcelles dans [Assolement](04-assolement.md).
+
+## Général : base de données et réglages
+
+L'onglet **Général** gère la base de données et deux réglages :
+
+- **Base à utiliser** : une liste déroulante propose la base par défaut (`data/dbgarden.db`),
+  la base courante et les fichiers `.db`/`.sqlite`/`.sqlite3` du dossier des imports
+  (`imports/`). Seuls les fichiers qui ressemblent à une base DBGarden (tables `planting`,
+  `harvest`, `crop`, `family` présentes) y figurent. Choisir une base la rend active : le
+  chemin est mémorisé dans `config.json` et des corrections de données sont appliquées à
+  l'ouverture.
+- **Importer une base** : téléverse un fichier `.db`, `.sqlite` ou `.sqlite3` (100 Mo max) ;
+  il est posé dans le dossier des imports sous un nom dédoublonné, puis il suffit de le
+  sélectionner dans la liste.
+- **Copier la sélection dans `data/dbgarden.db`** : recopie la base choisie par-dessus la base
+  par défaut (écrasement) pour la remettre au centre du dépôt.
+- **Version du schéma** : affichée sous la liste (✓ si elle vaut 19, la version attendue).
+  Une base dont le schéma est différent passe automatiquement en **lecture seule par
+  sécurité**.
+- **Verrou lecture seule** : bloque toute écriture dans la base (saisie, modifications,
+  restauration) ; la lecture reste possible.
+- **Format des dates** : « Semaine (S41) » ou « Complète (31-12-2026) ».
+
+Ces réglages sont enregistrés dans `config.json` à la racine (conservé dans le volume Docker
+`dbgarden_data`).
+
+## Familles, espèces, variétés
+
+Trois panneaux liés : famille → espèce → variété (le détail de chaque fiche s'affiche à droite
+de la sélection).
+
+- **Filtre** : la case en haut de l'onglet ne garde que les familles, espèces et variétés
+  utilisées par au moins une série (toutes années confondues). Le choix est mémorisé.
+- **Variétés** : une variété peut être marquée « ★ par défaut », fusionnée dans une autre
+  variété (bouton de fusion), et recevoir une **image** (proposition automatique depuis le
+  dossier `illustrations_potager`, import de fichier ou téléchargement depuis une URL HTTPS
+  publique). Les propositions et les choix manuels sont stockés dans
+  `data/variety_images.json`, sans changement de base de données.
+- **Familles** : l'intervalle de rotation (en années) se règle sur chaque famille ; c'est lui
+  qui alimente les alertes de rotation de la page [Assolement](04-assolement.md).
+
+### Calendrier de référence
+
+Quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes de
+`data/calendrier_hortaplan.json` (étape, fenêtre de l'étape, fenêtre de récolte, « récolte
+tardive possible », variante). Les dates sont des jour-mois `JJ-MM` sans année ; « année
+suivante » reporte une date sur l'année d'après.
+
+- Sous chaque fenêtre, la **durée en jours** (bornes comprises) et les **semaines** de début
+  et de fin sont recalculées en direct (`du 01-03 (S9) au 31-03 (S14) · 31 jours` ; les numéros
+  de semaine sont ceux de l'année en cours).
+- Un **petit graphique** par ligne montre les périodes en barres grises sur 12 colonnes (une
+  par mois) ; une fenêtre qui passe le 31 décembre est dessinée en deux morceaux.
+- Rien n'est écrit avant « Enregistrer » ; tout est validé d'abord, et le fichier garde la
+  même mise en forme (pas de diff parasite). « Ajouter une ligne » permet aussi de créer le
+  calendrier d'une espèce qui n'en a pas.
+- **Séries existantes** : sous le calendrier, en consultation, les dates réelles des séries de
+  cette espèce (semis, repiquage, plantation, début et fin de récolte), pour les comparer à la
+  théorie.
+
+Le calendrier de référence n'est pas dans la base DBGarden : il suit le fichier JSON. Sous
+Docker, il est copié dans le volume (`/data/calendrier_hortaplan.json`, variable
+`DBGARDEN_HORTAPLAN`) au premier démarrage et n'est plus écrasé ensuite, ce qui garde vos
+modifications d'une mise à jour à l'autre.
+
+L'aide « calendrier de référence » du [formulaire de série](02-plan-de-culture.md) affiche
+ces mêmes informations et permet d'appliquer une ligne à une série.
+
+## Tâches
+
+Types de tâches et méthodes : deux listes de référence éditables (le type pilote les en-têtes
+et icônes de la page [Calendrier des tâches](03-calendrier-des-taches.md)).
+
+## Unités
+
+Unités éditables avec taux de conversion (ex. `1 = 0,3 kg`). Les analyses reconnaissent les
+unités « g » et « kg ».
+
+## Plan des parcelles
+
+Voir [Assolement → Plan des parcelles](04-assolement.md).
+
+## Prix du marché (RNM FranceAgriMer)
+
+L'onglet compare les prix de vente saisis dans DBGarden (champ « prix moyen » des plantations)
+aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>). On associe chaque
+culture à son produit RNM (code `M3027` ou nom), puis « Récupérer les prix en direct » lit les
+pages, une par culture, avec une barre de progression.
+
+- Résultat : prix de référence (médiane des variantes bio vendues au kg, au stade choisi :
+  expédition, grossistes…), écart en € et en %, et une suggestion selon l'écart toléré. Le
+  détail par légume permet d'exclure des variantes, d'afficher le conventionnel et de charger
+  l'historique sur 12 mois.
+- Les pages lues sont gardées 6 h dans `.rnm_cache` à la racine (ignoré par Git) ; à
+  l'ouverture de la page, les prix encore frais s'affichent sans accès au site.
+- La correspondance est enregistrée dans `data/rnm_mapping.json` (variable `DBGARDEN_RNM_MAP`
+  pour la déplacer). Elle ne perd plus les cultures qui n'ont plus de prix.
+- Le site n'a pas d'API : si son HTML change, `monbeaujardin/logic/rnm.py` (`parse_prices`) est
+  le seul endroit à adapter.
+- Les prix exprimés en pièce ou en botte ne sont pas comparés (seulement les prix au kg).
+
+**Modifier un prix** : clique sur une ligne du tableau de comparaison. Le dialogue montre le
+prix actuel et celui du marché ; « Appliquer le prix du marché » le recopie dans le champ,
+qu'on peut aussi saisir librement. On choisit d'appliquer le prix à **toutes les séries** de
+la variété ou à celles d'**une année** (année de la date de plantation). Le prix est
+enregistré dans le champ « Prix moyen » de chaque série (il n'existe pas de prix par variété
+dans la base), reconverti dans l'unité de la série : avec l'option « par unité de la
+plantation », un prix en g vaut le prix au kg ÷ 1000. Seules les séries vendues au kg ou au g
+sont concernées. Une sauvegarde de la base est faite avant la première écriture.
+
+## Sauvegardes
+
+Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde complète**
+(base + fichiers, manuelle).
+
+### Sauvegardes de la base seule
+
+- Une copie de la base (copie cohérente via l'API SQLite) est faite **automatiquement avant la
+  première écriture de chaque session** — chaque session de travail commence donc par une
+  sauvegarde. Le bouton **« Sauvegarder maintenant »** en crée une à la demande.
+- Les fichiers sont posés dans le dossier `backups/` (variable `DBGARDEN_BACKUP_DIR`) sous la
+  forme `<base>-AAAAMMJJ-HHMMSS-<marque>.db` (marque `avant-ecriture` ou `manuelle`).
+  **Les 15 plus récentes sont conservées** ; les anciennes sont supprimées.
+- La liste (date, nom, taille) offre un bouton de téléchargement pour chaque sauvegarde.
+
+### Sauvegarde complète
+
+**« Créer et télécharger la sauvegarde »** crée un seul zip qui contient la base de données
+**et** tout ce qui vit en dehors d'elle :
+
+| Contenu | Fichiers |
+|---|---|
+| Base de données (case « Inclure la base de données ») | copie cohérente de la base |
+| Calendrier de référence | `calendrier_hortaplan.json` |
+| Correspondances | `variety_images.json` (images des variétés), `rnm_mapping.json` (prix du marché) |
+| Illustrations des variétés | le dossier `illustrations_potager/` |
+| Réglages d'affichage | format des dates, fournisseur |
+
+Le mot de passe, le secret de session et le chemin de la base ne sont **jamais** inclus : ils
+sont propres à chaque installation. Le zip est téléchargé et aussi gardé dans le dossier des
+sauvegardes sous la forme `sauvegarde-complete-AAAAMMJJ-HHMMSS.zip` (**les 5 plus récentes**,
+ainsi que les 5 dernières sauvegardes de sécurité, sont conservées).
+
+### Restaurer
+
+On restaure depuis la liste (icône de restauration) ou en téléversant un zip quelconque.
+L'application le vérifie d'abord, puis demande **quelles catégories** restaurer : on peut ne
+recharger que le calendrier et les illustrations sans toucher à la base. Un résumé liste ce
+qui a été restauré et les fichiers éventuellement ignorés.
+
+- **Vérification** (rien n'est écrit avant qu'elle passe) : le zip doit être lisible et
+  contenir un `manifest.json` signé MonBeaujardin (une sauvegarde d'une version plus récente
+  est refusée) ; chaque fichier est contrôlé par sa **taille et son empreinte SHA-256**,
+  seuls les noms attendus sont acceptés (aucun chemin ne peut sortir de son dossier), les JSON
+  doivent être lisibles et cohérents, les images reconnues, et le tout est limité à 5 000
+  fichiers / 600 Mo décompressé. Tout zip altéré, incomplet ou fabriqué est refusé avec le
+  motif en clair.
+- **Avant toute restauration**, l'état actuel est sauvegardé dans `avant-restauration-….zip` :
+  une restauration se défait. Si cette sauvegarde de sécurité échoue, rien n'est restauré.
+- Calendrier et correspondances : les fichiers sont remplacés (écriture atomique ; le
+  calendrier est rechargé immédiatement). Illustrations : ajoutées ou remplacées, **jamais
+  supprimées**. Réglages : appliqués.
+- Base de données (décochée par défaut, sauf s'il n'y en a aucune) : la copie restaurée est
+  posée dans le dossier des imports sous un nom du type
+  `<base>-restauree-AAAAMMJJ-HHMMSS.db`, vérifiée comme base DBGarden, puis devient la base
+  active ; la base précédente reste intacte sur le disque. Le verrou lecture seule désactive
+  la restauration.
+- Les zip téléversés puis abandonnés (fenêtre fermée, navigateur quitté) sont supprimés
+  automatiquement au bout d'une heure.
+
+Sous Docker, les zip vont dans `DBGARDEN_BACKUP_DIR` (le volume `/data`).

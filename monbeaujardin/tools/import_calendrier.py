@@ -17,7 +17,7 @@ Les 3 séries 2026 déjà en base sont MISES À JOUR (dates réelles, tâches fa
 Usage (depuis la racine du dépôt) :
     python -m monbeaujardin.tools.import_calendrier fichier.xlsx --db data/dbgarden.db                 # simulation (copie jetable)
     python -m monbeaujardin.tools.import_calendrier fichier.xlsx --db data/dbgarden.db --apply         # écrit dans la base (sauvegarde auto)
-    python -m monbeaujardin.tools.import_calendrier fichier.xlsx --db data/dbgarden.db --report docs/IMPORT_CALENDRIER_2026.md
+    python -m monbeaujardin.tools.import_calendrier fichier.xlsx --db data/dbgarden.db --report docs/rapport_import.md
 """
 from __future__ import annotations
 

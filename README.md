@@ -11,6 +11,8 @@ Ce logiciel est inspiré de 'Grop' https://qrop.frama.io/ , et d'un moindre mesu
 L'interface UI est votre browser (PC ou mobile).
 La base de donnée est sqlite.
 
+L'application s'affiche sous le nom **« 🥕 MonBeauJardin — saisie et suivi »** (version 1.0).
+
 ---
 
 # Partie 1 — Installation
@@ -162,7 +164,7 @@ legacy/                   anciennes applications Streamlit (app.py, dbvue.py)
 tests/                    tests pytest, conftest.py, rnm_fixtures.py et tests/data/ (base de test figée)
 scripts/                  install.sh, lancer.sh, lancer_saisie.bat
 docker/                   docker-entrypoint.sh
-docs/                     documents de conception (plan de culture, parcellaire, calendrier des tâches…)
+docs/                     documentation utilisateur par module (sommaire : docs/index.md)
 Dockerfile, docker-compose.yml
 ```
 
@@ -179,6 +181,12 @@ l'application ou définissez son chemin dans les paramètres.
 
 # Partie 2 — Notice : prise en main et description des fonctions
 
+> 📖 **Documentation utilisateur complète** : chaque module est détaillé dans
+> [`docs/`](docs/index.md) — [Démarrage](docs/01-demarrage.md),
+> [Plan de culture](docs/02-plan-de-culture.md), [Calendrier des tâches](docs/03-calendrier-des-taches.md),
+> [Assolement](docs/04-assolement.md), [Récoltes](docs/05-recoltes.md), [Analyses](docs/06-analyses.md),
+> [Paramètres](docs/07-parametres.md). Cette partie du README en est le résumé.
+
 ## Démarrage, mot de passe
 
 - L'application est **mono-utilisateur** : il n'y a pas de nom d'utilisateur, seulement un mot de
@@ -190,7 +198,22 @@ l'application ou définissez son chemin dans les paramètres.
 - La case **« Protéger l'application par un mot de passe »** (même onglet) permet de le désactiver :
   l'application démarre alors directement, sans page de connexion. Pour la réactiver il faut qu'un
   mot de passe existe.
-- Au lancement (adresse `/`), l'application s'ouvre sur la **liste des tâches**.
+- Au lancement (adresse `/`), l'application s'ouvre sur le **Calendrier des tâches** (onglet « Liste »).
+
+## Menu et navigation
+
+Le menu latéral comporte cinq pages (raccourcis clavier 1–5) plus le bouton **Paramètres**. Certaines
+pages ont des sous-onglets, affichés directement dans le menu :
+
+| Page | Sous-onglets |
+|---|---|
+| **Plan de culture** (raccourci 1) | **Série** (calendrier annuel), **Tableur**, **Achat** (liste des courses) |
+| **Calendrier des tâches** (raccourci 2) | **Liste**, **Calendrier** |
+| **Assolement** (raccourci 3) | **Parcellaire**, **Assolement** (historique), **Vue** |
+| **Récoltes** (raccourci 4) | liste de la saison, ajout (multi-séries) et édition |
+| **Analyses** (raccourci 5) | **Cumul**, **Financier**, **Rendement au m²**, **Évolution** |
+
+L'onglet ouvert dans chaque page est mémorisé pour la session.
 
 ## Paramètres : vue d'ensemble
 
@@ -248,9 +271,11 @@ et tous les champs de saisie utilisent le même composant `DateInput` (`monbeauj
 
 ## Plan de culture
 
-La page **Plan de culture** présente les séries sur un calendrier annuel, avec leurs périodes de
-pépinière, de croissance et de récolte. Elle permet de créer, modifier, dupliquer ou supprimer une
-série et d'ajouter des notes.
+La page **Plan de culture** présente les séries sur un calendrier annuel (sous-onglet **Série**),
+avec leurs périodes de pépinière, de croissance et de récolte. Elle permet de créer, modifier,
+dupliquer ou supprimer une série et d'ajouter des notes. Le sous-onglet **Tableur** affiche les
+séries filtrées en tableau triable, exportable et éditable au clic ; le sous-onglet **Achat**
+est décrit plus bas.
 
 **Préremplissage d'une nouvelle série** : l'unité, le prix et le rendement reprennent la dernière
 série connue de la même variété (la plus récente ayant prix **et** rendement, sinon prix ou
@@ -305,14 +330,18 @@ Docker, il est copié dans le volume (`/data/calendrier_hortaplan.json`, variabl
 `DBGARDEN_HORTAPLAN`) au premier démarrage et n'est plus écrasé ensuite, ce qui garde vos
 modifications d'une mise à jour à l'autre.
 
-## Parcellaire et assolement
+## Assolement (page parcellaire)
 
-La page **Parcellaire** affiche l'arbre des emplacements, les séries de chaque saison, les séries
-restant à placer, ainsi que l'historique et les alertes de capacité et de rotation. Une série peut
-être répartie sur un groupe de planches ou sur les emplacements suivants. Le mode édition permet
-d'ajouter, modifier, déplacer, dupliquer et supprimer des emplacements. Les onglets **Occupation**
-et **Assolement** montrent respectivement le calendrier annuel et les cultures par planche et par
-année. Le schéma SQLite DBGarden n'est pas modifié.
+L'entrée **Assolement** du menu présente trois onglets :
+
+- **Parcellaire** : l'arbre des emplacements, les séries de chaque saison, les séries restant à
+  placer, ainsi que l'historique et les alertes de capacité et de rotation. Une série peut être
+  répartie sur un groupe de planches ou sur les emplacements suivants. Le mode édition permet
+  d'ajouter, modifier, déplacer, dupliquer et supprimer des emplacements.
+- **Assolement** : l'historique des cultures par planche et par année (rotations).
+- **Vue** : une vue visuelle des planches avec les séries en place.
+
+Le schéma SQLite DBGarden n'est pas modifié.
 
 ## Paramètres : plan des parcelles
 
@@ -334,22 +363,28 @@ un plan fige les années passées pour que les séries déjà faites ne changent
 - **Vue d'ensemble** : elle montre les planches et les allées de chaque parcelle dès l'ouverture
   (avant, les planches n'apparaissaient qu'après avoir modifié un terrain).
 
-## Cumul des récoltes
+## Récoltes
 
-La page **Récoltes** a deux onglets : **Saisie** (liste, ajout, modification) et **Cumul**.
+La page **Récoltes** (raccourci 4) gère la saisie : liste des récoltes de la saison, ajout
+(multi-séries) et modification.
+
+## Analyses : cumul des récoltes
+
+La page **Analyses** (raccourci 5) regroupe quatre sous-onglets : **Cumul**, **Financier**,
+**Rendement au m²** et **Évolution**.
 Le cumul reprend l'analyse de l'ancienne appli Streamlit (`legacy/app.py`) : totaux par famille
 botanique ou par culture avec sous-totaux, **chiffre d'affaires**, **rendement au m²** et
 **évolution** par mois ou par semaine. Les filtres (période, familles, cultures) et les options de
-calcul (prix par kg ou par unité de la plantation, allées dans la surface) sont dans l'onglet ;
+calcul (prix par kg ou par unité de la plantation, allées dans la surface) sont dans la page ;
 les totaux sont à droite, avec l'export Excel et CSV. Les unités différentes (kg, botte,
 pièce…) ne sont jamais additionnées. Le calcul est dans `monbeaujardin/logic/cumul.py` (testable
 sans interface) et s'appuie sur `monbeaujardin/core/dbgarden_db.py` ; la base est lue en lecture
 seule.
 
-## Analyses → Achat : la liste des courses
+## Plan de culture → Achat : la liste des courses
 
-L'entrée **Achat** du menu Analyses liste ce qu'il faut acheter pour une année, en trois tableaux
-regroupés par culture, variété et fournisseur :
+Le sous-onglet **Achat** de la page **Plan de culture** (raccourci 1) liste ce qu'il faut acheter
+pour une année, en trois tableaux regroupés par culture, variété et fournisseur :
 
 - **Plants à acheter** : séries « Plant acheté » (nombre de plants, à avoir à la plantation) ;
 - **Graines — semis direct** : séries « Semis direct » (plants × graines par trou, à semer sur la
