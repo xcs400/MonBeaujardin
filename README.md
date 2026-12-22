@@ -4,7 +4,6 @@ Application locale de suivi des récoltes et des paramètres du jardin, construi
 
 Ce logiciel est inspiré de 'Grop' https://qrop.frama.io/  , et d'un moindre mesure Brinjel (son evolution), mais s'adresse plutôt à des jardiniers qu'a des maraichés, donc certain modules sont supprimés.
 
-
 l'interface UI est votre browser (PC ou mobile).   
 la base de donnée est sqllite
 
