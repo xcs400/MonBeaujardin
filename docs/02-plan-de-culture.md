@@ -2,7 +2,6 @@
 
 [Sommaire](index.md) · Précédent : [Démarrage](01-demarrage.md) · Suivant : [Calendrier des tâches](03-calendrier-des-taches.md)
 
-![Page Plan de culture](images/02-plan.png)
 
 *[Vue complète de la page](images/02-plan-complet.png)*
 

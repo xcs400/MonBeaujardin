@@ -2,9 +2,6 @@
 
 [Sommaire](index.md) · Précédent : [Analyses](06-analyses.md)
 
-![Page Paramètres](images/07-parametres.png)
-
-*[Vue complète de la page](images/07-parametres-complet.png)*
 
 La page **Paramètres** est organisée en 8 onglets (le dernier ouvert est mémorisé) :
 **Général**, **Familles, espèces, variétés**, **Tâches**, **Unités**, **Plan des parcelles**,

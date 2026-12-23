@@ -2,7 +2,6 @@
 
 [Sommaire](index.md) · Précédent : [Plan de culture](02-plan-de-culture.md) · Suivant : [Assolement](04-assolement.md)
 
-![Page Calendrier des tâches](images/03-taches.png)
 
 *[Vue complète de la page](images/03-taches-complet.png)*
 
@@ -47,6 +46,15 @@ Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-p
 ## Onglet « Calendrier » (vue globale)
 
 ![Onglet Calendrier](images/03-taches-calendrier.png)
+
+## Captures d'écran du calendrier
+
+![Calendrier - Semaine 1](images/03-calendrier-semaine.png)
+![Calendrier - Semaine 2](images/03-calendrier-semaine-1.png)
+![Calendrier - Semaine 3](images/03-calendrier-semaine-2.png)
+![Calendrier - Semaine 4](images/03-calendrier-semaine-3.png)
+
+*Ces captures montrent la vue Semaine du calendrier des tâches sur différentes périodes.*
 
 - Vues **Semaine** (7 jours ; empilés en portrait), **Mois** (grille de semaines complètes) et
   **Année**, navigation ‹ › et « Aujourd'hui ».

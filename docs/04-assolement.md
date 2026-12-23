@@ -2,7 +2,6 @@
 
 [Sommaire](index.md) · Précédent : [Calendrier des tâches](03-calendrier-des-taches.md) · Suivant : [Récoltes](05-recoltes.md)
 
-![Page Assolement (parcellaire)](images/04-parcellaire.png)
 
 *[Vue complète de la page](images/04-parcellaire-complet.png)*
 

@@ -344,6 +344,111 @@ def render() -> None:
                     def keep(name: str) -> set[int] | None:       # relu à chaque affichage : séries à jour
                         return store.used_refs()[name] if only_used.value else None
 
+                    # Bouton d'export Excel des familles, espèces et variétés
+                    def export_refs_excel() -> None:
+                        """Exporte toutes les familles, espèces (cultures) et variétés vers un fichier Excel (feuille unique)."""
+                        import sqlite3
+                        from openpyxl import Workbook
+                        from openpyxl.styles import Font, PatternFill
+                        from openpyxl.utils import get_column_letter
+                        from io import BytesIO
+
+                        # Connexion à la base de données (utiliser le store déjà disponible)
+                        from monbeaujardin.core import appstate
+                        db_path = appstate.STORE.path or str(DATA_DIR / "dbgarden.db")
+                        conn = sqlite3.connect(db_path)
+                        cursor = conn.cursor()
+
+                        # Récupérer toutes les familles (colonnes : family_id, family, interval, color)
+                        cursor.execute('SELECT family_id, family, interval, color FROM family ORDER BY family_id')
+                        families = cursor.fetchall()
+
+                        # Récupérer toutes les cultures (espèces) (colonnes : crop_id, crop, color, family_id)
+                        cursor.execute('SELECT crop_id, crop, color, family_id FROM crop ORDER BY crop')
+                        crops = cursor.fetchall()
+
+                        # Récupérer toutes les variétés (colonnes : variety_id, variety, is_default, crop_id)
+                        cursor.execute('''
+                            SELECT v.variety_id, v.variety, v.is_default, v.crop_id
+                            FROM variety v
+                            ORDER BY v.crop_id, v.variety
+                        ''')
+                        varieties = cursor.fetchall()
+
+                        conn.close()
+
+                        # Créer le classeur Excel avec une seule feuille
+                        wb = Workbook()
+                        ws = wb.active
+                        ws.title = "Referentiels"
+
+                        # En-têtes : Famille | Espèce | Variété | ID Famille | ID Espèce | Par défaut
+                        headers = ["Famille", "Espèce", "Variété", "ID Famille", "ID Espèce", "Par défaut"]
+                        ws.append(headers)
+                        for cell in ws[1]:
+                            cell.font = Font(bold=True)
+                            cell.fill = PatternFill("solid", fgColor="C9DDB8")
+
+                        # Construire les données : pour chaque variété, trouver sa famille et son espèce
+                        # Les familles sont mappées par family_id, les crops par crop_id
+                        family_map = {f[0]: f[1] for f in families}  # family_id -> family name
+                        crop_map = {c[0]: c[1] for c in crops}  # crop_id -> crop name
+
+                        # Pour chaque variété, trouver la famille et l'espèce correspondantes
+                        for v in varieties:
+                            # v[0]=variety_id, v[1]=variety name, v[2]=is_default, v[3]=crop_id
+                            variety_name = v[1] if len(v) > 1 else ""
+                            crop_id = v[3] if len(v) > 3 else None
+                            is_default = "Oui" if v[2] else "Non"
+
+                            # Trouver l'espèce (crop) à partir du crop_id de la variété
+                            species_name = crop_map.get(crop_id, "") if crop_id is not None else ""
+                            species_id = crop_id if crop_id is not None else ""
+
+                            # Trouver la famille à partir de la famille_id de l'espèce
+                            # Il faut trouver quelle famille appartient à cette espèce
+                            family_name = ""
+                            family_id = ""
+                            if crop_id is not None:
+                                # Chercher dans les crops la famille de cet crop_id
+                                for c in crops:
+                                    if c[0] == crop_id:
+                                        family_id = c[3] if len(c) > 3 else ""
+                                        # Chercher le nom de la famille
+                                        for f in families:
+                                            if f[0] == family_id:
+                                                family_name = f[1]
+                                                break
+                                        break
+
+                            # Ligne : Famille | Espèce | Variété | ID Famille | ID Espèce | Par défaut
+                            ws.append([family_name, species_name, variety_name, family_id, species_id, is_default])
+
+                        # AjusterLargeurs colonnes
+                        for i, col in enumerate(ws.columns, start=1):
+                            w = max(len(str(c.value)) if c.value is not None else 0 for c in col)
+                            ws.column_dimensions[get_column_letter(i)].width = min(max(w + 2, 10), 50)
+
+                        # Enregistrer le fichier temporairement (ui.download nécessite un chemin de fichier)
+                        import tempfile
+                        import os
+                        with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
+                            tmp_path = tmp.name
+                            wb.save(tmp)
+
+                        # Télécharger le fichier
+                        fname = "referentiels_dbgarden.xlsx"
+                        ui.download(tmp_path, fname, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+                        # Nettoyer le fichier temporaire
+                        os.unlink(tmp_path)
+
+                    ui.button(
+                        "Exporter vers Excel (toutes familles, espèces, variétés)",
+                        icon="download",
+                        on_click=export_refs_excel
+                    ).props("color=primary").tooltip("Génère un fichier Excel feuille unique : Referentiels")
+
                     panels = _hierarchy(["family", "crop", "variety"],
                                         ["", "Sélectionne une famille.", "Sélectionne une espèce."], keep)
                     calendar, images = hortaplan_tab(), variety_images_tab()
