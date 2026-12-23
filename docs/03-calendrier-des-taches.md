@@ -45,14 +45,13 @@ Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-p
 
 ## Onglet « Calendrier » (vue globale)
 
-![Onglet Calendrier](images/03-taches-calendrier.png)
+![Onglet Calendrier semaine](images/03-taches-calendrier.png)
+![Onglet Calendrier mois](images/tache-mois.png)
+![Onglet Calendrier annuel](images/tache-an.png)
 
 ## Captures d'écran du calendrier
 
-![Calendrier - Semaine 1](images/03-calendrier-semaine.png)
-![Calendrier - Semaine 2](images/03-calendrier-semaine-1.png)
-![Calendrier - Semaine 3](images/03-calendrier-semaine-2.png)
-![Calendrier - Semaine 4](images/03-calendrier-semaine-3.png)
+![Calendrier - Semaine ](images/03-calendrier-semaine.png)
 
 *Ces captures montrent la vue Semaine du calendrier des tâches sur différentes périodes.*
 
