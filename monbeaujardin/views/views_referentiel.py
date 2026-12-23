@@ -93,6 +93,7 @@ def panel(only_used, calendar_tab, images_tab, ref_panel) -> None:
                         "interval": family["interval"] or "",
                         "calendar": len(data.get("cultures", {}).get(name, [])) or "",
                         "semis": len(semis) or "", "distances": first.get("distances_cm", ""),
+                        "pmg_g": first.get("pmg_g", ""),
                         "plants": " – ".join(f"{v:g}" for v in plants.values() if v is not None)})
         return rows
 
@@ -112,9 +113,9 @@ def panel(only_used, calendar_tab, images_tab, ref_panel) -> None:
             rows = all_rows()
             columns = [{"headerName": label, "field": key, "width": width} for key, label, width in (
                 ("family", "Famille", 160), ("crop", "Espèce", 160), ("variety", "Variété", 200),
-                ("default", "Défaut", 90), ("interval", "Rotation (ans)", 110),
-                ("calendar", "Lignes calendrier", 120), ("semis", "Fiches semis", 110),
-                ("distances", "Distances (cm)", 160), ("plants", "Plants/m²", 120))]
+                ("interval", "Rotation (ans)", 110),
+                ("distances", "Distances (cm)", 160), ("plants", "Plants/m²", 120),
+                ("pmg_g", "PMG(g)", 120))]
             grid = ui.aggrid({"columnDefs": columns, "rowData": rows,
                               "defaultColDef": {"sortable": True, "filter": True, "floatingFilter": True,
                                                 "resizable": True}}).classes("w-full").style("height: 45vh")
