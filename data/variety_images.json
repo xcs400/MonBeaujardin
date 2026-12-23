@@ -92,6 +92,12 @@
     },
     {
       "espece": "Brocoli",
+      "variete": "",
+      "image": "brocoli-inconnue-8d2b6de2.jpg",
+      "source": "automatique"
+    },
+    {
+      "espece": "Brocoli",
       "variete": "Inconnue",
       "image": "brocoli-inconnue-c74850de.jpg",
       "source": "User"

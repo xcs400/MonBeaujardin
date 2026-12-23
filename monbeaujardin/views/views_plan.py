@@ -302,6 +302,19 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-bold")
                 if variety:
                     ui.label(f"Variété : {variety}").classes("text-sm text-grey-7")
+            ui.space()
+
+            def edit_reference(crop=crop) -> None:
+                """Ouvre Paramètres → Familles, espèces, variétés (filtré sur l'espèce) dans un nouvel onglet."""
+                app.storage.user["settings_tab"] = "Familles, espèces, variétés"
+                app.storage.user["refs_filter_espece"] = crop
+                ui.run_javascript('window.open("/parametres", "_blank")')
+
+            ui.button("modifier les données de réference dans nouvel onglet",
+                      icon="open_in_new", on_click=edit_reference).props(
+                "flat no-caps dense color=primary").classes("text-caption").tooltip(
+                "Ouvre Paramètres → Familles, espèces, variétés, tableau filtré sur cette espèce"
+            ).mark("calendar-edit-reference")
         ui.separator().props("flat")
         groups = hortaplan.decode(crop)
         if not groups:
@@ -522,6 +535,7 @@ def open_series_dialog(store, planting_id: int | None,
                 variety=variety_options.get(variety_select.value, ""))).props(
                 "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
                 "series-calendar-help")
+            ui.label("(voir données de réference)").classes("text-xs text-grey-7")
         # Chaque champ calculé (vert) est placé sous la saisie qui règle sa date, sur PC.
         # Sur mobile les cellules sont « transparentes » (contents) : saisies puis champs verts, comme avant.
         cell_cls = "contents md:flex md:flex-col md:gap-1"

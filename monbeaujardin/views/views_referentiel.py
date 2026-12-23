@@ -53,9 +53,10 @@ def number(text):
 
 
 # ---- vue ----------------------------------------------------------------
-def panel(only_used, calendar_tab, images_tab, ref_panel) -> None:
+def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = "") -> None:
     root = ui.column().classes("w-full gap-3")
     state = {"row": None}
+    pending = {"espece": species_filter}       # filtre initial : appliqué une seule fois, au premier affichage
 
     class Actions(ref_panel):
         """Formulaires, fusion et suppression de RefPanel, sans la liste."""
@@ -116,9 +117,14 @@ def panel(only_used, calendar_tab, images_tab, ref_panel) -> None:
                 ("interval", "Rotation (ans)", 110),
                 ("distances", "Distances (cm)", 160), ("plants", "Plants/m²", 120),
                 ("pmg_g", "PMG(g)", 120))]
-            grid = ui.aggrid({"columnDefs": columns, "rowData": rows,
-                              "defaultColDef": {"sortable": True, "filter": True, "floatingFilter": True,
-                                                "resizable": True}}).classes("w-full").style("height: 45vh")
+            options = {"columnDefs": columns, "rowData": rows,
+                       "defaultColDef": {"sortable": True, "filter": True, "floatingFilter": True,
+                                         "resizable": True}}
+            espece = pending.pop("espece", "")
+            if espece:
+                options["initialState"] = {"filter": {"filterModel": {"crop": {
+                    "filterType": "text", "type": "contains", "filter": espece}}}}
+            grid = ui.aggrid(options).classes("w-full").style("height: 45vh")
             editor = ui.column().classes("w-full gap-2")
 
             def show(row) -> None:

@@ -475,7 +475,8 @@ def render() -> None:
                         on_click=export_refs_excel
                     ).props("color=primary").tooltip("Génère un fichier Excel feuille unique : Referentiels")
 
-                    views_referentiel.panel(only_used, hortaplan_tab, variety_images_tab, RefPanel)
+                    views_referentiel.panel(only_used, hortaplan_tab, variety_images_tab, RefPanel,
+                                            species_filter=app.storage.user.pop("refs_filter_espece", None))
                 else:
                     ui.label("Choisis d'abord une base (onglet Général).")
             with ui.tab_panel(t_task):
