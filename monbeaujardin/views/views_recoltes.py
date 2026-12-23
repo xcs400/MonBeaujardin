@@ -151,17 +151,40 @@ def render() -> None:
                                           ).props("outlined dense inputmode=decimal autofocus")
                         preview = ui.label().classes("text-sm text-grey-8 whitespace-pre-line")
                     with ui.column().classes("grow gap-2 min-w-0"):
-                        with ui.row().classes("w-full items-center gap-3"):
-                            ui.label("Séries").classes("text-lg font-medium")
-                            search_in = ui.input(placeholder="Filtrer…").props(
-                                "dense outlined clearable").classes("grow")
-                            active_cb = ui.checkbox("En cours", value=not editing)
-                        crop_note = ui.row().classes("items-center gap-2")
-                        table = ui.table(columns=SERIES_COLUMNS, rows=[], row_key="planting_id",
-                                         selection="single" if editing else "multiple"
-                                         ).props("flat bordered dense").classes("w-full")
-                        table.add_slot("body-cell-serie", SERIE_CELL)
-                        table.style("max-height: 340px; overflow:auto")
+                        if editing:
+                            # édition : la série est celle de la récolte cliquée — pas de filtre ni sélection
+                            ui.label("Série récoltée").classes("text-lg font-medium")
+                            series = store.get_series(h["planting_id"]) or {}
+                            with ui.card().props("flat bordered").classes("w-full p-3 gap-1"):
+                                image = _image_urls([series]).get(
+                                    (series.get("crop") or "", series.get("variety") or ""))
+                                with ui.row().classes("items-center gap-3 no-wrap"):
+                                    if image:
+                                        ui.image(image).classes("w-10 h-10 object-contain shrink-0")
+                                    with ui.column().classes("gap-0"):
+                                        ui.label(serie_label(series)).classes("font-medium")
+                                        if series.get("emplacements"):
+                                            ui.label(f"Emplacements : {series['emplacements']}"
+                                                     ).classes("text-sm text-grey-7")
+                                beg, end = series.get("beg_harvest_date"), series.get("end_harvest_date")
+                                if beg:
+                                    ui.label(f"Récolte prévue : {fmt_date(beg)} → {fmt_date(end)}"
+                                             ).classes("text-sm text-grey-7")
+                                ui.label(f"Unité : {series.get('unit') or '—'}").classes(
+                                    "text-sm text-grey-7")
+                        else:
+                            # ajout : filtre et sélection des séries (inchangés)
+                            with ui.row().classes("w-full items-center gap-3"):
+                                ui.label("Séries").classes("text-lg font-medium")
+                                search_in = ui.input(placeholder="Filtrer…").props(
+                                    "dense outlined clearable").classes("grow")
+                                active_cb = ui.checkbox("En cours", value=True)
+                            crop_note = ui.row().classes("items-center gap-2")
+                            table = ui.table(columns=SERIES_COLUMNS, rows=[], row_key="planting_id",
+                                             selection="multiple"
+                                             ).props("flat bordered dense").classes("w-full")
+                            table.add_slot("body-cell-serie", SERIE_CELL)
+                            table.style("max-height: 340px; overflow:auto")
                 with ui.row().classes("w-full justify-between"):
                     del_btn = ui.button("Supprimer", icon="delete",
                                         on_click=lambda: confirm(
@@ -178,6 +201,8 @@ def render() -> None:
                 return [r for r in table.rows if r["planting_id"] in st["selected"]]
 
             def current_unit_ok() -> tuple[bool, str]:
+                if editing:
+                    return True, h["unit"] or ""
                 units = {r["unit"] for r in selected_rows()}
                 return len(units) <= 1, next(iter(units), "")
 
@@ -272,10 +297,13 @@ def render() -> None:
                 ui.notify("Récolte supprimée.", type="positive")
                 content.refresh()
 
-            table.on_select(on_select)
-            search_in.on_value_change(lambda: reload())
-            active_cb.on_value_change(lambda: reload())
-            date_in.on_value_change(lambda: reload() if active_cb.value else None)
             qty_in.on_value_change(update_preview)
-            reload()
+            if editing:                    # pas de liste de séries : seul l'aperçu suit la saisie
+                update_preview()
+            else:
+                table.on_select(on_select)
+                search_in.on_value_change(lambda: reload())
+                active_cb.on_value_change(lambda: reload())
+                date_in.on_value_change(lambda: reload() if active_cb.value else None)
+                reload()
             dlg.open()
