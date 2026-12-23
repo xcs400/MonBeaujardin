@@ -392,6 +392,55 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 "w-full").mark("calendar-semis-table")
             if note := hortaplan.semis_source_note():
                 ui.label(f"Données de semis : {note}").classes("text-caption text-grey-7")
+
+        # --- Données de germination (bloc « germination » du JSON) ----------------
+        fiches_germ = hortaplan.germination_data(crop)
+        if fiches_germ:
+            ui.label("Données de germination").classes("text-lg font-bold mt-2")
+
+            def germ_rng(fiche: dict, key: str) -> str:
+                """« 10 » ou « 10–14 » pour une plage {min, max} (vide si absente)."""
+                value = fiche.get(key)
+                if not isinstance(value, dict):
+                    return ""
+                low, high = value.get("min"), value.get("max")
+                if low is None and high is None:
+                    return ""
+                if low == high:
+                    return f"{low:g}".replace(".", ",")
+                return f"{low:g}–{high:g}".replace(".", ",")
+
+            def germ_temp(fiche: dict) -> str:
+                """« 10 / 24 / 35 » pour {minimum, optimum, maximum} (vide si absente)."""
+                temps = fiche.get("temperature_germination_c")
+                if not isinstance(temps, dict):
+                    return ""
+                parts = []
+                for key in ("minimum", "optimum", "maximum"):
+                    value = temps.get(key)
+                    parts.append(f"{value:g}".replace(".", ",") if value is not None else "—")
+                return " / ".join(parts) if any(p != "—" for p in parts) else ""
+
+            germ_labels = (("source_nom", "Nom dans la source"), ("variante", "Variante"),
+                           ("germ_min", "Germination min. (%)"), ("temp", "Température (min/opt/max °C)"),
+                           ("jours", "Jours de germination"), ("longevite", "Longévité graines (ans)"),
+                           ("graines_g", "Graines par g"))
+            germ_rows = [{
+                "source_nom": f.get("nom_source", ""), "variante": f.get("variante", ""),
+                "germ_min": f.get("germination_minimale_pct", ""),
+                "temp": germ_temp(f), "jours": germ_rng(f, "jours_germination"),
+                "longevite": f.get("longevite_graines_annees", ""),
+                "graines_g": germ_rng(f, "graines_par_g"),
+            } for f in fiches_germ]
+            # colonnes toutes vides retirées : fiche compacte
+            germ_labels = tuple(pair for pair in germ_labels
+                                if any(row[pair[0]] for row in germ_rows))
+            columns = [{"name": n, "label": l, "field": n, "align": "left"} for n, l in germ_labels]
+            ui.table(columns=columns, rows=germ_rows, row_key="source_nom").props(
+                "dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
+                "w-full").mark("calendar-germination-table")
+            if note := hortaplan.germination_source_note():
+                ui.label(f"Données de germination : {note}").classes("text-caption text-grey-7")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
 

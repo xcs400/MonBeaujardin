@@ -7380,5 +7380,1279 @@
         "Pas de ligne tomate cerise au catalogue"
       ]
     }
+  },
+  "source_germination": {
+    "source": "Lindgren D.T., Browning S.J., Vegetable Garden Seed Storage and Germination Requirements, University of Nebraska-Lincoln Extension, publication G2090, 2011",
+    "url": "https://extensionpubs.unl.edu/publication/g2090/2011/pdf/view/g2090-2011.pdf",
+    "unites": "temperatures en degres Celsius uniquement (conversion depuis °F de la source) ; germination_minimale_pct : pourcentage minimal de germination (norme federale americaine) ; jours_germination : duree a temperature et humidite optimales ; graines_par_g et graines_par_once : nombres de graines ; longevite_graines_annees : conservation au frais et au sec",
+    "avertissement": "Valeurs indicatives ; la germination varie selon l'origine, l'age et les conditions de conservation des semences.",
+    "cultures_sans_donnees": [
+      "Ail",
+      "Ail des ours",
+      "Aneth",
+      "Artichaut",
+      "Basilic",
+      "Bourrache",
+      "Capucine",
+      "Cardon",
+      "Cassissier",
+      "Cerfeuil",
+      "Ciboule",
+      "Ciboulette",
+      "Coriandre",
+      "Cresson",
+      "Échalote",
+      "Estragon",
+      "Fenouil",
+      "Fève",
+      "Fraisier",
+      "Framboisier",
+      "Groseillier",
+      "Hysope",
+      "Lavande",
+      "Lentille",
+      "Livèche",
+      "Mâche",
+      "Marjolaine",
+      "Mélisse",
+      "Menthe",
+      "Mesclun",
+      "Mizuna",
+      "Mûre",
+      "Myrtillier",
+      "Origan",
+      "Oseille",
+      "Patate douce",
+      "Physalis",
+      "Pois chiche",
+      "Pomme de terre",
+      "Pourpier",
+      "Raifort",
+      "Rhubarbe",
+      "Romarin",
+      "Roquette",
+      "Sarriette",
+      "Sauge",
+      "Thym",
+      "Topinambour"
+    ]
+  },
+  "germination": {
+    "Asperge": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Asparagus",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 10,
+            "optimum": 24,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 10,
+            "max": 10
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 40,
+            "max": 40
+          },
+          "graines_par_once": {
+            "min": 1200,
+            "max": 1200
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Aubergine": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Eggplant",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 16,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 8
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 200,
+            "max": 200
+          },
+          "graines_par_once": {
+            "min": 6000,
+            "max": 6000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Betterave": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Beets",
+          "germination_minimale_pct": 65,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 55,
+            "max": 55
+          },
+          "graines_par_once": {
+            "min": 1600,
+            "max": 1600
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Blette": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Swiss Chard",
+          "germination_minimale_pct": 65,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 57,
+            "max": 57
+          },
+          "graines_par_once": {
+            "min": 1600,
+            "max": 1600
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Brocoli": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Broccoli",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 9000,
+            "max": 9000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Carotte": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Carrot",
+          "germination_minimale_pct": 55,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 820,
+            "max": 820
+          },
+          "graines_par_once": {
+            "min": 23000,
+            "max": 23000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chicorée": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Chicory",
+          "germination_minimale_pct": 65,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 900,
+            "max": 900
+          },
+          "graines_par_once": {
+            "min": 26000,
+            "max": 26000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chou de Bruxelles": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Brussels Sprouts",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 8500,
+            "max": 8500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chou pommé": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Cabbage",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 8500,
+            "max": 8500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chou-fleur": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Cauliflower",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 9000,
+            "max": 9000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chou-rave": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Kohlrabi",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 9000,
+            "max": 9000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Chou Kale": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Kale",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 320,
+            "max": 320
+          },
+          "graines_par_once": {
+            "min": 9000,
+            "max": 9000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Concombre": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Cucumber",
+          "germination_minimale_pct": 80,
+          "temperature_germination_c": {
+            "minimum": 16,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 2,
+            "max": 5
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 40,
+            "max": 40
+          },
+          "graines_par_once": {
+            "min": 1100,
+            "max": 1100
+          }
+        }
+      ],
+      "notes": [
+        "Vaut aussi pour la variante cornichon."
+      ]
+    },
+    "Courge": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Squash",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 18,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 4,
+            "max": 11
+          },
+          "graines_par_once": {
+            "min": 120,
+            "max": 400
+          }
+        }
+      ],
+      "notes": [
+        "La source distingue Squash et Pumpkin (courges d'hiver) ; valeurs Squash retenues."
+      ]
+    },
+    "Courgette": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Squash",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 18,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 4,
+            "max": 11
+          },
+          "graines_par_once": {
+            "min": 120,
+            "max": 400
+          }
+        }
+      ],
+      "notes": [
+        "Courgette = courge d'été, valeurs Squash."
+      ]
+    },
+    "Céleri": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "variante": "branche",
+          "nom_source": "Celery",
+          "germination_minimale_pct": 55,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 21,
+            "maximum": 30
+          },
+          "jours_germination": {
+            "min": 7,
+            "max": 7
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 2500,
+            "max": 2500
+          },
+          "graines_par_once": {
+            "min": 70000,
+            "max": 70000
+          }
+        },
+        {
+          "variante": "rave",
+          "nom_source": "Celeriac",
+          "germination_minimale_pct": 55,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 21,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 11,
+            "max": 11
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 2500,
+            "max": 2500
+          },
+          "graines_par_once": {
+            "min": 70000,
+            "max": 70000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Endive": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Endive",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 0,
+            "optimum": 24,
+            "maximum": 24
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 900,
+            "max": 900
+          },
+          "graines_par_once": {
+            "min": 26000,
+            "max": 26000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Haricot": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Bean, Snap",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 16,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 4,
+            "max": 4
+          },
+          "graines_par_once": {
+            "min": 100,
+            "max": 125
+          }
+        }
+      ],
+      "notes": [
+        "Haricot vert et à rames ; la fève n'est pas couverte par la source."
+      ]
+    },
+    "Laitue": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Lettuce",
+          "germination_minimale_pct": 80,
+          "temperature_germination_c": {
+            "minimum": 2,
+            "optimum": 24,
+            "maximum": 24
+          },
+          "jours_germination": {
+            "min": 2,
+            "max": 3
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 900,
+            "max": 900
+          },
+          "graines_par_once": {
+            "min": 25000,
+            "max": 25000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Maïs doux": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Sweet Corn",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 10,
+            "optimum": 30,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 3,
+            "max": 3
+          },
+          "longevite_graines_annees": 2,
+          "graines_par_g": {
+            "min": 4,
+            "max": 6
+          },
+          "graines_par_once": {
+            "min": 120,
+            "max": 180
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Melon": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Muskmelon",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 18,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 3,
+            "max": 4
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 45,
+            "max": 45
+          },
+          "graines_par_once": {
+            "min": 1300,
+            "max": 1300
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Navet": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Turnip",
+          "germination_minimale_pct": 80,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 27,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 3,
+            "max": 3
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 500,
+            "max": 500
+          },
+          "graines_par_once": {
+            "min": 1500,
+            "max": 1500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Oignon": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Onion",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 0,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 5
+          },
+          "longevite_graines_annees": 1,
+          "graines_par_g": {
+            "min": 300,
+            "max": 300
+          },
+          "graines_par_once": {
+            "min": 8500,
+            "max": 8500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Pak-choï": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Chinese Cabbage",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 650,
+            "max": 650
+          },
+          "graines_par_once": {
+            "min": 18000,
+            "max": 18000
+          }
+        }
+      ],
+      "notes": [
+        "Chou chinois, valeurs Chinese Cabbage."
+      ]
+    },
+    "Panais": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Parsnip",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 2,
+            "optimum": 18,
+            "maximum": 30
+          },
+          "jours_germination": {
+            "min": 14,
+            "max": 14
+          },
+          "longevite_graines_annees": 1,
+          "graines_par_g": {
+            "min": 430,
+            "max": 430
+          },
+          "graines_par_once": {
+            "min": 12000,
+            "max": 12000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Pastèque": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "variante": "avec pépins",
+          "nom_source": "Watermelon",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 21,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 5
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 10,
+            "max": 20
+          },
+          "graines_par_once": {
+            "min": 300,
+            "max": 600
+          }
+        },
+        {
+          "variante": "sans pépins",
+          "nom_source": "Watermelon (seedless)",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 30,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 6
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 10,
+            "max": 20
+          },
+          "graines_par_once": {
+            "min": 300,
+            "max": 600
+          }
+        }
+      ],
+      "notes": [
+        "La source donne deux jeux de valeurs (avec / sans pépins)."
+      ]
+    },
+    "Persil": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Parsley",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 24,
+            "maximum": 32
+          },
+          "jours_germination": {
+            "min": 13,
+            "max": 13
+          },
+          "longevite_graines_annees": 1,
+          "graines_par_g": {
+            "min": 660,
+            "max": 660
+          },
+          "graines_par_once": {
+            "min": 18500,
+            "max": 18500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Persil tubéreux": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Parsley",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 24,
+            "maximum": 32
+          },
+          "jours_germination": {
+            "min": 13,
+            "max": 13
+          },
+          "longevite_graines_annees": 1,
+          "graines_par_g": {
+            "min": 660,
+            "max": 660
+          },
+          "graines_par_once": {
+            "min": 18500,
+            "max": 18500
+          }
+        }
+      ],
+      "notes": [
+        "Même espèce que le persil, valeurs Parsley."
+      ]
+    },
+    "Piment": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Pepper",
+          "germination_minimale_pct": 55,
+          "temperature_germination_c": {
+            "minimum": 16,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 8,
+            "max": 8
+          },
+          "longevite_graines_annees": 2,
+          "graines_par_g": {
+            "min": 160,
+            "max": 160
+          },
+          "graines_par_once": {
+            "min": 4500,
+            "max": 4500
+          }
+        }
+      ],
+      "notes": [
+        "Capsicum ; valeurs Pepper (poivron)."
+      ]
+    },
+    "Poireau": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Leek",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 21,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 7,
+            "max": 7
+          },
+          "longevite_graines_annees": 6,
+          "graines_par_g": {
+            "min": 400,
+            "max": 400
+          },
+          "graines_par_once": {
+            "min": 11000,
+            "max": 11000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Pois": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Pea",
+          "germination_minimale_pct": 80,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 24,
+            "maximum": 30
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 3,
+            "max": 6
+          },
+          "graines_par_once": {
+            "min": 90,
+            "max": 175
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Poivron": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Pepper",
+          "germination_minimale_pct": 55,
+          "temperature_germination_c": {
+            "minimum": 16,
+            "optimum": 30,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 8,
+            "max": 8
+          },
+          "longevite_graines_annees": 2,
+          "graines_par_g": {
+            "min": 160,
+            "max": 160
+          },
+          "graines_par_once": {
+            "min": 4500,
+            "max": 4500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Pâtisson": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Squash",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 18,
+            "optimum": 35,
+            "maximum": 41
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 4,
+            "max": 11
+          },
+          "graines_par_once": {
+            "min": 120,
+            "max": 400
+          }
+        }
+      ],
+      "notes": [
+        "Courge d'été, valeurs Squash."
+      ]
+    },
+    "Radis noir": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Radish",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 90,
+            "max": 90
+          },
+          "graines_par_once": {
+            "min": 2500,
+            "max": 2500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Radis rose": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Radish",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 4,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 90,
+            "max": 90
+          },
+          "graines_par_once": {
+            "min": 2500,
+            "max": 2500
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Rutabaga": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Rutabaga",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 27,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 4,
+            "max": 4
+          },
+          "longevite_graines_annees": 4,
+          "graines_par_g": {
+            "min": 430,
+            "max": 430
+          },
+          "graines_par_once": {
+            "min": 12000,
+            "max": 12000
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Salsifis": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Salsify",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 21,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 1,
+          "graines_par_g": {
+            "min": 70,
+            "max": 70
+          },
+          "graines_par_once": {
+            "min": 1900,
+            "max": 1900
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Scarole": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_source": "Endive",
+          "germination_minimale_pct": 70,
+          "temperature_germination_c": {
+            "minimum": 0,
+            "optimum": 24,
+            "maximum": 24
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 5,
+          "graines_par_g": {
+            "min": 900,
+            "max": 900
+          },
+          "graines_par_once": {
+            "min": 26000,
+            "max": 26000
+          }
+        }
+      ],
+      "notes": [
+        "Scarole = endive à larges feuilles, valeurs Endive."
+      ]
+    },
+    "Tomate": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Tomato",
+          "germination_minimale_pct": 75,
+          "temperature_germination_c": {
+            "minimum": 10,
+            "optimum": 27,
+            "maximum": 35
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 250,
+            "max": 430
+          },
+          "graines_par_once": {
+            "min": 700,
+            "max": 1200
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Tétragone": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "New Zealand Spinach",
+          "germination_minimale_pct": 40,
+          "temperature_germination_c": {
+            "minimum": null,
+            "optimum": 21,
+            "maximum": null
+          },
+          "jours_germination": {
+            "min": 6,
+            "max": 6
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 12,
+            "max": 12
+          },
+          "graines_par_once": {
+            "min": 350,
+            "max": 350
+          }
+        }
+      ],
+      "notes": []
+    },
+    "Épinard": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_source": "Spinach",
+          "germination_minimale_pct": 60,
+          "temperature_germination_c": {
+            "minimum": 0,
+            "optimum": 21,
+            "maximum": 24
+          },
+          "jours_germination": {
+            "min": 5,
+            "max": 5
+          },
+          "longevite_graines_annees": 3,
+          "graines_par_g": {
+            "min": 100,
+            "max": 100
+          },
+          "graines_par_once": {
+            "min": 2800,
+            "max": 2800
+          }
+        }
+      ],
+      "notes": []
+    }
   }
 }

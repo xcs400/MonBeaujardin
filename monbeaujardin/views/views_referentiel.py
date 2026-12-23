@@ -38,7 +38,7 @@ def rename_crop(old: str, new: str) -> None:
     """Le JSON est indexé par nom d'espèce : il suit les renommages faits dans la base."""
     data = read_json()
     changed = False
-    for block in ("cultures", "semis"):
+    for block in ("cultures", "semis", "germination"):
         values = data.get(block, {})
         if old in values and new not in values:
             values[new] = values.pop(old)
@@ -165,7 +165,8 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
             return
         ui.label(f"{row['crop']} {('· ' + row['variety']) if row['variety'] else ''}").classes("text-lg font-medium")
         with ui.tabs().props("align=left") as tabs:
-            t_cal, t_semis, t_img = ui.tab("Calendrier"), ui.tab("Semis"), ui.tab("Image")
+            t_cal, t_semis, t_germ, t_img = (ui.tab("Calendrier"), ui.tab("Semis"),
+                                            ui.tab("Germination"), ui.tab("Image"))
         with ui.tab_panels(tabs, value=t_cal).classes("w-full bg-transparent"):
             with ui.tab_panel(t_cal):
                 select = calendar_tab()
@@ -173,6 +174,8 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
                     select(row["cid"])
             with ui.tab_panel(t_semis):
                 semis_editor(row["crop"])
+            with ui.tab_panel(t_germ):
+                germination_editor(row["crop"])
             with ui.tab_panel(t_img):
                 select = images_tab()
                 if select:
@@ -247,6 +250,113 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
         with ui.row():
             add = ui.button("Ajouter une fiche", icon="add", on_click=lambda: change()).props("flat")
             ok = ui.button("Enregistrer les semis", icon="save", on_click=save)
+            if not appstate.STORE.writable:
+                add.disable()
+                ok.disable()
+
+    def germination_editor(crop: str) -> None:
+        """Fiches de germination d'une espèce (bloc « germination » de calendrier_hortaplan.json) :
+        germination minimale, températures (min/opt/max), jours, longévité, graines par g et par once."""
+        data = read_json()
+        block = data.get("germination", {}).get(crop, {})
+        lines = [dict(x) for x in block.get("donnees", [])]
+        source = data.get("source_germination", {})
+        sans_donnees = source.get("cultures_sans_donnees") or []
+        box = ui.column().classes("w-full gap-2")
+        forms: list[dict] = []
+
+        def collect() -> list[dict]:
+            result = []
+            for form in forms:
+                line: dict = {}
+                for key in ("variante", "nom_source"):
+                    line[key] = str(form[key].value or "").strip()
+                for key in ("germination_minimale_pct", "longevite_graines_annees"):
+                    line[key] = form[key].value
+                temps = {end: form[end].value for end in ("minimum", "optimum", "maximum")}
+                line["temperature_germination_c"] = temps if any(v is not None for v in temps.values()) else None
+                for key in ("jours_germination", "graines_par_g", "graines_par_once"):
+                    low, high = (number(w.value) for w in form[key])
+                    line[key] = None if low is None and high is None else {"min": low, "max": high}
+                result.append({k: v for k, v in line.items() if v not in (None, "")})
+            return result
+
+        def draw() -> None:
+            box.clear()
+            forms.clear()
+            with box:
+                if not lines:
+                    ui.label("La source ne donne pas de données de germination pour cette espèce."
+                             if crop in sans_donnees
+                             else "Pas de fiche de germination pour cette espèce.").classes("text-grey-7 text-sm")
+                for index, line in enumerate(lines):
+                    form: dict = {}
+                    forms.append(form)
+                    with ui.card().props("flat bordered").classes("w-full p-2 gap-1"):
+                        with ui.row().classes("w-full items-end gap-2"):
+                            for key, label in (("variante", "Variante"), ("nom_source", "Nom dans la source")):
+                                form[key] = ui.input(label, value=str(line.get(key) or "")).props("outlined dense")
+                            for key, label in (("germination_minimale_pct", "Germination min. (%)"),
+                                               ("longevite_graines_annees", "Longévité graines (années)")):
+                                form[key] = ui.number(label, value=line.get(key), min=0).props("outlined dense")
+                            ui.space()
+                            ui.button(icon="delete", on_click=lambda i=index: change(i)).props(
+                                "flat round color=negative")
+                        with ui.row().classes("w-full items-end gap-4"):
+                            with ui.column().classes("gap-0"):
+                                ui.label("Température de germination (°C)").classes("text-xs text-grey-7")
+                                with ui.row().classes("gap-1"):
+                                    temps = line.get("temperature_germination_c") or {}
+                                    for end, caption in (("minimum", "min"), ("optimum", "opt."),
+                                                         ("maximum", "max")):
+                                        form[end] = ui.number(caption, value=temps.get(end)).props("outlined dense")
+                            for key, label in (("jours_germination", "Jours de germination"),
+                                               ("graines_par_g", "Graines par g"),
+                                               ("graines_par_once", "Graines par once")):
+                                current = line.get(key) or {}
+                                with ui.column().classes("gap-0"):
+                                    ui.label(label).classes("text-xs text-grey-7")
+                                    with ui.row().classes("gap-1"):
+                                        form[key] = [ui.input(end, value="" if current.get(end) is None
+                                                              else f"{current[end]:g}").props("outlined dense").classes("w-24")
+                                                     for end in ("min", "max")]
+                for note in block.get("notes") or []:
+                    ui.label(f"• {note}").classes("text-xs text-grey-7")
+
+        def change(index=None) -> None:
+            try:
+                lines[:] = collect()
+            except ValueError:
+                ui.notify("Valeur numérique invalide.", type="warning")
+                return
+            if index is None:
+                lines.append({})
+            else:
+                del lines[index]
+            draw()
+
+        def save() -> None:
+            try:
+                values = collect()
+                data = read_json()
+                germ = data.setdefault("germination", {})
+                if values:
+                    germ.setdefault(crop, {"correspondance": "directe"})["donnees"] = values
+                else:
+                    germ.pop(crop, None)
+                write_json(data)
+            except (OSError, ValueError) as exc:
+                notify_error(exc)
+                return
+            ui.notify("Données de germination enregistrées.", type="positive")
+            build()
+
+        if source.get("source"):
+            ui.label(f"Source : {source['source']}").classes("text-xs text-grey-7")
+        draw()
+        with ui.row():
+            add = ui.button("Ajouter une fiche", icon="add", on_click=lambda: change()).props("flat")
+            ok = ui.button("Enregistrer la germination", icon="save", on_click=save)
             if not appstate.STORE.writable:
                 add.disable()
                 ok.disable()
