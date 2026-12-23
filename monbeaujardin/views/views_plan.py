@@ -280,14 +280,29 @@ def section(icon: str, title: str) -> None:
         ui.label(title).classes("text-subtitle1 font-medium text-primary")
 
 
-def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None) -> None:
-    """Fenêtre d'aide : lignes du calendrier de référence de la culture, sous abri ou non.
+def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None,
+                  variety: str = "") -> None:
+    """Fenêtre d'aide : fiche de la culture — calendrier de référence + données de semis.
 
-    Avec ``on_use``, chaque ligne a un bouton « Utiliser » : la fenêtre se ferme et ``on_use(ligne, libellé)`` est
-    appelé pour appliquer cette ligne à la série en cours de saisie."""
+    Avec ``on_use``, chaque ligne du calendrier a un bouton « Utiliser » : la fenêtre se ferme et
+    ``on_use(ligne, libellé)`` est appelé pour appliquer cette ligne à la série en cours de saisie."""
     from monbeaujardin.logic import hortaplan
     with ui.dialog() as dialog, ui.card().classes("w-[min(1100px,96vw)] max-w-none gap-2"):
-        ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-bold")
+        # --- En-tête de fiche : illustration + culture · variété ----------------
+        image = None
+        try:
+            found = ImageCatalog().display_image(crop, variety)
+            image = f"/illustrations_potager/{quote(found)}" if found else None
+        except ImageMappingError:
+            image = None
+        with ui.row().classes("w-full items-center gap-3 no-wrap"):
+            if image:
+                ui.image(image).classes("w-16 h-16 object-contain shrink-0")
+            with ui.column().classes("gap-0"):
+                ui.label(f"Calendrier de référence — {crop}").classes("text-lg font-bold")
+                if variety:
+                    ui.label(f"Variété : {variety}").classes("text-sm text-grey-7")
+        ui.separator().props("flat")
         groups = hortaplan.decode(crop)
         if not groups:
             ui.label("Aucun calendrier de référence pour cette culture.").classes("text-grey-7")
@@ -325,6 +340,45 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                     on_use(line["row"], f"{group['name']} · {line['step']}")
                 table.on("use", use)
         ui.label(hortaplan.source_note()).classes("text-caption text-grey-7")
+
+        # --- Données de semis (bloc « semis » du JSON) --------------------------
+        fiches = hortaplan.semis_data(crop)
+        if fiches:
+            ui.label("Données de semis").classes("text-lg font-bold mt-2")
+
+            def rng(fiche: dict, key: str) -> str:
+                """« 0,8 » ou « 0,2–0,25 » pour une plage {min, max} (vide si absente)."""
+                value = fiche.get(key)
+                if not isinstance(value, dict):
+                    return ""
+                low, high = value.get("min"), value.get("max")
+                if low is None and high is None:
+                    return ""
+                if low == high:
+                    return f"{low:g}".replace(".", ",")
+                return f"{low:g}–{high:g}".replace(".", ",")
+
+            labels = (("catalogue", "Nom catalogue"), ("variante", "Variante"),
+                      ("pmg", "PMG (g)"), ("plants_g", "Plants par g"),
+                      ("direct", "Semis direct (g/m²)"), ("precision", "Précision (graines/m²)"),
+                      ("pepiniere", "Pépinière (g/m²)"), ("plants_m2", "Plants/m²"),
+                      ("distances", "Distances (cm)"), ("remarques", "Remarques"))
+            semis_rows = [{
+                "catalogue": f.get("nom_catalogue", ""), "variante": f.get("variante", ""),
+                "pmg": f.get("pmg_g", ""), "plants_g": f.get("plants_par_g", ""),
+                "direct": rng(f, "semis_direct_g_m2"), "precision": rng(f, "semis_precision_graines_m2"),
+                "pepiniere": rng(f, "pepiniere_g_m2"), "plants_m2": rng(f, "plants_m2"),
+                "distances": f.get("distances_cm", ""), "remarques": f.get("remarques", ""),
+            } for f in fiches]
+            # colonnes toutes vides retirées : fiche compacte
+            labels = tuple(pair for pair in labels
+                           if any(row[pair[0]] for row in semis_rows))
+            columns = [{"name": n, "label": l, "field": n, "align": "left"} for n, l in labels]
+            ui.table(columns=columns, rows=semis_rows, row_key="catalogue").props(
+                "dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
+                "w-full").mark("calendar-semis-table")
+            if note := hortaplan.semis_source_note():
+                ui.label(f"Données de semis : {note}").classes("text-caption text-grey-7")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
 
@@ -464,7 +518,8 @@ def open_series_dialog(store, planting_id: int | None,
             ui.icon("event", color="primary")
             ui.label("Calendrier").classes("text-subtitle1 font-medium text-primary")
             ui.button(icon="help_outline", on_click=lambda: show_calendar(
-                crop_options.get(crop_select.value, ""), use_reference_line)).props(
+                crop_options.get(crop_select.value, ""), use_reference_line,
+                variety=variety_options.get(variety_select.value, ""))).props(
                 "flat round dense color=grey-7").tooltip("Calendrier de référence de la culture").mark(
                 "series-calendar-help")
         # Chaque champ calculé (vert) est placé sous la saisie qui règle sa date, sur PC.

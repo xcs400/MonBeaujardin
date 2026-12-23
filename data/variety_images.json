@@ -74,6 +74,12 @@
     },
     {
       "espece": "Blette",
+      "variete": "",
+      "image": "blette.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Blette",
       "variete": "bright light",
       "image": "blette.png",
       "source": "automatique"

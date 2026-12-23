@@ -44,6 +44,20 @@ def lines_for(crop: str) -> list[dict]:
     return []
 
 
+def semis_data(crop: str) -> list[dict]:
+    """Fiches de semis du fichier pour une culture (clés normalisées comme lines_for)."""
+    wanted = normalize(crop)
+    for key, block in load().get("semis", {}).items():
+        if normalize(key) == wanted:
+            return block.get("donnees", [])
+    return []
+
+
+def semis_source_note() -> str:
+    """Source des données de semis (texte du bloc source_semis, vide si absent)."""
+    return load().get("source_semis", {}).get("source", "")
+
+
 def day_label(point: dict) -> str:
     day, month = (int(x) for x in point["jour_mois"].split("-"))
     text = f"{day} {MONTHS[month - 1]}"
