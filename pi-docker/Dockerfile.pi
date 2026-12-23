@@ -1,19 +1,24 @@
-
 FROM node:24-bookworm-slim
 
-# Chromium et ses dépendances
+# Ajout de Python 3 et dépendances système pour Chromium
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium \
     git \
     bash \
     ripgrep \
     ca-certificates \
+    python3 \
+    python3-venv \
+    python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
 # Pi Coding Agent
 RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
 
 ENV HOME=/home/node
+
+# Skills Pi (copiés depuis /workspace/pi-docker/skills/ au build)
+COPY --chown=node:node skills/ /home/node/.agents/skills/
 
 RUN mkdir -p /home/node/.pi/agent \
     && chown -R node:node /home/node
@@ -25,5 +30,13 @@ USER node
 # Extension de pilotage du navigateur
 RUN pi install npm:pi-puppeteer
 
-ENTRYPOINT ["pi"]
+# Script d'entrypoint : recopie les skills depuis le workspace au démarrage
+COPY --chown=node:node docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["pi"]
+
+
+
 

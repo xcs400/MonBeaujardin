@@ -205,6 +205,26 @@ Puis relancer :
 ```bash
 docker compose -f docker-compose.pi.yml run --rm pi
 ```
+ou ?
+```bash
+  cd /workspace/pi-docker                                                      
+   docker build -t pi-with-python-skills -f Dockerfile.pi ..                    
+                                                                                
+   # 2. Lancer le conteneur                                                     
+   docker run -it --rm \                                                        
+     -v /workspace:/workspace \                                                 
+     -v /home/node/.pi:/home/node/.pi \                                         
+     pi-with-python-skills                                                      
+                                 
+  cd /workspace/pi-docker                                                      
+   docker build -t pi-with-python-skills -f Dockerfile.pi ..                    
+                                                                                
+   # 2. Lancer le conteneur                                                     
+   docker run -it --rm \                                                        
+     -v /workspace:/workspace \                                                 
+     -v /home/node/.pi:/home/node/.pi \                                         
+     pi-with-python-skills                                                      
+      ```                           
 
 ---
 
