@@ -1,0 +1,29 @@
+
+FROM node:24-bookworm-slim
+
+# Chromium et ses dépendances
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    chromium \
+    git \
+    bash \
+    ripgrep \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pi Coding Agent
+RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+
+ENV HOME=/home/node
+
+RUN mkdir -p /home/node/.pi/agent \
+    && chown -R node:node /home/node
+
+WORKDIR /workspace
+
+USER node
+
+# Extension de pilotage du navigateur
+RUN pi install npm:pi-puppeteer
+
+ENTRYPOINT ["pi"]
+

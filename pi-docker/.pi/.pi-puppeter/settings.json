@@ -1,0 +1,22 @@
+
+{
+  "defaultBrowser": "docker-chromium",
+  "profileScope": "global",
+  "artifactRoot": ".pi/.pi-puppeteer/artifacts",
+  "defaults": {
+    "headless": true,
+    "timeoutMs": 30000,
+    "navigationWaitUntil": "domcontentloaded"
+  },
+  "browsers": {
+    "docker-chromium": {
+      "displayName": "Chromium Docker",
+      "engine": "chromium",
+      "executablePath": "/usr/bin/chromium",
+      "launchArgs": [
+        "--no-sandbox"
+      ]
+    }
+  }
+}
+

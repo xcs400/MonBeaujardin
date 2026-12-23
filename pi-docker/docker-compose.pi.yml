@@ -1,0 +1,22 @@
+services:
+  pi:
+    build:
+      context: .
+      dockerfile: Dockerfile.pi
+
+    container_name: monbeaujardin-pi
+
+    working_dir: /workspace
+
+    stdin_open: true
+    tty: true
+    init: true
+
+    shm_size: "1gb"
+
+    volumes:
+      - ..:/workspace
+      - pi_agent_home:/home/node/.pi/agent
+
+volumes:
+  pi_agent_home:
