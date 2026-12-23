@@ -6292,5 +6292,1093 @@
         "indicateur_final_libelle": "aucun_asterisque"
       }
     ]
+  },
+  "source_semis": {
+    "source": "Voltz, Le Guide du Maraîcher Bio 2024, p. 186",
+    "unites": "suffixe _g_m2 : grammes par m² ; _graines_m2 : graines par m² ; plants_m2 : plants par m² ; distances en cm ; pmg_g : poids de 1000 graines en g",
+    "avertissement": "Valeurs indicatives"
+  },
+  "semis": {
+    "Aneth": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Aneth",
+          "pmg_g": "0,9-2",
+          "semis_direct_g_m2": {
+            "min": 0.8,
+            "max": 0.8
+          },
+          "distances_cm": "30 x 20"
+        }
+      ]
+    },
+    "Aubergine": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Aubergine",
+          "pmg_g": "4-5",
+          "pepiniere_g_m2": {
+            "min": 0.02,
+            "max": 0.022
+          },
+          "plants_par_g": "100-120",
+          "distances_cm": "75-110 x 50-60",
+          "plants_m2": {
+            "min": 1.6,
+            "max": 2.2
+          }
+        }
+      ]
+    },
+    "Basilic": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Basilic",
+          "pmg_g": "1,5-1,8",
+          "semis_direct_g_m2": {
+            "min": 0.4,
+            "max": 0.8
+          },
+          "distances_cm": "30-40 x 10-30",
+          "remarques": "PMG imprimé « 1,5-,18 », lu 1,5-1,8"
+        }
+      ]
+    },
+    "Betterave": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Betterave",
+          "pmg_g": "8-15",
+          "semis_direct_g_m2": {
+            "min": 0.6,
+            "max": 0.8
+          },
+          "semis_precision_graines_m2": {
+            "min": 40,
+            "max": 60
+          },
+          "distances_cm": "35-50 x 4-6",
+          "plants_m2": {
+            "min": 50,
+            "max": 72
+          }
+        }
+      ]
+    },
+    "Blette": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Poirée",
+          "pmg_g": "10-25",
+          "semis_direct_g_m2": {
+            "min": 0.2,
+            "max": 0.25
+          },
+          "semis_precision_graines_m2": {
+            "min": 5,
+            "max": 7
+          },
+          "pepiniere_g_m2": {
+            "min": 0.2,
+            "max": 0.25
+          },
+          "plants_par_g": "20-25",
+          "distances_cm": "60-70 x 30-35",
+          "plants_m2": {
+            "min": 4,
+            "max": 5
+          }
+        }
+      ]
+    },
+    "Brocoli": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou brocoli",
+          "pmg_g": "4-6",
+          "pepiniere_g_m2": {
+            "min": 0.018,
+            "max": 0.025
+          },
+          "plants_par_g": "90-100",
+          "distances_cm": "70-90 x 50-90",
+          "plants_m2": {
+            "min": 1,
+            "max": 2.5
+          },
+          "remarques": "Unité non imprimée en pépinière, grammes supposés"
+        }
+      ]
+    },
+    "Cardon": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Cardon",
+          "pmg_g": "40",
+          "semis_direct_g_m2": {
+            "min": 0.15,
+            "max": 0.2
+          },
+          "distances_cm": "110-130 x 70-90",
+          "plants_m2": {
+            "min": 0.8,
+            "max": 1.2
+          },
+          "remarques": "Densité en poquets de 2 plantes"
+        }
+      ]
+    },
+    "Carotte": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Carotte",
+          "pmg_g": "1-2",
+          "semis_direct_g_m2": {
+            "min": 0.2,
+            "max": 0.25
+          },
+          "semis_precision_graines_m2": {
+            "min": 120,
+            "max": 220
+          },
+          "distances_cm": "20-50 x 1,2-2 (rang large)",
+          "plants_m2": {
+            "min": 110,
+            "max": 160
+          }
+        }
+      ]
+    },
+    "Céleri": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Céleri branche",
+          "pmg_g": "0,4",
+          "pepiniere_g_m2": {
+            "min": 0.012,
+            "max": 0.015
+          },
+          "plants_par_g": "1000-1200",
+          "distances_cm": "30-40 x 25-30",
+          "plants_m2": {
+            "min": 9,
+            "max": 12
+          },
+          "variante": "branche"
+        },
+        {
+          "nom_catalogue": "Céleri-rave",
+          "pmg_g": "0,35",
+          "pepiniere_g_m2": {
+            "min": 0.006,
+            "max": 0.008
+          },
+          "plants_par_g": "1000-1200",
+          "distances_cm": "50-60 x 40-50",
+          "plants_m2": {
+            "min": 4,
+            "max": 5
+          },
+          "variante": "rave"
+        }
+      ]
+    },
+    "Cerfeuil": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Cerfeuil",
+          "pmg_g": "2-3",
+          "semis_direct_g_m2": {
+            "min": 4,
+            "max": 5
+          },
+          "distances_cm": "20-30 x 1,5 (rang large)"
+        }
+      ]
+    },
+    "Chicorée": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Chicorée frisée",
+          "pmg_g": "1,2-2",
+          "semis_direct_g_m2": {
+            "min": 0.1,
+            "max": 0.12
+          },
+          "semis_precision_graines_m2": {
+            "min": 8,
+            "max": 15
+          },
+          "pepiniere_g_m2": {
+            "min": 0.035,
+            "max": 0.04
+          },
+          "plants_par_g": "200-250",
+          "distances_cm": "30-60 x 35",
+          "plants_m2": {
+            "min": 5,
+            "max": 12
+          }
+        },
+        {
+          "nom_catalogue": "Chicorée sauvage",
+          "pmg_g": "1,5",
+          "semis_direct_g_m2": {
+            "min": 0.12,
+            "max": 0.15
+          },
+          "distances_cm": "25-30 x 15-20",
+          "plants_m2": {
+            "min": 18,
+            "max": 25
+          },
+          "remarques": "Semis en lignes"
+        }
+      ],
+      "notes": [
+        "Type de chicorée non précisé"
+      ]
+    },
+    "Chou pommé": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou cabus blanc et rouge",
+          "pmg_g": "4",
+          "pepiniere_g_m2": {
+            "min": 0.02,
+            "max": 0.04
+          },
+          "plants_par_g": "120-130",
+          "distances_cm": "40-65 x 40-60",
+          "plants_m2": {
+            "min": 2.5,
+            "max": 5
+          }
+        },
+        {
+          "nom_catalogue": "Chou de Milan",
+          "pmg_g": "3-4",
+          "pepiniere_g_m2": {
+            "min": 0.02,
+            "max": 0.035
+          },
+          "plants_par_g": "120-130",
+          "distances_cm": "50-65 x 50-60",
+          "plants_m2": {
+            "min": 2.5,
+            "max": 4
+          },
+          "variante": "de Milan"
+        }
+      ]
+    },
+    "Chou de Bruxelles": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou de Bruxelles",
+          "pmg_g": "2,5-4",
+          "pepiniere_g_m2": {
+            "min": 0.022,
+            "max": 0.032
+          },
+          "plants_par_g": "110-120",
+          "distances_cm": "60-70 x 50-60",
+          "plants_m2": {
+            "min": 2.5,
+            "max": 3.5
+          },
+          "remarques": "Unité non imprimée en pépinière, grammes supposés"
+        }
+      ]
+    },
+    "Chou-fleur": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou-fleur",
+          "pmg_g": "4",
+          "pepiniere_g_m2": {
+            "min": 0.018,
+            "max": 0.025
+          },
+          "plants_par_g": "90-100",
+          "distances_cm": "70-90 x 50-90",
+          "plants_m2": {
+            "min": 1,
+            "max": 2.5
+          },
+          "remarques": "Unité non imprimée en pépinière, grammes supposés",
+          "variante": "romanesco"
+        }
+      ],
+      "notes": [
+        "Données du chou-fleur appliquées au romanesco"
+      ]
+    },
+    "Chou-rave": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou-rave",
+          "pmg_g": "4",
+          "plants_par_g": "100",
+          "distances_cm": "25-30 x 25-30"
+        }
+      ]
+    },
+    "Ciboulette": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Ciboulette",
+          "pmg_g": "1-1,5",
+          "semis_direct_g_m2": {
+            "min": 2,
+            "max": 2
+          }
+        }
+      ]
+    },
+    "Concombre": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Concombre de serre",
+          "pmg_g": "25-35",
+          "plants_par_g": "25-30",
+          "distances_cm": "120-150 x 60-70",
+          "plants_m2": {
+            "min": 1,
+            "max": 1.4
+          },
+          "remarques": "Pépinière : 10 000 à 18 000 graines/ha, soit 1 à 1,8 graine/m²"
+        },
+        {
+          "nom_catalogue": "Concombre de pleine terre",
+          "pmg_g": "25-35",
+          "semis_direct_g_m2": {
+            "min": 0.06,
+            "max": 0.07
+          },
+          "pepiniere_g_m2": {
+            "min": 0.045,
+            "max": 0.05
+          },
+          "plants_par_g": "25-30",
+          "distances_cm": "130-150 x 50-60",
+          "plants_m2": {
+            "min": 1.3,
+            "max": 1.6
+          }
+        },
+        {
+          "nom_catalogue": "Cornichon",
+          "pmg_g": "30",
+          "semis_direct_g_m2": {
+            "min": 0.05,
+            "max": 0.08
+          },
+          "pepiniere_g_m2": {
+            "min": 0.05,
+            "max": 0.08
+          },
+          "plants_par_g": "30-40",
+          "distances_cm": "150-180 x 30-60",
+          "plants_m2": {
+            "min": 1.5,
+            "max": 2
+          },
+          "variante": "cornichon"
+        }
+      ]
+    },
+    "Coriandre": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Coriandre",
+          "pmg_g": "4-10"
+        }
+      ]
+    },
+    "Courge": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Courge - potiron",
+          "pmg_g": "25-400",
+          "semis_direct_g_m2": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "pepiniere_g_m2": {
+            "min": 0.25,
+            "max": 0.3
+          },
+          "plants_par_g": "3-4",
+          "distances_cm": "180-200 x 60-70",
+          "plants_m2": {
+            "min": 0.7,
+            "max": 0.9
+          }
+        }
+      ],
+      "notes": [
+        "Données génériques courge / potiron"
+      ]
+    },
+    "Courgette": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Courgette",
+          "pmg_g": "130-200",
+          "semis_direct_g_m2": {
+            "min": 0.35,
+            "max": 0.5
+          },
+          "pepiniere_g_m2": {
+            "min": 0.25,
+            "max": 0.35
+          },
+          "plants_par_g": "5-6",
+          "distances_cm": "120-150 x 40-60",
+          "plants_m2": {
+            "min": 1,
+            "max": 2
+          }
+        }
+      ]
+    },
+    "Cresson": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Cresson alénois",
+          "pmg_g": "1,5-2,5",
+          "semis_direct_g_m2": {
+            "min": 60,
+            "max": 80
+          },
+          "distances_cm": "à la volée",
+          "remarques": "Dose très élevée (60-80 g/m²) : erreur possible du catalogue, à vérifier"
+        }
+      ],
+      "notes": [
+        "Catalogue : cresson alénois uniquement"
+      ]
+    },
+    "Épinard": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Épinard",
+          "pmg_g": "9-12",
+          "semis_direct_g_m2": {
+            "min": 0.6,
+            "max": 0.9
+          },
+          "semis_precision_graines_m2": {
+            "min": 60,
+            "max": 100
+          },
+          "distances_cm": "20-40 x 6-10",
+          "plants_m2": {
+            "min": 30,
+            "max": 50
+          }
+        }
+      ]
+    },
+    "Fenouil": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Fenouil",
+          "pmg_g": "4-6",
+          "plants_par_g": "150-180",
+          "distances_cm": "35-50 x 15-25",
+          "plants_m2": {
+            "min": 9,
+            "max": 15
+          }
+        }
+      ]
+    },
+    "Fève": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Fève",
+          "pmg_g": "600-1500",
+          "semis_direct_g_m2": {
+            "min": 45,
+            "max": 50
+          },
+          "distances_cm": "40-50 x 15-20 ou 50 x 25-30",
+          "plants_m2": {
+            "min": 10,
+            "max": 30
+          }
+        }
+      ]
+    },
+    "Haricot": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Haricot à rames",
+          "pmg_g": "350-600",
+          "semis_direct_g_m2": {
+            "min": 5,
+            "max": 12
+          },
+          "distances_cm": "50-70 x 5-7",
+          "plants_m2": {
+            "min": 25,
+            "max": 30
+          },
+          "variante": "sec"
+        },
+        {
+          "nom_catalogue": "Haricot nain",
+          "pmg_g": "150-500",
+          "remarques": "Cases peut-être communes avec haricot à rames (75 000 poquets de 3 plantes, soit 7,5 poquets/m²)",
+          "variante": "sec"
+        }
+      ],
+      "notes": [
+        "Pas de ligne haricot sec au catalogue"
+      ]
+    },
+    "Laitue": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Laitue de plein champ",
+          "pmg_g": "0,8-1,2",
+          "semis_precision_graines_m2": {
+            "min": 10,
+            "max": 13
+          },
+          "plants_par_g": "500-600",
+          "distances_cm": "30-35 x 30",
+          "plants_m2": {
+            "min": 9,
+            "max": 12
+          }
+        },
+        {
+          "nom_catalogue": "Laitue sous abri",
+          "pmg_g": "0,8-1,2",
+          "semis_precision_graines_m2": {
+            "min": 15,
+            "max": 17
+          },
+          "plants_par_g": "500-600",
+          "distances_cm": "25-30 x 25",
+          "plants_m2": {
+            "min": 14,
+            "max": 16
+          }
+        }
+      ]
+    },
+    "Mâche": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Mâche à grosse graine",
+          "pmg_g": "1,5-2,5",
+          "semis_precision_graines_m2": {
+            "min": 500,
+            "max": 600
+          },
+          "distances_cm": "8-15 x 1,5-2 (en ligne) ; 15-20 x 1,5-2 (rang large)",
+          "plants_m2": {
+            "min": 400,
+            "max": 500
+          }
+        },
+        {
+          "nom_catalogue": "Mâche à petite graine",
+          "pmg_g": "1-1,4",
+          "semis_direct_g_m2": {
+            "min": 1,
+            "max": 1.2
+          },
+          "semis_precision_graines_m2": {
+            "min": 500,
+            "max": 600
+          },
+          "distances_cm": "idem grosse graine",
+          "plants_m2": {
+            "min": 400,
+            "max": 500
+          }
+        }
+      ]
+    },
+    "Maïs doux": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Maïs sucré",
+          "pmg_g": "100-200",
+          "semis_precision_graines_m2": {
+            "min": 5,
+            "max": 6
+          },
+          "distances_cm": "70-100 x 20-25",
+          "plants_m2": {
+            "min": 5,
+            "max": 7
+          }
+        }
+      ]
+    },
+    "Melon": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Melon",
+          "pmg_g": "35",
+          "semis_precision_graines_m2": {
+            "min": 0.9,
+            "max": 1.5
+          },
+          "pepiniere_g_m2": {
+            "min": 0.05,
+            "max": 0.06
+          },
+          "plants_par_g": "25-30",
+          "distances_cm": "150-200 x 40-70",
+          "plants_m2": {
+            "min": 0.8,
+            "max": 2
+          }
+        }
+      ]
+    },
+    "Navet": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Navet",
+          "pmg_g": "1,5-4",
+          "semis_direct_g_m2": {
+            "min": 0.15,
+            "max": 0.15
+          },
+          "semis_precision_graines_m2": {
+            "min": 70,
+            "max": 80
+          },
+          "distances_cm": "15-35 x 5-10",
+          "plants_m2": {
+            "min": 50,
+            "max": 80
+          }
+        }
+      ]
+    },
+    "Oignon": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Oignon de couleur",
+          "pmg_g": "4",
+          "semis_direct_g_m2": {
+            "min": 0.4,
+            "max": 0.5
+          },
+          "semis_precision_graines_m2": {
+            "min": 100,
+            "max": 140
+          },
+          "distances_cm": "30-40 x 3-4",
+          "plants_m2": {
+            "min": 65,
+            "max": 75
+          }
+        },
+        {
+          "nom_catalogue": "Oignon blanc",
+          "pmg_g": "4",
+          "semis_direct_g_m2": {
+            "min": 0.6,
+            "max": 0.7
+          },
+          "plants_par_g": "140-160",
+          "distances_cm": "25-35 x 3-5",
+          "plants_m2": {
+            "min": 100,
+            "max": 130
+          }
+        }
+      ]
+    },
+    "Oseille": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Oseille",
+          "pmg_g": "0,8",
+          "semis_direct_g_m2": {
+            "min": 0.3,
+            "max": 0.35
+          },
+          "pepiniere_g_m2": {
+            "min": 0.1,
+            "max": 0.12
+          },
+          "plants_par_g": "300",
+          "distances_cm": "25-30 x 10-15",
+          "plants_m2": {
+            "min": 25,
+            "max": 30
+          }
+        }
+      ]
+    },
+    "Panais": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Panais",
+          "pmg_g": "3,5-4,5",
+          "semis_direct_g_m2": {
+            "min": 0.15,
+            "max": 0.3
+          },
+          "semis_precision_graines_m2": {
+            "min": 30,
+            "max": 45
+          }
+        }
+      ]
+    },
+    "Pastèque": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Pastèque",
+          "pmg_g": "20-40",
+          "semis_direct_g_m2": {
+            "min": 0.06,
+            "max": 0.14
+          },
+          "pepiniere_g_m2": {
+            "min": 0.035,
+            "max": 0.075
+          },
+          "distances_cm": "150-200 x 60-80",
+          "plants_m2": {
+            "min": 0.6,
+            "max": 1.2
+          },
+          "remarques": "« 7 500-15 000 » imprimé à côté de la dose pépinière : colonne ambiguë, non converti"
+        }
+      ]
+    },
+    "Persil": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Persil",
+          "pmg_g": "1-1,5",
+          "semis_direct_g_m2": {
+            "min": 0.3,
+            "max": 0.5
+          },
+          "distances_cm": "25-35 x 3-5",
+          "plants_m2": {
+            "min": 50,
+            "max": 120
+          }
+        }
+      ]
+    },
+    "Persil tubéreux": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Persil racine",
+          "pmg_g": "1,2",
+          "semis_direct_g_m2": {
+            "min": 0.1,
+            "max": null
+          },
+          "semis_precision_graines_m2": {
+            "min": 75,
+            "max": 85
+          },
+          "distances_cm": "30-40 x 3-3,5",
+          "plants_m2": {
+            "min": 65,
+            "max": 75
+          },
+          "remarques": "Dose max illisible (« 1-1. kg »)"
+        }
+      ]
+    },
+    "Pois": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Pois",
+          "pmg_g": "200-350",
+          "semis_direct_g_m2": {
+            "min": 12,
+            "max": 18
+          },
+          "semis_precision_graines_m2": {
+            "min": 35,
+            "max": 60
+          },
+          "distances_cm": "50-70 x 2-3"
+        }
+      ]
+    },
+    "Piment": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Piment-poivron",
+          "pmg_g": "7",
+          "pepiniere_g_m2": {
+            "min": 0.025,
+            "max": 0.03
+          },
+          "plants_par_g": "100-110",
+          "distances_cm": "120-200 x 40-50",
+          "plants_m2": {
+            "min": 2,
+            "max": 2.5
+          }
+        }
+      ]
+    },
+    "Poireau": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Poireau (semis + repiquage)",
+          "pmg_g": "2,5-3,5",
+          "pepiniere_g_m2": {
+            "min": 0.12,
+            "max": 0.15
+          },
+          "plants_par_g": "140-160",
+          "distances_cm": "60-70 x 8-11",
+          "plants_m2": {
+            "min": 15,
+            "max": 25
+          },
+          "remarques": "Ou 250 000 à 320 000 graines/ha, soit 25 à 32 graines/m²"
+        },
+        {
+          "nom_catalogue": "Poireau (semis direct)",
+          "pmg_g": "2,5-3,5",
+          "semis_direct_g_m2": {
+            "min": 0.15,
+            "max": 0.25
+          },
+          "semis_precision_graines_m2": {
+            "min": 40,
+            "max": 50
+          },
+          "distances_cm": "60-70 x 6-7",
+          "remarques": "Graines de précision"
+        },
+        {
+          "nom_catalogue": "Poireau baguette",
+          "pmg_g": "2,5-3,5",
+          "semis_direct_g_m2": {
+            "min": 0.25,
+            "max": 0.3
+          },
+          "semis_precision_graines_m2": {
+            "min": 60,
+            "max": 75
+          },
+          "distances_cm": "30-35 x 6-8"
+        }
+      ]
+    },
+    "Poivron": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Piment-poivron",
+          "pmg_g": "7",
+          "pepiniere_g_m2": {
+            "min": 0.025,
+            "max": 0.03
+          },
+          "plants_par_g": "100-110",
+          "distances_cm": "120-200 x 40-50",
+          "plants_m2": {
+            "min": 2,
+            "max": 2.5
+          }
+        }
+      ]
+    },
+    "Radis rose": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Radis de plein champ",
+          "pmg_g": "8-12",
+          "semis_direct_g_m2": {
+            "min": 4,
+            "max": 6
+          },
+          "semis_precision_graines_m2": {
+            "min": 500,
+            "max": 600
+          },
+          "distances_cm": "7 x 35 à 40 graines/m linéaire ou 15 x 60 à 70",
+          "plants_m2": {
+            "min": 450,
+            "max": 450
+          }
+        },
+        {
+          "nom_catalogue": "Radis de serre",
+          "pmg_g": "9-12",
+          "semis_direct_g_m2": {
+            "min": 3,
+            "max": 4
+          },
+          "semis_precision_graines_m2": {
+            "min": 400,
+            "max": 450
+          },
+          "distances_cm": "7 x 28 à 32 graines/m linéaire ou 15 x 50 à 60",
+          "plants_m2": {
+            "min": 350,
+            "max": 350
+          }
+        }
+      ]
+    },
+    "Radis noir": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Radis rave long et rond",
+          "pmg_g": "6-19",
+          "semis_direct_g_m2": {
+            "min": 0.25,
+            "max": 0.5
+          },
+          "semis_precision_graines_m2": {
+            "min": 25,
+            "max": 50
+          },
+          "distances_cm": "30-40 x 5-10",
+          "plants_m2": {
+            "min": 20,
+            "max": 45
+          }
+        }
+      ],
+      "notes": [
+        "Correspondance approchée pour le radis noir"
+      ]
+    },
+    "Salsifis": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Scorsonère",
+          "pmg_g": "10-15",
+          "semis_direct_g_m2": {
+            "min": 0.8,
+            "max": 1
+          },
+          "distances_cm": "25-30 x 8-10",
+          "plants_m2": {
+            "min": 50,
+            "max": 60
+          }
+        }
+      ],
+      "notes": [
+        "Scorsonère : espèce voisine du salsifis"
+      ]
+    },
+    "Scarole": {
+      "correspondance": "directe",
+      "donnees": [
+        {
+          "nom_catalogue": "Chicorée scarole",
+          "pmg_g": "1,5",
+          "semis_direct_g_m2": {
+            "min": 0.1,
+            "max": 0.12
+          },
+          "semis_precision_graines_m2": {
+            "min": 8,
+            "max": 15
+          },
+          "pepiniere_g_m2": {
+            "min": 0.035,
+            "max": 0.04
+          },
+          "plants_par_g": "200-250",
+          "distances_cm": "30-60 x 35",
+          "plants_m2": {
+            "min": 5,
+            "max": 8
+          }
+        }
+      ]
+    },
+    "Tomate": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Tomate de plein champ",
+          "pmg_g": "2,3-3,5",
+          "plants_par_g": "180-200",
+          "distances_cm": "100-150 x 50-70",
+          "plants_m2": {
+            "min": 1.2,
+            "max": 2.5
+          },
+          "variante": "cerise"
+        },
+        {
+          "nom_catalogue": "Tomate de serre",
+          "pmg_g": "2,3-3,5",
+          "plants_par_g": "180-200",
+          "distances_cm": "80-100 x 30-60",
+          "plants_m2": {
+            "min": 2,
+            "max": 2.5
+          },
+          "variante": "cerise"
+        }
+      ],
+      "notes": [
+        "Pas de ligne tomate cerise au catalogue"
+      ]
+    }
   }
 }

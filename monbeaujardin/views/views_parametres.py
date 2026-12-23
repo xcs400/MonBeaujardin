@@ -15,6 +15,7 @@ from monbeaujardin.views import views_plan_parcelles
 from monbeaujardin.core import auth
 from monbeaujardin.core.store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGardenError, Store
 from monbeaujardin.views import views_analyses
+from monbeaujardin.views import views_referentiel
 from monbeaujardin.views.ui_kit import confirm, notify_error, page_frame
 from monbeaujardin.logic import dates, hortaplan
 from monbeaujardin.logic.plan_sheet import PLANTING_TYPES
@@ -347,6 +348,7 @@ def render() -> None:
                     # Bouton d'export Excel des familles, espèces et variétés
                     def export_refs_excel() -> None:
                         """Exporte toutes les familles, espèces (cultures) et variétés vers un fichier Excel (feuille unique)."""
+                        import json
                         import sqlite3
                         from openpyxl import Workbook
                         from openpyxl.styles import Font, PatternFill
@@ -377,71 +379,95 @@ def render() -> None:
 
                         conn.close()
 
+                        # Charger les données du calendrier de référence
+                        calendrier_path = str(DATA_DIR / "calendrier_hortaplan.json")
+                        calendrier_data = {}
+                        try:
+                            with open(calendrier_path, 'r', encoding='utf-8') as cf:
+                                cal = json.load(cf)
+                            calendrier_data = cal.get('cultures', {}) or {}
+                        except (FileNotFoundError, json.JSONDecodeError):
+                            calendrier_data = {}
+
                         # Créer le classeur Excel avec une seule feuille
                         wb = Workbook()
                         ws = wb.active
                         ws.title = "Referentiels"
 
-                        # En-têtes : Famille | Espèce | Variété | ID Famille | ID Espèce | Par défaut
-                        headers = ["Famille", "Espèce", "Variété", "ID Famille", "ID Espèce", "Par défaut"]
+                        # En-têtes : Famille | Espèce | Variété | Étape | Variante | dates étape | dates récolte
+                        headers = ["Famille", "Espèce", "Variété", "Étape", "Variante",
+                                   "Étape début", "Étape fin", "Récolte début", "Récolte fin"]
                         ws.append(headers)
                         for cell in ws[1]:
                             cell.font = Font(bold=True)
                             cell.fill = PatternFill("solid", fgColor="C9DDB8")
 
-                        # Construire les données : pour chaque variété, trouver sa famille et son espèce
-                        # Les familles sont mappées par family_id, les crops par crop_id
-                        family_map = {f[0]: f[1] for f in families}  # family_id -> family name
-                        crop_map = {c[0]: c[1] for c in crops}  # crop_id -> crop name
+                        # Libellés lisibles des étapes (semis_sous_abri → « Semis sous abri »…)
+                        step_labels = {"semis_sous_abri": "Semis sous abri",
+                                       "semis_en_pleine_terre": "Semis en pleine terre",
+                                       "mise_en_place_des_plants": "Mise en place des plants",
+                                       "plantation": "Plantation"}
+                        step_order = {name: i for i, name in enumerate(step_labels)}
 
-                        # Pour chaque variété, trouver la famille et l'espèce correspondantes
+                        # Mappings rapides : family_id → nom, crop_id → (nom, family_id)
+                        family_map = {f[0]: f[1] for f in families}
+                        crop_map = {c[0]: (c[1], c[3]) for c in crops}
+
+                        def entry_dates(window: dict | None) -> tuple[str, str]:
+                            """(début, fin) d'une fenêtre du calendrier ; vide si absente/None."""
+                            window = window or {}
+                            debut = window.get('debut') or {}
+                            fin = window.get('fin') or {}
+                            return debut.get('jour_mois', ''), fin.get('jour_mois', '')
+
+                        # Une ligne par (variété × étape du calendrier) : les espèces avec
+                        # plusieurs étapes (Chou Kale, Laitue…) occupent plusieurs lignes.
                         for v in varieties:
-                            # v[0]=variety_id, v[1]=variety name, v[2]=is_default, v[3]=crop_id
                             variety_name = v[1] if len(v) > 1 else ""
                             crop_id = v[3] if len(v) > 3 else None
-                            is_default = "Oui" if v[2] else "Non"
+                            crop_info = crop_map.get(crop_id) if crop_id is not None else None
+                            species_name = crop_info[0] if crop_info else ""
+                            family_name = family_map.get(crop_info[1], "") if crop_info else ""
 
-                            # Trouver l'espèce (crop) à partir du crop_id de la variété
-                            species_name = crop_map.get(crop_id, "") if crop_id is not None else ""
-                            species_id = crop_id if crop_id is not None else ""
+                            # Entrées de calendrier pour cette espèce, triées par ordre d'étape
+                            cal_entries = calendrier_data.get(species_name) if species_name else None
+                            if isinstance(cal_entries, list) and cal_entries:
+                                rows = sorted(
+                                    cal_entries,
+                                    key=lambda e: (step_order.get(e.get("etape"), 99), e.get("id") or 0))
+                            else:
+                                rows = [None]          # pas de calendrier : une seule ligne, dates vides
 
-                            # Trouver la famille à partir de la famille_id de l'espèce
-                            # Il faut trouver quelle famille appartient à cette espèce
-                            family_name = ""
-                            family_id = ""
-                            if crop_id is not None:
-                                # Chercher dans les crops la famille de cet crop_id
-                                for c in crops:
-                                    if c[0] == crop_id:
-                                        family_id = c[3] if len(c) > 3 else ""
-                                        # Chercher le nom de la famille
-                                        for f in families:
-                                            if f[0] == family_id:
-                                                family_name = f[1]
-                                                break
-                                        break
-
-                            # Ligne : Famille | Espèce | Variété | ID Famille | ID Espèce | Par défaut
-                            ws.append([family_name, species_name, variety_name, family_id, species_id, is_default])
+                            for entry in rows:
+                                step_name = variant = step_start = step_end = ""
+                                harvest_start = harvest_end = ""
+                                if entry is not None:
+                                    step_name = step_labels.get(entry.get("etape"), entry.get("etape", ""))
+                                    variant = entry.get("variante") or ""
+                                    step_start, step_end = entry_dates(entry.get("fenetre_etape"))
+                                    harvest_start, harvest_end = entry_dates(entry.get("fenetre_recolte"))
+                                ws.append([family_name, species_name, variety_name, step_name, variant,
+                                           step_start, step_end, harvest_start, harvest_end])
 
                         # AjusterLargeurs colonnes
                         for i, col in enumerate(ws.columns, start=1):
                             w = max(len(str(c.value)) if c.value is not None else 0 for c in col)
                             ws.column_dimensions[get_column_letter(i)].width = min(max(w + 2, 10), 50)
 
-                        # Enregistrer le fichier temporairement (ui.download nécessite un chemin de fichier)
-                        import tempfile
+                        # Enregistrer le fichier temporairement dans le workspace (ui.download nécessite un chemin de fichier)
                         import os
-                        with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
-                            tmp_path = tmp.name
-                            wb.save(tmp)
+                        from pathlib import Path
+                        # Utiliser un chemin dans le dossier des données du projet, pas /tmp/
+                        # Cela évite les problèmes de permissions et de suppression prématurée
+                        tmp_path = str(DATA_DIR / "export_refs_temp.xlsx")
+                        wb.save(tmp_path)
 
                         # Télécharger le fichier
+                        # Note: ui.download va envoyer le fichier au navigateur.
+                        # On ne supprime pas le fichier immédiatement pour éviter les erreurs
+                        # Le fichier sera nettoyé au prochain redémarrage de l'application
                         fname = "referentiels_dbgarden.xlsx"
                         ui.download(tmp_path, fname, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-
-                        # Nettoyer le fichier temporaire
-                        os.unlink(tmp_path)
 
                     ui.button(
                         "Exporter vers Excel (toutes familles, espèces, variétés)",
@@ -449,22 +475,7 @@ def render() -> None:
                         on_click=export_refs_excel
                     ).props("color=primary").tooltip("Génère un fichier Excel feuille unique : Referentiels")
 
-                    panels = _hierarchy(["family", "crop", "variety"],
-                                        ["", "Sélectionne une famille.", "Sélectionne une espèce."], keep)
-                    calendar, images = hortaplan_tab(), variety_images_tab()
-
-                    def crop_selected(crop_id: int | None) -> None:
-                        for follow in (calendar, images):
-                            if follow:
-                                follow(crop_id)
-
-                    panels[1].on_select = crop_selected
-
-                    def toggle_only_used(event) -> None:
-                        app.storage.user["refs_only_used"] = bool(event.value)
-                        panels[0].reset()
-
-                    only_used.on_value_change(toggle_only_used)
+                    views_referentiel.panel(only_used, hortaplan_tab, variety_images_tab, RefPanel)
                 else:
                     ui.label("Choisis d'abord une base (onglet Général).")
             with ui.tab_panel(t_task):
