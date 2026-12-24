@@ -1,0 +1,27 @@
+{
+  "name": "monbeaujardin",
+  "version": "1.0.0",
+  "description": "<p align=\"center\">   <img src=\"splash.png\" alt=\"Capture d'écran de MonBeaujardin\" width=\"800\"> </p>",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xcs400/MonBeaujardin.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/xcs400/MonBeaujardin/issues"
+  },
+  "homepage": "https://github.com/xcs400/MonBeaujardin#readme",
+  "dependencies": {
+    "playwright": "^1.66.1"
+  }
+}
