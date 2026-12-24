@@ -4,18 +4,17 @@
 
 ## Mot de passe
 
-L'application est **mono-utilisateur** : il n'y a pas de nom d'utilisateur, seulement un mot de passe.
+L'application est mono-utilisateur : il n'y a pas de nom d'utilisateur, seulement un mot de passe.
 
-- Le mot de passe initial est `DBGARDEN_UI_PASSWORD` (`1234` par défaut avec Docker). Dans
-  **Paramètres → User**, tu peux le changer (4 caractères au minimum) ; le nouveau mot de passe est
-  enregistré **haché** dans `config.json` (conservé dans le volume `dbgarden_data` avec Docker)
-  et remplace celui de l'environnement. Les sessions ouvertes avec l'ancien mot de passe doivent
-  se reconnecter.
+- Le mot de passe initial est la valeur de `DBGARDEN_UI_PASSWORD` (`1234` par défaut avec Docker).
+  Il se change dans **Paramètres → User** (4 caractères au minimum) : le nouveau mot de passe est
+  enregistré haché dans `config.json` (conservé dans le volume `dbgarden_data` avec Docker)
+  et remplace celui de l'environnement.
 - La case **« Protéger l'application par un mot de passe »** (même onglet) permet de le
   désactiver : l'application démarre alors directement, sans page de connexion. Pour la
   réactiver il faut qu'un mot de passe existe.
-- La session qui change le mot de passe reste ouverte ; les autres sessions doivent se
-  reconnecter.
+- La session qui change le mot de passe reste ouverte ; les autres sessions ouvertes avec l'ancien mot
+  de passe doivent se reconnecter.
 
 ## Menu et navigation
 
@@ -50,7 +49,7 @@ Les dates se saisissent et s'affichent en **`JJ-MM-AAAA`** (par exemple `31-12-2
 
 ## État de la base
 
-La barre sous le titre affiche un avertissement quand quelque chose ne va pas :
+La barre sous le titre affiche un avertissement en cas de problème :
 
 - **Aucune base sélectionnée** : indique l'emplacement du fichier dans
   [Paramètres → Général](07-parametres.md).

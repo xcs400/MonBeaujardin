@@ -27,7 +27,7 @@ l'historique et les alertes de capacité et de rotation.
   cultivée sur un emplacement lié trop récemment (moins d'années que l'intervalle de rotation de
   la famille). L'intervalle par famille se règle dans
   [Paramètres → Familles](07-parametres.md).
-- Une planche sans longueur connue est considérée **sans limite** pour la répartition ; sa
+- Une planche sans longueur connue est considérée sans limite pour la répartition ; sa
   surface reste inconnue.
 
 ## Onglet « Assolement » (historique)
@@ -54,8 +54,7 @@ parcelles les unes par rapport aux autres.
   plan fige les années passées pour que les séries déjà faites ne changent pas.
 - **Dupliquer vers une autre année** : le bouton de chaque parcelle copie la parcelle, ses
   sous-parcelles et leurs allées (dimensions, positions, orientation, place dans la vue
-  d'ensemble) du plan affiché vers l'année choisie. **Si la parcelle existe déjà cette année-là,
-  elle est remplacée.** La fenêtre montre d'abord ce qui va se passer : ce qui est ajouté ou
+  d'ensemble) du plan affiché vers l'année choisie. Si la parcelle existe déjà cette année-là, elle est remplacée. La fenêtre montre d'abord ce qui va se passer : ce qui est ajouté ou
   remplacé, et un avertissement si des sous-parcelles du plan de destination n'existent pas
   dans la source (elles en sont retirées, et les séries de cette période qui y étaient placées
   redeviennent « à placer »). Les autres parcelles de l'année de destination ne sont pas

@@ -3,8 +3,7 @@
 [Sommaire](index.md) · Précédent : [Récoltes](05-recoltes.md) · Suivant : [Paramètres](07-parametres.md)
 
 La page **Analyses** (raccourci 5) regroupe quatre sous-onglets : **Cumul**, **Financier**,
-**Rendement au m²** et **Évolution** — les totaux par famille botanique ou par culture, avec
-sous-totaux.
+**Rendement au m²** et **Évolution**.
 
 ## Filtres et options de calcul
 
@@ -12,7 +11,7 @@ sous-totaux.
 - Options de calcul : prix par kg ou par unité de la plantation, allées comptées dans la
   surface (ou non) pour le rendement au m².
 - Les totaux sont à droite, avec l'export Excel et CSV.
-- Les unités différentes (kg, botte, pièce…) ne sont **jamais** additionnées.
+- Les unités différentes (kg, botte, pièce…) ne sont jamais additionnées.
 
 ## Sous-onglets
 
@@ -38,5 +37,5 @@ sous-totaux.
 
 ![Sous-onglet Évolution](images/06-analyses-evolution.png)
 
-La base est lue en **lecture seule** : ces analyses ne modifient jamais les données. Pour
-comparer tes prix de vente aux prix du marché, voir [Prix du marché](07-parametres.md).
+La base est lue en lecture seule : ces analyses ne modifient jamais les données. Pour
+comparer les prix de vente aux prix du marché, voir [Prix du marché](07-parametres.md).

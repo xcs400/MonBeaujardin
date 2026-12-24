@@ -28,7 +28,7 @@ Les sources de l'application restent dans `MonBeaujardin`.
 
 Le dossier `pi-docker` contient les fichiers nécessaires à la construction et au démarrage de l'environnement Pi.
 
-**Important :** dans `docker-compose.pi.yml`, le montage doit être :
+Important : dans `docker-compose.pi.yml`, le montage doit être :
 
 ```yaml
 volumes:
@@ -97,7 +97,7 @@ Les paramètres et identifiants sont conservés dans le volume Docker :
 pi_agent_home
 ```
 
-**Attention :** OpenRouter facture les requêtes selon le solde et les conditions de facturation du compte. Une clé API n'est pas un accès illimité.
+Attention : OpenRouter facture les requêtes selon le solde et les conditions de facturation du compte. Une clé API n'est pas un accès illimité.
 
 ### 4.5. Choisir le modèle par défaut
 
@@ -205,9 +205,9 @@ Puis relancer :
 ```bash
 docker compose -f docker-compose.pi.yml run --rm pi
 ```
-ou ?
-```
+Pour reprendre directement une session précise :
 
+```bash
 docker compose -f docker-compose.pi.yml run --rm pi --session 01a2a258-5d39-7720-88ca-0264343872ee
 ```                           
 

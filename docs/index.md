@@ -1,8 +1,7 @@
-# Documentation utilisateur — MonBeauJardin
+# Documentation utilisateur de MonBeauJardin
 
-Bienvenue dans la documentation de **MonBeauJardin** (🥕 saisie et suivi) : le suivi des récoltes
-et des paramètres de votre jardin. Cette documentation est organisée **par module**, comme
-l'application.
+Documentation de MonBeauJardin (🥕 saisie et suivi), application de suivi des récoltes et des
+paramètres du jardin. Elle est organisée par module, comme l'application.
 
 Pour installer l'application, voir le [README](../README.md) à la racine du dépôt.
 
@@ -20,8 +19,8 @@ Pour installer l'application, voir le [README](../README.md) à la racine du dé
 
 ## L'application en bref
 
-- **Interface** : votre navigateur (PC ou mobile) ; base de données SQLite (fichier DBGarden).
+- **Interface** : un navigateur (PC ou mobile) ; base de données SQLite (fichier DBGarden).
 - **Menu latéral** : cinq pages (raccourcis clavier 1–5) plus le bouton **Paramètres**.
 - Au lancement, l'application s'ouvre sur le **Calendrier des tâches**.
-- Application **mono-utilisateur** : un seul mot de passe, pas de nom d'utilisateur.
+- Application mono-utilisateur : un seul mot de passe, pas de nom d'utilisateur.
 - Les dates se saisissent partout en **`JJ-MM-AAAA`** (détail dans la page Démarrage).

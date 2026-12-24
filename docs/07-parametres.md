@@ -23,13 +23,12 @@ L'onglet **Général** gère la base de données et deux réglages :
   (`imports/`). Seuls les fichiers reconnus comme bases DBGarden valides y figurent.
   Choisir une base la rend active ; le choix est mémorisé pour les prochains lancements.
 - **Importer une base** : téléverse un fichier `.db`, `.sqlite` ou `.sqlite3` (100 Mo max) ;
-  il est posé dans le dossier des imports sous un nom dédoublonné, puis il suffit de le
-  sélectionner dans la liste.
+  il est posé dans le dossier des imports sous un nom unique, puis se sélectionne dans la liste.
 - **Copier la sélection dans `data/dbgarden.db`** : recopie la base choisie par-dessus la base
   par défaut (écrasement) pour la remettre au centre du dépôt.
 - **Version du schéma** : affichée sous la liste (✓ si elle vaut 19, la version attendue).
-  Une base dont le schéma est différent passe automatiquement en **lecture seule par
-  sécurité**.
+  Une base dont le schéma est différent passe automatiquement en lecture seule par
+  sécurité.
 - **Verrou lecture seule** : bloque toute écriture dans la base (saisie, modifications,
   restauration) ; la lecture reste possible.
 - **Format des dates** : « Semaine (S41) » ou « Complète (31-12-2026) ».
@@ -66,15 +65,15 @@ suivante » reporte une date sur l'année d'après.
   de semaine sont ceux de l'année en cours).
 - Un **petit graphique** par ligne montre les périodes en barres grises sur 12 colonnes (une
   par mois) ; une fenêtre qui passe le 31 décembre est dessinée en deux morceaux.
-- Rien n'est écrit avant « Enregistrer » ; tout est validé d'abord, et le fichier garde la
-  même mise en forme (pas de diff parasite). « Ajouter une ligne » permet aussi de créer le
+- Rien n'est écrit avant « Enregistrer » ; tout est validé d'abord, et le fichier conserve sa
+  mise en forme d'origine. « Ajouter une ligne » permet aussi de créer le
   calendrier d'une espèce qui n'en a pas.
 - **Séries existantes** : sous le calendrier, en consultation, les dates réelles des séries de
   cette espèce (semis, repiquage, plantation, début et fin de récolte), pour les comparer à la
   théorie.
 
 Le calendrier de référence n'est pas dans la base DBGarden : c'est un fichier séparé, inclus dans
-les sauvegardes complètes. Sous Docker, vos modifications sont conservées d'une mise à jour à
+les sauvegardes complètes. Sous Docker, les modifications sont conservées d'une mise à jour à
 l'autre.
 
 L'aide « calendrier de référence » du [formulaire de série](02-plan-de-culture.md) affiche
@@ -119,7 +118,7 @@ pages, une par culture, avec une barre de progression.
   n'a plus de prix).
 - Seuls les prix au kg sont comparés (pas les prix à la pièce ou à la botte).
 
-**Modifier un prix** : clique sur une ligne du tableau de comparaison. Le dialogue montre le
+**Modifier un prix** : un clic sur une ligne du tableau de comparaison ouvre un dialogue qui montre le
 prix actuel et celui du marché ; « Appliquer le prix du marché » le recopie dans le champ,
 qu'on peut aussi saisir librement. On choisit d'appliquer le prix à **toutes les séries** de
 la variété ou à celles d'**une année** (année de la date de plantation). Le prix est
@@ -137,17 +136,17 @@ Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde 
 
 ### Sauvegardes de la base seule
 
-- Une copie de la base (copie cohérente via l'API SQLite) est faite **automatiquement avant la
-  première écriture de chaque session** — chaque session de travail commence donc par une
+- Une copie de la base (copie cohérente via l'API SQLite) est faite automatiquement avant la
+  première écriture de chaque session : chaque session de travail commence donc par une
   sauvegarde. Le bouton **« Sauvegarder maintenant »** en crée une à la demande.
-- Les fichiers sont posés dans le dossier `backups/`. **Les 15 plus récentes sont conservées** ;
+- Les fichiers sont posés dans le dossier `backups/`. Les 15 plus récentes sont conservées ;
   les anciennes sont supprimées.
 - La liste (date, nom, taille) offre un bouton de téléchargement pour chaque sauvegarde.
 
 ### Sauvegarde complète
 
 **« Créer et télécharger la sauvegarde »** crée un seul zip qui contient la base de données
-**et** tout ce qui vit en dehors d'elle :
+et tout ce qui est stocké en dehors d'elle :
 
 | Contenu | Fichiers |
 |---|---|
@@ -157,30 +156,30 @@ Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde 
 | Illustrations des variétés | le dossier `illustrations_potager/` |
 | Réglages d'affichage | format des dates, fournisseur |
 
-Le mot de passe, le secret de session et le chemin de la base ne sont **jamais** inclus : ils
+Le mot de passe, le secret de session et le chemin de la base ne sont jamais inclus : ils
 sont propres à chaque installation. Le zip est téléchargé et aussi gardé dans le dossier des
-sauvegardes sous la forme `sauvegarde-complete-AAAAMMJJ-HHMMSS.zip` (**les 5 plus récentes**,
+sauvegardes sous la forme `sauvegarde-complete-AAAAMMJJ-HHMMSS.zip` (les 5 plus récentes,
 ainsi que les 5 dernières sauvegardes de sécurité, sont conservées).
 
 ### Restaurer
 
 On restaure depuis la liste (icône de restauration) ou en téléversant un zip quelconque.
-L'application le vérifie d'abord, puis demande **quelles catégories** restaurer : on peut ne
+L'application le vérifie d'abord, puis demande quelles catégories restaurer : on peut ne
 recharger que le calendrier et les illustrations sans toucher à la base. Un résumé liste ce
 qui a été restauré et les fichiers éventuellement ignorés.
 
 - **Vérification** (rien n'est écrit avant qu'elle passe) : le zip doit être lisible et
   contenir un `manifest.json` signé MonBeaujardin (une sauvegarde d'une version plus récente
-  est refusée) ; chaque fichier est contrôlé par sa **taille et son empreinte SHA-256**,
+  est refusée) ; chaque fichier est contrôlé par sa taille et son empreinte SHA-256,
   seuls les noms attendus sont acceptés (aucun chemin ne peut sortir de son dossier), les JSON
   doivent être lisibles et cohérents, les images reconnues, et le tout est limité à 5 000
   fichiers / 600 Mo décompressé. Tout zip altéré, incomplet ou fabriqué est refusé avec le
   motif en clair.
-- **Avant toute restauration**, l'état actuel est sauvegardé dans `avant-restauration-….zip` :
+- Avant toute restauration, l'état actuel est sauvegardé dans `avant-restauration-….zip` :
   une restauration se défait. Si cette sauvegarde de sécurité échoue, rien n'est restauré.
 - Calendrier et correspondances : les fichiers sont remplacés (écriture atomique ; le
-  calendrier est rechargé immédiatement). Illustrations : ajoutées ou remplacées, **jamais
-  supprimées**. Réglages : appliqués.
+  calendrier est rechargé immédiatement). Illustrations : ajoutées ou remplacées, jamais
+  supprimées. Réglages : appliqués.
 - Base de données (décochée par défaut, sauf s'il n'y en a aucune) : la copie restaurée est
   posée dans le dossier des imports sous un nom du type
   `<base>-restauree-AAAAMMJJ-HHMMSS.db`, vérifiée comme base DBGarden, puis devient la base

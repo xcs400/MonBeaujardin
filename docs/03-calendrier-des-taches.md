@@ -29,17 +29,16 @@ La page **Calendrier des tâches** (raccourci 2) a deux onglets : **Liste** et *
 ### Ajout / édition d'une tâche
 
 Type, méthode, outil, date prévue, date de réalisation, description, **notes** (ajouter,
-modifier, supprimer, en édition), affectation à des **séries** *ou* des **emplacements** (pas
+modifier, supprimer, en édition), affectation à des séries ou à des emplacements (pas
 de passage de l'un à l'autre en édition).
 
 - Deux **onglets** dans la boîte de dialogue : *Séries* (liste filtrable) et *Emplacements*
-  (**tous** les emplacements, parcelles comprises, filtrables). Une tâche d'emplacement
+  (tous les emplacements, parcelles comprises, filtrables). Une tâche d'emplacement
   s'applique à l'emplacement quel que soit le légume (ex. bâcher une parcelle). En
   modification, l'onglet de l'autre sorte est désactivé.
 - Les dates (prévue et de réalisation) se saisissent à la main ou avec le **calendrier
   flottant**.
-- Les tâches de semis/plantation définissent les dates d'une série : elles se **reportent** mais
-  ne se **suppriment** pas ici. Les tâches liées suivent automatiquement un report.
+- Les tâches de semis/plantation définissent les dates d'une série : elles se reportent mais ne se suppriment pas ici. Les tâches liées suivent automatiquement un report.
 
 Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-parametres.md).
 
@@ -57,25 +56,23 @@ Les types et méthodes de tâches se gèrent dans [Paramètres → Tâches](07-p
 
 - Vues **Semaine** (7 jours ; empilés en portrait), **Mois** (grille de semaines complètes) et
   **Année**, navigation ‹ › et « Aujourd'hui ».
-- Vue **Année** : une **semaine par ligne** (numéro ISO et dates à gauche), uniquement les
+- Vue **Année** : une semaine par ligne (numéro ISO et dates à gauche), uniquement les
   semaines qui contiennent au moins une tâche, regroupées sous un intitulé de mois. Dans
-  chaque semaine, seuls les **jours qui ont une tâche** sont affichés (« lundi 16 », « jeudi 2
+  chaque semaine, seuls les jours qui ont une tâche sont affichés (« lundi 16 », « jeudi 2
   avr. » si le mois change).
-- Seules les tâches **planifiées** (non faites) y figurent, à leur date prévue ; celles en
+- Seules les tâches planifiées (non faites) y figurent, à leur date prévue ; celles en
   retard ont un contour rouge.
-- Chaque tâche : **icône du type** (arroser, semis, plantation, récolte… couleur par type),
-  **photo du légume** (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue
+- Chaque tâche : icône du type (arroser, semis, plantation, récolte… couleur par type),
+  photo du légume (une par variété, 3 max en semaine, 1 en mois, puis `+N`), et en vue
   semaine le nom des cultures. Info-bulle : type, méthode, séries, description.
 - **Légende** sous le calendrier : icône ↔ type de tâche, pour les types présents sur la
   période.
 - **Glisser-déposer** (souris uniquement) : on glisse une tâche sur un autre jour (vues
   semaine, mois et année) pour changer sa date prévue ; la case cible s'entoure en pointillés
-  vert. Les tâches liées suivent automatiquement. **Désactivé sur écran tactile** (le défilement
-  ne doit pas décaler les tâches).
+  vert. Les tâches liées suivent automatiquement. Désactivé sur écran tactile (pour que le défilement ne décale pas les tâches).
 - **Simple clic** sur une tâche : formulaire d'édition. Clic sur un numéro de jour (ou « +N
   autres ») : vue semaine de ce jour.
-- Sur écran tactile : touche la tâche pour ouvrir le formulaire et change sa date avec le
-  calendrier flottant.
+- Sur écran tactile : toucher la tâche ouvre le formulaire, et sa date se change avec le calendrier flottant.
 
 ## Raccourcis (hors champs de saisie)
 
