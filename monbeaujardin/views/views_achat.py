@@ -13,21 +13,23 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 SECTIONS = {
     "plants": ("Plants à acheter", "Séries « Plant acheté » : plants à avoir en main à la plantation.",
-               "Plants", "À planter le"),
+               "Plants", "À planter à"),
     "seeds_direct": ("Graines — semis direct", "Séries « Semis direct » : graines à semer sur la planche "
-                     "(plants × graines par trou).", "Graines", "À semer le"),
+                     "(plants × graines par trou).", "Graines", "À semer à"),
     "seeds_nursery": ("Graines — semis en pépinière", "Séries « Mes plants » : graines à semer en pépinière, "
-                      "perte de pépinière comprise.", "Graines", "À semer le"),
+                      "perte de pépinière comprise.", "Graines", "À semer à"),
 }
 
 
 def columns(kind: str) -> list[dict]:
     _, _, quantity_label, date_label = SECTIONS[kind]
     cols = [("crop", "Culture"), ("variety", "Variété"), ("company", "Fournisseur"), ("quantity", quantity_label)]
+    if kind != "plants":                            # graines : PMG et fourchette du poids total
+        cols += [("pmg", "PMG (g)"), ("weight", "Poids total (g)")]
     if kind == "seeds_nursery":
         cols.append(("to_start", "Plants à produire"))
-    cols += [("series", "Séries"), ("first", date_label), ("detail", "Détail (date : quantité)")]
-    numeric = {"quantity", "to_start", "series"}
+    cols += [("series", "Séries"), ("detail", date_label)]
+    numeric = {"quantity", "pmg", "weight", "to_start", "series"}
     return [{"name": key, "label": label, "field": key, "align": "right" if key in numeric else "left",
              "sortable": key != "detail"} for key, label in cols]
 

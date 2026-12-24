@@ -83,6 +83,63 @@ def test_varieties_of_different_suppliers_are_kept_apart_and_sorted():
     assert [(r["crop"], r["company"], r["quantity"]) for r in rows] == [("Ail", "", 9), ("Tomate", "A", 4), ("Tomate", "Z", 3)]
 
 
+# ---------------------------------------------------------------- PMG et poids total
+def test_parse_pmg_reads_single_values_and_ranges():
+    assert achat.parse_pmg("40") == (40, 40)
+    assert achat.parse_pmg("1,5-1,8") == (1.5, 1.8)
+    assert achat.parse_pmg("8–12") == (8, 12)
+    assert achat.parse_pmg("") is None and achat.parse_pmg(None) is None and achat.parse_pmg("n.c.") is None
+
+
+def test_pmg_range_spans_all_the_sheets_of_a_crop():
+    assert achat.pmg_range("Céleri") == (0.35, 0.4)           # branche 0,4 / rave 0,35
+    assert achat.pmg_range("Tomate") == (2.3, 3.5)
+    assert achat.pmg_range("Ail") is None                     # pas de fiche de semis
+
+
+def test_fmt_range_adapts_decimals_and_collapses_equal_bounds():
+    assert achat.fmt_range(0.4, 0.8) == "0,4–0,8"
+    assert achat.fmt_range(0.024, 0.036) == "0,024–0,036"
+    assert achat.fmt_range(12.34, 15.0) == "12,3–15"
+    assert achat.fmt_range(1234.4, 1234.4) == "1234"
+    assert achat.fmt_range(5, 5) == "5"
+    assert achat.fmt_range(None, None) == ""
+
+
+def test_seed_lines_get_pmg_and_total_weight_range_but_not_plants():
+    pmg = {"Carotte": (1, 2), "Poireau": (2.5, 3.5)}
+    lists = achat.purchase_lists(SERIES, 2027, pmg_of=pmg.get)
+    (carrot,) = lists["seeds_direct"]
+    assert carrot["pmg"] == "1–2" and carrot["weight"] == "0,4–0,8"            # 400 graines × 1 à 2 g / 1000
+    (leek,) = lists["seeds_nursery"]
+    assert leek["pmg"] == "2,5–3,5" and leek["weight"] == "0,15–0,21"          # 60 graines
+    (tomato,) = lists["plants"]
+    assert tomato["pmg"] == "" and tomato["weight"] == ""
+
+
+def test_weight_uses_the_total_quantity_of_the_grouped_line():
+    series = [serie(1, "Carotte", "N", 1, 0, 300, "2027-04-01"), serie(2, "Carotte", "N", 1, 0, 700, "2027-05-01")]
+    (row,) = achat.purchase_lists(series, 2027, pmg_of=lambda crop: (1, 2))["seeds_direct"]
+    assert row["quantity"] == 1000 and row["weight"] == "1–2"
+
+
+def test_unknown_pmg_leaves_the_cells_empty():
+    (row,) = achat.purchase_lists(SERIES, 2027, pmg_of=lambda crop: None)["seeds_direct"]
+    assert row["pmg"] == "" and row["weight"] == ""
+
+
+def test_excel_has_pmg_weight_and_a_single_date_column():
+    from io import BytesIO
+    from openpyxl import load_workbook
+    lists = achat.purchase_lists(SERIES, 2027, pmg_of={"Carotte": (1, 2)}.get)
+    ws = load_workbook(BytesIO(achat.excel(lists))).active
+    headers = [c.value for c in ws[1]]
+    assert headers == ["Culture", "Variété", "Fournisseur", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
+                       "À planter / à semer à"]
+    carrot = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == "Carotte")
+    assert carrot[4] == "1–2" and carrot[5] == "0,4–0,8" and carrot[7] == "01-04-2027 : 400"
+
+
 # ---------------------------------------------------------------- écran
 def _expected(db, year):
     """Totaux recalculés directement en SQL, indépendamment de la logique testée (arrondi au supérieur par série)."""

@@ -14,13 +14,52 @@ calculées par l'application pour chaque série (mêmes chiffres que dans le pla
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Callable
 from datetime import date
 
-from monbeaujardin.logic import dates
+from monbeaujardin.logic import dates, hortaplan
 
 KINDS = ("plants", "seeds_direct", "seeds_nursery")
 KIND_OF_TYPE = {3: "plants", 1: "seeds_direct", 2: "seeds_nursery"}      # type de série → liste
 QUANTITY_FIELD = {"plants": "plants_needed", "seeds_direct": "seeds_number", "seeds_nursery": "seeds_number"}
+
+
+def parse_pmg(text) -> tuple[float, float] | None:
+    """PMG (poids de mille graines, en g) d'une fiche de semis : « 40 » → (40, 40), « 1,5-1,8 » → (1,5 ; 1,8).
+
+    None si le texte est vide ou illisible.
+    """
+    numbers = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", str(text or ""))]
+    if len(numbers) == 1:
+        return numbers[0], numbers[0]
+    if len(numbers) == 2:
+        return min(numbers), max(numbers)
+    return None
+
+
+def pmg_range(crop: str) -> tuple[float, float] | None:
+    """Fourchette de PMG (g) d'une culture d'après les fiches de semis : du plus petit au plus grand PMG des fiches
+    (une culture peut avoir plusieurs fiches, p. ex. céleri branche / céleri-rave). None si aucune fiche n'a de PMG."""
+    ranges = [r for fiche in hortaplan.semis_data(crop) if (r := parse_pmg(fiche.get("pmg_g")))]
+    return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None
+
+
+def _number(x: float) -> str:
+    """Nombre au format français, avec plus de décimales pour les petits poids (0,024 g ; 12,3 g ; 1 234 g)."""
+    digits = 0 if x >= 100 else 1 if x >= 10 else 2 if x >= 1 else 3
+    text = f"{x:.{digits}f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
+def fmt_range(low: float | None, high: float | None) -> str:
+    """« 0,4–0,5 » (ou « 0,4 » si min = max) ; vide si la fourchette est inconnue."""
+    if low is None or high is None:
+        return ""
+    a, b = _number(low), _number(high)
+    return a if a == b else f"{a}–{b}"
 
 
 def kind_of(row: dict) -> str | None:
@@ -65,11 +104,15 @@ def default_year(series: list[dict], today: date | None = None) -> int | None:
     return int(upcoming[0][:4]) if upcoming else max(int(p["when"][:4]) for p in purchases)
 
 
-def purchase_lists(series: list[dict], year: int, from_date: str | None = None) -> dict[str, list[dict]]:
+def purchase_lists(series: list[dict], year: int, from_date: str | None = None,
+                   pmg_of: Callable[[str], tuple[float, float] | None] = pmg_range) -> dict[str, list[dict]]:
     """Les trois listes pour une année, éventuellement limitées aux achats à partir d'une date (ISO).
 
     Chaque ligne : crop, variety, company, quantity, to_start (plants à produire, pépinière), series (nombre de
     séries), first (date d'achat la plus proche, ISO) et detail (« 12-05-2027 : 80 ; … »).
+    Pour les graines (semis direct et pépinière) : pmg (PMG en g, texte « min–max ») et weight (poids total en g,
+    texte « min–max », quantité × PMG / 1000) ; vides si la culture n'a pas de PMG connu. Les plants achetés n'ont
+    ni PMG ni poids.
     """
     groups: dict[tuple, dict] = {}
     for p in _purchases(series):
@@ -90,7 +133,11 @@ def purchase_lists(series: list[dict], year: int, from_date: str | None = None) 
         items = sorted(group.pop("items"))
         group["first"] = items[0][0]
         group["detail"] = " ; ".join(f"{dates.to_display(day)} : {qty}" for day, qty in items)
-        result[group.pop("kind")].append(group)
+        kind = group.pop("kind")
+        pmg = pmg_of(group["crop"]) if kind != "plants" else None
+        group["pmg"] = fmt_range(*pmg) if pmg else ""
+        group["weight"] = fmt_range(*(group["quantity"] * v / 1000 for v in pmg)) if pmg else ""
+        result[kind].append(group)
     return result
 
 
@@ -111,7 +158,8 @@ def excel(lists: dict[str, list[dict]]) -> bytes:
     ws = wb.active
     ws.title = "Achats"
 
-    headers = ["Culture", "Variété", "Fournisseur", "Quantité", "Séries", "Date d'achat", "Détail"]
+    headers = ["Culture", "Variété", "Fournisseur", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
+               "À planter / à semer à"]
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True)
@@ -124,8 +172,9 @@ def excel(lists: dict[str, list[dict]]) -> bytes:
                 row.get("variety", ""),
                 row.get("company", ""),
                 row.get("quantity", 0),
+                row.get("pmg", ""),
+                row.get("weight", ""),
                 row.get("series", 0),
-                row.get("first", ""),
                 row.get("detail", ""),
             ])
 
