@@ -124,7 +124,11 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
             if espece:
                 options["initialState"] = {"filter": {"filterModel": {"crop": {
                     "filterType": "text", "type": "contains", "filter": espece}}}}
-            grid = ui.aggrid(options).classes("w-full").style("height: 45vh")
+            # Mobile : la grille garde la largeur de ses colonnes ; le conteneur se fait glisser au doigt
+            total_width = sum(c["width"] for c in columns)
+            with ui.element("div").classes("w-full overflow-x-auto overscroll-x-contain"):
+                grid = ui.aggrid(options).classes("w-full").style(
+                    f"height: 45vh; min-width: {total_width}px")
             editor = ui.column().classes("w-full gap-2")
 
             def show(row) -> None:
@@ -141,7 +145,8 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
         store = appstate.STORE
         levels = (("family", "Famille", "fid", None), ("crop", "Espèce", "cid", "fid"),
                   ("variety", "Variété", "vid", "cid"))
-        with ui.row().classes("w-full items-center gap-4"):
+        # Boutons compacts (icônes seules, titre au-dessus) : les trois groupes tiennent sur une ligne en mobile
+        with ui.row().classes("w-full items-end gap-2 no-wrap overflow-x-auto"):
             for name, label, key, parent in levels:
                 parent_id = row[parent] if row and parent else None
                 actions = Actions(name, parent_id)
@@ -149,12 +154,17 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
                 if row and row[key] is not None:
                     item = next((i for i in store.ref_list(name, parent_id)
                                  if i[actions.ref.pk] == row[key]), None)
-                with ui.button_group().props("outline"):
-                    add = ui.button(label, icon="add", on_click=lambda a=actions: a.open_form(None))
-                    edit = ui.button(icon="edit", on_click=lambda a=actions, i=item: a.open_form(i))
-                    delete = ui.button(icon="delete", on_click=lambda a=actions, i=item: a.ask_delete(i))
-                    merge = (ui.button(icon="merge", on_click=lambda a=actions, i=item: a.ask_merge(i))
-                             .tooltip("Fusionner")) if name == "variety" else None
+                with ui.column().classes("gap-0 shrink-0"):
+                    ui.label(label).classes("text-xs font-medium text-grey-8")
+                    with ui.button_group().props("outline"):
+                        add = ui.button(icon="add", on_click=lambda a=actions: a.open_form(None)).props(
+                            "dense size=sm").tooltip(f"Ajouter une {label.lower()}")
+                        edit = ui.button(icon="edit", on_click=lambda a=actions, i=item: a.open_form(i)).props(
+                            "dense size=sm").tooltip("Modifier")
+                        delete = ui.button(icon="delete", on_click=lambda a=actions, i=item: a.ask_delete(i)).props(
+                            "dense size=sm").tooltip("Supprimer")
+                        merge = (ui.button(icon="merge", on_click=lambda a=actions, i=item: a.ask_merge(i))
+                                 .props("dense size=sm").tooltip("Fusionner")) if name == "variety" else None
                 if not store.writable or (parent and parent_id is None):
                     add.disable()
                 for button in (edit, delete, merge):
