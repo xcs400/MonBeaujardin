@@ -6294,7 +6294,7 @@
     ]
   },
   "source_semis": {
-    "source": "Voltz, Le Guide du Maraîcher Bio 2024, p. 186",
+    "source": "Voltz, Le Guide du Maraîcher Bio 2024, p. 186 ; compléments 2026 : Johnny's Selected Seeds, High Mowing Seeds, West Coast Seeds (Artichaut, Chou Kale, Fraisier, Gombo, Rhubarbe — PMG recoupés sur 2 sources)",
     "unites": "suffixe _g_m2 : grammes par m² ; _graines_m2 : graines par m² ; plants_m2 : plants par m² ; distances en cm ; pmg_g : poids de 1000 graines en g",
     "avertissement": "Valeurs indicatives"
   },
@@ -6310,6 +6310,15 @@
             "max": 0.8
           },
           "distances_cm": "30 x 20"
+        }
+      ]
+    },
+    "Artichaut": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Artichaut",
+          "pmg_g": "39-50"
         }
       ]
     },
@@ -6454,6 +6463,15 @@
             "min": 110,
             "max": 160
           }
+        }
+      ]
+    },
+    "Chou Kale": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Chou Kale",
+          "pmg_g": "3-5"
         }
       ]
     },
@@ -6779,6 +6797,33 @@
       ],
       "notes": [
         "Catalogue : cresson alénois uniquement"
+      ]
+    },
+    "Fraisier": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Fraisier",
+          "pmg_g": "0,3"
+        }
+      ]
+    },
+    "Gombo": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Gombo",
+          "pmg_g": "50-60"
+        }
+      ]
+    },
+    "Rhubarbe": {
+      "correspondance": "approchee",
+      "donnees": [
+        {
+          "nom_catalogue": "Rhubarbe",
+          "pmg_g": "14-15"
+        }
       ]
     },
     "Épinard": {
