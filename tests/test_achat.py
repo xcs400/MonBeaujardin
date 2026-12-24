@@ -92,7 +92,7 @@ def test_parse_pmg_reads_single_values_and_ranges():
 
 
 def test_pmg_range_spans_all_the_sheets_of_a_crop():
-    assert achat.pmg_range("Céleri") == (0.35, 0.4)           # branche 0,4 / rave 0,35
+    assert achat.pmg_range("Céleri") == (0.35, 0.5)           # fiches branche et rave : 0,35-0,5
     assert achat.pmg_range("Tomate") == (2.3, 3.5)
     assert achat.pmg_range("Ail") is None                     # pas de fiche de semis
 
