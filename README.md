@@ -106,7 +106,8 @@ Pour un déploiement Portainer, créez une Stack depuis le dépôt Git et indiqu
 `docker-compose.yml` comme fichier Compose. Portainer ne crée pas de fichier `.env` pendant un
 déploiement Git ; le Compose utilise donc `1234` si les variables ne sont pas définies. Définissez
 `DBGARDEN_UI_PASSWORD` et `SFTP_USER_PASSWORD` dans les variables d'environnement de la Stack pour
-choisir d'autres mots de passe.
+choisir d'autres mots de passe. **`PI_WEB_PASSWORD` est obligatoire** (service `pi`, voir plus bas) : sans
+elle, Compose refuse de démarrer toute la Stack.
 
 ### Volumes persistants
 
@@ -114,6 +115,7 @@ choisir d'autres mots de passe.
   de référence, correspondances, illustrations, sauvegardes. Il est initialisé au premier
   démarrage à partir des données du dépôt, puis conservé tel quel.
 - `sftp_config` : la configuration SSH.
+- `pi_agent_data`, `pi_cwd`, `pi_workspace` : l'agent Pi (réglages et clés API, dossiers de session, dépôts de travail).
 
 Le code s'exécute depuis l'image, pas depuis un volume : une mise à jour (Stack Portainer,
 `docker compose up --build`) remplace bien le code, **sans jamais écraser vos données** — base,
@@ -129,10 +131,37 @@ Utilisez par exemple :
 sftp -P 3333 admin@localhost
 ```
 
+### Agent Pi (interface web)
+
+Le service `pi` fait tourner l'agent de code [Pi](https://pi.dev) avec son interface web
+([Pi Web](https://github.com/agegr/pi-web)), sur <http://serveur:1234>. Tout se fait dans le navigateur,
+sans SSH. L'image (`docker/pi/Dockerfile`) ajoute à l'image officielle Chromium (navigation headless),
+curl et ripgrep ; git est déjà présent et l'agent a accès à internet.
+
+- **Connexion** : utilisateur `pi`, mot de passe = variable `PI_WEB_PASSWORD` de la Stack (obligatoire, pas
+  de valeur par défaut : l'agent exécute des commandes et lit ses clés API).
+- **Modèles et clés API** : *Settings → Models* dans l'interface (fournisseur, OAuth ou clé API).
+- **Navigateur** : *Settings* → plugins, installer `npm:pi-puppeteer`. Chromium est `/usr/bin/chromium`,
+  déjà lancé sans sandbox et avec `/dev/shm` agrandi (`shm_size`). Sans plugin, l'agent peut aussi lancer
+  `chromium --headless --dump-dom <url>` ou `--screenshot` depuis son shell.
+- **Git** : dans le terminal web, `git config --global user.name "..."`, `git config --global user.email "..."`,
+  puis `git clone https://github.com/xcs400/MonBeaujardin.git /workspace/MonBeaujardin`. La première
+  authentification HTTPS (identifiant + jeton d'accès personnel) est mémorisée. La config git et les
+  identifiants sont stockés dans le volume `pi_agent_data`, donc conservés d'une mise à jour à l'autre.
+  Variables facultatives : `GIT_USER_NAME`, `GIT_USER_EMAIL`.
+- **Variables facultatives** : `PI_WEB_PORT` (défaut `1234`), `PI_WEB_ALLOWED_HOSTS` (nom d'hôte exact si
+  l'interface est servie sous un nom de domaine ou derrière un proxy), `PI_WEB_VERSION` (version de Pi Web,
+  `latest` par défaut ; l'image de base est re-téléchargée à chaque déploiement).
+
+**Sécurité** : cet agent peut exécuter des commandes, modifier des fichiers et lit les clés API enregistrées.
+L'authentification est un simple mot de passe sur HTTP, sans chiffrement : ne l'exposez pas sur internet.
+Passez par un VPN ou un proxy HTTPS, ou limitez le port au réseau local. Le service n'a accès à aucun volume
+de l'application (`dbgarden_data` n'y est pas monté).
+
 ### Commandes utiles
 
 ```bash
-docker compose logs -f app  # suivre les journaux
+docker compose logs -f app  # suivre les journaux (de même : sftp, pi)
 docker compose down         # arrêter le service sans supprimer les données
 ```
 
@@ -168,7 +197,7 @@ data/                     données livrées : dbgarden.db (base initiale), varie
 legacy/                   anciennes applications Streamlit (app.py, dbvue.py)
 tests/                    tests pytest, conftest.py, rnm_fixtures.py et tests/data/ (base de test figée)
 scripts/                  install.sh, lancer.sh, lancer_saisie.bat
-docker/                   docker-entrypoint.sh
+docker/                   docker-entrypoint.sh ; pi/ : image de l'agent Pi (Dockerfile, entrypoint)
 docs/                     documentation utilisateur par module (sommaire : docs/index.md)
 Dockerfile, docker-compose.yml
 ```

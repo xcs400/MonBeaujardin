@@ -31,7 +31,42 @@ services:
       - app
     restart: unless-stopped
 
+  # Agent Pi, utilisable uniquement par le navigateur (pas de SSH) : http://serveur:1234, utilisateur « pi ».
+  # Réglages (modèles, clés API, plugins, skills) : Settings dans l'interface ; git : terminal web.
+  pi:
+    build:
+      context: ./docker/pi
+      pull: true
+      args:
+        PI_WEB_VERSION: "${PI_WEB_VERSION:-latest}"
+    init: true                      # récupère les processus Chromium orphelins
+    shm_size: "1gb"                 # Chromium plante avec le /dev/shm par défaut (64 Mo)
+    ports:
+      - "${PI_WEB_PORT:-1234}:30141"
+    environment:
+      TZ: Europe/Paris
+      PORT: "30141"
+      PI_WEB_HOSTNAME: "0.0.0.0"
+      PI_WEB_NO_OPEN: "1"
+      # Pas de valeur par défaut : l'agent exécute des commandes et lit les clés API (utilisateur « pi »).
+      PI_WEB_PASSWORD: "${PI_WEB_PASSWORD:?Définir PI_WEB_PASSWORD dans les variables de la Stack}"
+      # Nom d'hôte exact si l'interface est servie derrière un proxy ou sous un nom de domaine.
+      PI_WEB_ALLOWED_HOSTS: "${PI_WEB_ALLOWED_HOSTS:-}"
+      PI_WEB_SKIP_VERSION_CHECK: "1"
+      PI_CODING_AGENT_DIR: /home/node/.pi/agent
+      # Optionnel : identité des commits (sinon : git config --global user.name ... dans le terminal web).
+      GIT_USER_NAME: "${GIT_USER_NAME:-}"
+      GIT_USER_EMAIL: "${GIT_USER_EMAIL:-}"
+    volumes:
+      - pi_agent_data:/home/node/.pi/agent   # sessions, clés API, plugins, skills, config git
+      - pi_cwd:/home/node/pi-cwd             # dossiers de session créés par défaut
+      - pi_workspace:/workspace              # dépôts clonés et fichiers de travail de l'agent
+    restart: unless-stopped
+
 volumes:
   dbgarden_data:
   dbgarden_source:
   sftp_config:
+  pi_agent_data:
+  pi_cwd:
+  pi_workspace:
