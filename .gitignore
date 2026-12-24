@@ -11,6 +11,9 @@ __pycache__/
 *.db-shm
 *.db-wal
 
+# Dépendances Node.js (Playwright installé via npm, jamais commis)
+node_modules/
+
 # Fichiers générés par les outils
 .coverage
 htmlcov/
