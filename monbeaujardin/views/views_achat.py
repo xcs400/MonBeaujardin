@@ -23,7 +23,7 @@ SECTIONS = {
 
 def columns(kind: str) -> list[dict]:
     _, _, quantity_label, date_label = SECTIONS[kind]
-    cols = [("crop", "Culture"), ("variety", "Variété"), ("company", "Fournisseur"), ("quantity", quantity_label)]
+    cols = [("crop", "Culture"), ("variety", "Variété"), ("quantity", quantity_label)]
     if kind != "plants":                            # graines : PMG et fourchette du poids total
         cols += [("pmg", "PMG (g)"), ("weight", "Poids total (g)")]
     if kind == "seeds_nursery":
@@ -85,6 +85,6 @@ def render() -> None:
         ui.button("PDF", icon="picture_as_pdf",
                   on_click=lambda: ui.run_javascript("window.print()")).props("flat no-caps dense").tooltip(
             "Imprimer la liste d'achat ou l'enregistrer en PDF").mark("achat-pdf")
-    ui.label("Quantités calculées pour chaque série du plan de culture, regroupées par variété et fournisseur. "
+    ui.label("Quantités calculées pour chaque série du plan de culture, regroupées par variété. "
              "La date est celle où il faut avoir les plants ou les graines.").classes("text-xs text-grey-7")
     lists()

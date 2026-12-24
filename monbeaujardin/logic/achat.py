@@ -158,7 +158,7 @@ def excel(lists: dict[str, list[dict]]) -> bytes:
     ws = wb.active
     ws.title = "Achats"
 
-    headers = ["Culture", "Variété", "Fournisseur", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
+    headers = ["Culture", "Variété", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
                "À planter / à semer à"]
     ws.append(headers)
     for cell in ws[1]:
@@ -170,7 +170,6 @@ def excel(lists: dict[str, list[dict]]) -> bytes:
             ws.append([
                 row.get("crop", ""),
                 row.get("variety", ""),
-                row.get("company", ""),
                 row.get("quantity", 0),
                 row.get("pmg", ""),
                 row.get("weight", ""),

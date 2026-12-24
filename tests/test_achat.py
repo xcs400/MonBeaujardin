@@ -134,10 +134,10 @@ def test_excel_has_pmg_weight_and_a_single_date_column():
     lists = achat.purchase_lists(SERIES, 2027, pmg_of={"Carotte": (1, 2)}.get)
     ws = load_workbook(BytesIO(achat.excel(lists))).active
     headers = [c.value for c in ws[1]]
-    assert headers == ["Culture", "Variété", "Fournisseur", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
+    assert headers == ["Culture", "Variété", "Quantité", "PMG (g)", "Poids total (g)", "Séries",
                        "À planter / à semer à"]
     carrot = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == "Carotte")
-    assert carrot[4] == "1–2" and carrot[5] == "0,4–0,8" and carrot[7] == "01-04-2027 : 400"
+    assert carrot[3] == "1–2" and carrot[4] == "0,4–0,8" and carrot[6] == "01-04-2027 : 400"
 
 
 # ---------------------------------------------------------------- écran
