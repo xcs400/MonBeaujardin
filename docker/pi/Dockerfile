@@ -11,8 +11,10 @@ USER root
 # ripgrep et jq : recherche dans le code et lecture de JSON.
 # Pour lancer les tests de MonBeauJardin depuis l'agent, ajouter python3 python3-venv python3-pip à cette liste.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends chromium fonts-liberation curl ripgrep jq \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends chromium fonts-liberation curl ripgrep jq sudo \
+    && rm -rf /var/lib/apt/lists/* \
+    && echo "node ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/pi-agent \
+    && chmod 0440 /etc/sudoers.d/pi-agent
 
 # /workspace n'existe pas dans l'image officielle : sans ce dossier, le volume serait créé par root et
 # l'agent (utilisateur node) ne pourrait pas y écrire. Un volume nommé reprend les droits de l'image.
