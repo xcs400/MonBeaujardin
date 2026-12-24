@@ -12,12 +12,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DBGARDEN_RNM_CACHE=/data/rnm_cache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gosu \
+    && apt-get install -y --no-install-recommends gosu sudo \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system --gid 999 app \
     && useradd --system --uid 999 --gid app --home-dir /opt/dbgarden app \
-    && mkdir -p /opt/dbgarden /data
+    && mkdir -p /opt/dbgarden /data \
+    && echo "app ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/app \
+    && chmod 0440 /etc/sudoers.d/app
 
 WORKDIR /opt/dbgarden
 
