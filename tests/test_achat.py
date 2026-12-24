@@ -30,7 +30,7 @@ def test_each_planting_type_goes_to_its_own_list():
 
 def test_same_variety_is_grouped_with_the_detail_of_each_series():
     (tomato,) = achat.purchase_lists(SERIES, 2027)["plants"]
-    assert tomato["quantity"] == 20 and tomato["series"] == 2 and tomato["company"] == "Pépinière Martin"
+    assert tomato["quantity"] == 20 and tomato["series"] == 2
     assert tomato["first"] == "2027-05-10"
     assert tomato["detail"] == "10-05-2027 : 12 ; 20-06-2027 : 8"          # dates au format de l'application
 
@@ -76,11 +76,11 @@ def test_default_year_is_the_year_of_the_next_purchase():
     assert achat.default_year([], date(2026, 1, 1)) is None
 
 
-def test_varieties_of_different_suppliers_are_kept_apart_and_sorted():
+def test_varieties_are_grouped_without_the_supplier_and_sorted():
     series = [serie(1, "Tomate", "B", 3, 3, 0, "2027-05-01", company="Z"), serie(2, "Tomate", "B", 3, 4, 0, "2027-05-02", company="A"),
               serie(3, "Ail", "Rose", 3, 9, 0, "2027-05-03")]
     rows = achat.purchase_lists(series, 2027)["plants"]
-    assert [(r["crop"], r["company"], r["quantity"]) for r in rows] == [("Ail", "", 9), ("Tomate", "A", 4), ("Tomate", "Z", 3)]
+    assert [(r["crop"], r["quantity"]) for r in rows] == [("Ail", 9), ("Tomate", 7)]
 
 
 # ---------------------------------------------------------------- PMG et poids total

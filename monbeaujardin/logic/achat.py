@@ -108,7 +108,7 @@ def purchase_lists(series: list[dict], year: int, from_date: str | None = None,
                    pmg_of: Callable[[str], tuple[float, float] | None] = pmg_range) -> dict[str, list[dict]]:
     """Les trois listes pour une année, éventuellement limitées aux achats à partir d'une date (ISO).
 
-    Chaque ligne : crop, variety, company, quantity, to_start (plants à produire, pépinière), series (nombre de
+    Chaque ligne : crop, variety, quantity, to_start (plants à produire, pépinière), series (nombre de
     séries), first (date d'achat la plus proche, ISO) et detail (« 12-05-2027 : 80 ; … »).
     Pour les graines (semis direct et pépinière) : pmg (PMG en g, texte « min–max ») et weight (poids total en g,
     texte « min–max », quantité × PMG / 1000) ; vides si la culture n'a pas de PMG connu. Les plants achetés n'ont
@@ -118,17 +118,16 @@ def purchase_lists(series: list[dict], year: int, from_date: str | None = None,
     for p in _purchases(series):
         if int(p["when"][:4]) != int(year) or (from_date and p["when"] < from_date):
             continue
-        key = (p["kind"], (p.get("crop") or "").lower(), (p.get("variety") or "").lower(),
-               (p.get("seed_company") or "").lower())
+        key = (p["kind"], (p.get("crop") or "").lower(), (p.get("variety") or "").lower())
         group = groups.setdefault(key, {
             "kind": p["kind"], "crop": p.get("crop") or "", "variety": p.get("variety") or "",
-            "company": p.get("seed_company") or "", "quantity": 0, "to_start": 0, "series": 0, "items": []})
+            "quantity": 0, "to_start": 0, "series": 0, "items": []})
         group["quantity"] += p["qty"]
         group["to_start"] += int(p.get("plants_to_start") or 0) if p["kind"] == "seeds_nursery" else 0
         group["series"] += 1
         group["items"].append((p["when"], p["qty"]))
     result: dict[str, list[dict]] = {kind: [] for kind in KINDS}
-    for key in sorted(groups, key=lambda k: (k[1], k[2], k[3])):
+    for key in sorted(groups, key=lambda k: (k[1], k[2])):
         group = groups[key]
         items = sorted(group.pop("items"))
         group["first"] = items[0][0]
