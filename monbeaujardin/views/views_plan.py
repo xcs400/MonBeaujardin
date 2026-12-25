@@ -438,8 +438,6 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
             ui.table(columns=columns, rows=germ_rows, row_key="source_nom").props(
                 "dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
                 "w-full").mark("calendar-germination-table")
-            if note := hortaplan.germination_source_note():
-                ui.label(f"Données de germination : {note}").classes("text-caption text-grey-7")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
 
