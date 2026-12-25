@@ -107,12 +107,6 @@ def decode(crop: str) -> list[dict]:
     } for variant, lines in sorted(groups.items(), key=lambda g: (g[0] is not None, g[0] or ""))]
 
 
-def source_note() -> str:
-    data = load()
-    place = data.get("localisation", {})
-    return (f"Calendrier de référence — {place.get('nom', '')} ({place.get('departement', '')}), "
-            f"altitude {place.get('altitude_m', '?')} m. Fenêtres récurrentes, sans année fixe.")
-
 
 # ---------------------------------------------------------------------------------------------
 # Durées, semaines et graphique des périodes

@@ -352,7 +352,6 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                     dialog.close()
                     on_use(line["row"], f"{group['name']} · {line['step']}")
                 table.on("use", use)
-        ui.label(hortaplan.source_note()).classes("text-caption text-grey-7")
 
         # --- Données de semis (bloc « semis » du JSON) --------------------------
         fiches = hortaplan.semis_data(crop)

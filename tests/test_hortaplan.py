@@ -195,11 +195,6 @@ def test_decode_carries_the_durations_and_the_graph_for_the_help_window():
     line = hortaplan.decode("Tomate")[0]["lines"][0]
     assert re.fullmatch(r"S\d+ → S\d+ · \d+ j", line["window_extra"]) and line["bar"].startswith("<svg")
 
-
-def test_calendar_source_note_no_longer_names_the_original_product():
-    assert "Hortaplan" not in hortaplan.source_note() and hortaplan.source_note().startswith("Calendrier de référence")
-
-
 # ---------------------------------------------------------------- « risque de gel » et « code secondaire » supprimés
 def test_frost_risk_and_secondary_code_are_gone_from_the_data_and_the_model():
     for crop, lines in hortaplan.load()["cultures"].items():
