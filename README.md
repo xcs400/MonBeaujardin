@@ -211,65 +211,9 @@ depuis l'application, ou se définit par son chemin dans les paramètres.
 
 # Sauvegarde et restauration
 
-L'onglet **Sauvegardes** propose deux niveaux de sauvegarde : la base seule (automatique) et la
-sauvegarde complète (base + fichiers, manuelle).
-
-## Sauvegardes de la base seule
-
-- Une copie de la base (copie cohérente via l'API SQLite, base lisible même pendant une écriture)
-est faite automatiquement avant la première écriture de chaque session : chaque session de
-travail commence donc par une sauvegarde. Le bouton **« Sauvegarder
-maintenant »** en crée une à la demande.
-- Les fichiers sont posés dans le dossier `backups/` (variable `DBGARDEN_BACKUP_DIR`) sous la forme
-`<base>-AAAAMMJJ-HHMMSS-<marque>.db` (marque `avant-ecriture` ou `manuelle`). Les 15 plus
-récentes sont conservées pour chaque base ; les anciennes sont supprimées.
-- La liste (date, nom, taille) offre un bouton de téléchargement pour chaque sauvegarde.
-
-## Sauvegarde complète
-
-**« Créer et télécharger la sauvegarde »** crée un seul zip qui contient la base de données
-et tout ce qui est stocké en dehors d'elle :
-
-| Contenu | Fichiers |
-|---|---|
-| Base de données (case « Inclure la base de données ») | copie cohérente de la base |
-| Calendrier de référence | `calendrier_hortaplan.json` |
-| Correspondances | `variety_images.json` (images des variétés), `rnm_mapping.json` (prix du marché) |
-| Illustrations des variétés | le dossier `illustrations_potager/` |
-| Réglages d'affichage | format des dates, fournisseur |
-
-Le mot de passe, le secret de session et le chemin de la base ne sont jamais inclus : ils sont
-propres à chaque installation. Le zip est téléchargé et aussi gardé dans le dossier des
-sauvegardes sous la forme `sauvegarde-complete-AAAAMMJJ-HHMMSS.zip` (les 5 plus récentes,
-ainsi que les 5 dernières sauvegardes de sécurité, sont conservées) ; la liste de l'écran donne la
-date, le nom, la taille et un bouton de téléchargement et de restauration pour chacune.
-
-## Restaurer
-
-On restaure depuis la liste (icône de restauration) ou en téléversant un zip quelconque
-(**Choisir la sauvegarde (.zip)**). L'application le vérifie d'abord, puis demande quelles
-catégories restaurer : on peut ne recharger que le calendrier et les illustrations sans toucher
-à la base. Un résumé liste ce qui a été restauré et les fichiers éventuellement ignorés.
-
-- **Vérification** (rien n'est écrit avant qu'elle passe) : le zip doit être lisible et contenir un
-  `manifest.json` signé MonBeaujardin (une sauvegarde d'une version plus récente est refusée) ;
-  chaque fichier est contrôlé par sa taille et son empreinte SHA-256, seuls les noms attendus
-  sont acceptés (aucun chemin ne peut sortir de son dossier), les JSON doivent être lisibles et
-  cohérents, les images reconnues, et le tout est limité à 5 000 fichiers / 600 Mo décompressé.
-  Tout zip altéré, incomplet ou fabriqué est refusé avec le motif en clair.
-- Avant toute restauration, l'état actuel est sauvegardé dans `avant-restauration-….zip` :
-  une restauration se défait. Si cette sauvegarde de sécurité échoue, rien n'est restauré.
-- Calendrier et correspondances : les fichiers sont remplacés (écriture atomique ; le calendrier
-  est rechargé immédiatement). Illustrations : ajoutées ou remplacées, jamais supprimées.
-  Réglages : appliqués (seuls les réglages connus et plausibles sont repris).
-- Base de données (décochée par défaut, sauf s'il n'y en a aucune) : la copie restaurée est posée
-  dans le dossier des imports sous un nom du type `<base>-restauree-AAAAMMJJ-HHMMSS.db`, vérifiée
-  comme base DBGarden, puis devient la base active ; la base précédente reste intacte sur le
-  disque. Le verrou lecture seule désactive la restauration.
-- Les zip téléversés puis abandonnés (fenêtre fermée, navigateur quitté) sont supprimés
-  automatiquement au bout d'une heure.
-
-Sous Docker, les sauvegardes sont conservées dans le volume des données (`/data`).
-
+L'onglet **Sauvegardes** propose deux niveaux : la sauvegarde de la **base seule** (automatique
+avant la première écriture de chaque session, dossier `backups/`) et la **sauvegarde complète**
+(base + calendrier, correspondances, illustrations, réglages) en un zip téléchargeable. La
+restauration est guidée et vérifiée (signature, empreintes, restauration réversible).
 
 > Détails complets dans la documentation : [Paramètres → Sauvegardes](docs/07-parametres.md).

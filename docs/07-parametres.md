@@ -139,11 +139,13 @@ Deux niveaux de sauvegarde : la **base seule** (automatique) et la **sauvegarde 
 
 ### Sauvegardes de la base seule
 
-- Une copie de la base (copie cohérente via l'API SQLite) est faite automatiquement avant la
-  première écriture de chaque session : chaque session de travail commence donc par une
-  sauvegarde. Le bouton **« Sauvegarder maintenant »** en crée une à la demande.
-- Les fichiers sont posés dans le dossier `backups/`. Les 15 plus récentes sont conservées ;
-  les anciennes sont supprimées.
+- Une copie de la base (copie cohérente via l'API SQLite, base lisible même pendant une
+  écriture) est faite automatiquement avant la première écriture de chaque session : chaque
+  session de travail commence donc par une sauvegarde. Le bouton **« Sauvegarder
+  maintenant »** en crée une à la demande.
+- Les fichiers sont posés dans le dossier `backups/` (variable `DBGARDEN_BACKUP_DIR`) sous
+  la forme `<base>-AAAAMMJJ-HHMMSS-<marque>.db` (marque `avant-ecriture` ou `manuelle`).
+  Les 15 plus récentes sont conservées ; les anciennes sont supprimées.
 - La liste (date, nom, taille) offre un bouton de téléchargement pour chaque sauvegarde.
 
 ### Sauvegarde complète
@@ -162,7 +164,9 @@ et tout ce qui est stocké en dehors d'elle :
 Le mot de passe, le secret de session et le chemin de la base ne sont jamais inclus : ils
 sont propres à chaque installation. Le zip est téléchargé et aussi gardé dans le dossier des
 sauvegardes sous la forme `sauvegarde-complete-AAAAMMJJ-HHMMSS.zip` (les 5 plus récentes,
-ainsi que les 5 dernières sauvegardes de sécurité, sont conservées).
+ainsi que les 5 dernières sauvegardes de sécurité, sont conservées) ; la liste de l'écran
+donne la date, le nom, la taille et un bouton de téléchargement et de restauration pour
+chacune.
 
 ### Restaurer
 
@@ -182,7 +186,7 @@ qui a été restauré et les fichiers éventuellement ignorés.
   une restauration se défait. Si cette sauvegarde de sécurité échoue, rien n'est restauré.
 - Calendrier et correspondances : les fichiers sont remplacés (écriture atomique ; le
   calendrier est rechargé immédiatement). Illustrations : ajoutées ou remplacées, jamais
-  supprimées. Réglages : appliqués.
+  supprimées. Réglages : appliqués (seuls les réglages connus et plausibles sont repris).
 - Base de données (décochée par défaut, sauf s'il n'y en a aucune) : la copie restaurée est
   posée dans le dossier des imports sous un nom du type
   `<base>-restauree-AAAAMMJJ-HHMMSS.db`, vérifiée comme base DBGarden, puis devient la base
