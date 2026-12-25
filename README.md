@@ -22,7 +22,7 @@ Documentation utilisateur, par module : [`docs/index.md`](docs/index.md)
 
 Application locale de suivi des récoltes et des paramètres du jardin, construite avec Python et NiceGUI.
 
-Ce logiciel est inspiré de Qrop (<https://qrop.frama.io/>) et, dans une moindre mesure, de Brinjel (son évolution). Il s'adresse plutôt à des jardiniers qu'à des maraîchers : certains modules ont donc été supprimés.
+Il s'adresse plutôt à des jardiniers qu'à des maraîchers : seuls les modules utiles au jardin ont été conservés.
 
 L'interface est un navigateur web (PC ou mobile).
 La base de données est un fichier SQLite.
@@ -223,6 +223,3 @@ restauration est guidée et vérifiée (signature, empreintes, restauration rév
 Ce logiciel est un logiciel libre ; vous pouvez le redistribuer et/ou le modifier selon les
 termes de la **licence publique générale GNU (GPL-3.0)** publiée par la Free Software
 Foundation. Consultez le fichier [`LICENSE`](LICENSE) pour le texte complet.
-
-Portage et adaptation du logiciel libre [Qrop](https://qrop.frama.io/) (André Hoarau),
-lui-même sous GPL-3.0.

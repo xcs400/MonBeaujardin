@@ -330,8 +330,6 @@ def about() -> None:
             "- **Analyses** : cumuls, financier, rendement au m², évolution\n"
             "- **Prix du marché** bio, comparés à tes prix de vente\n\n"
             "📚 [Documentation utilisateur](https://github.com/xcs400/MonBeauJardin/blob/main/docs/index.md)\n\n"
-            "Portage et adaptation du logiciel libre "
-            "[Qrop](https://qrop.frama.io/) (André Hoarau).\n\n"
             "Logiciel libre sous licence "
             "[GPL-3.0](https://github.com/xcs400/MonBeauJardin/blob/main/LICENSE).")
         ui.button("Fermer", on_click=dlg.close).props("flat")
