@@ -1,7 +1,7 @@
 # Informations développeur
 
-Document de référence technique : structure de la base de données (schéma 20), migrations,
-et formats des fichiers JSON annexes.
+Document de référence technique : structure de la base de données et formats des fichiers
+JSON annexes.
 Documentation utilisateur : [`docs/index.md`](../docs/index.md).
 
 ---
@@ -14,7 +14,7 @@ Documentation utilisateur : [`docs/index.md`](../docs/index.md).
 |-----|--------|
 | `planting_view` | **Cœur de l'application** — presque toutes les lectures de séries passent par elle (jointures variety/crop/family/unit/seed_company/keyword/task, dates planifiées vs réelles, `planting_rank`, `bed_revenue`) |
 
-C'est la seule vue de la base depuis le schéma 20 (les 11 autres, sans lecteur, ont été supprimées).
+C'est la seule vue de la base.
 
 ### 1.2 Tables
 
@@ -41,27 +41,16 @@ Le schéma attendu est **20** (`store.EXPECTED_SCHEMA`). Une base d'une version 
 **mise à jour automatiquement** à son activation (`Store._migrate_if_needed`) : sauvegarde
 « avant-migration » d'abord, migration en transaction, échec = base en lecture seule.
 
-**19 → 20** : suppression des modules hérités de Qrop jamais portés :
+Une migration reconstruit les tables concernées (le DDL contient des commentaires qui rendent
+`DROP COLUMN` invalide) : `PRAGMA legacy_alter_table` évite de réécrire les FK des tables
+enfantes pendant le renommage, les triggers sont recréés et les colonnes manquantes sont
+tolérées.
 
-- **Tables supprimées** : dépenses (`expense`, `expense_category`, `expense_file`, `input`,
-  `planting_expense`, `location_expense`), semoirs (`seeder` et 3 tables de pignons),
-  utilisateurs (`user`, `role` — l'app est mono-utilisateur), affectations et pièces jointes
-  (`task_assignment`, `note_file`, `file`), modèles de tâches (`task_template`,
-  `template_task`), `finished_reason`.
-- **Colonnes supprimées** : `planting` (11 : tray_size, trays_to_start, yield_per_hectare,
-  seeds_per_gram, seeds_quantity, seeds_percentage, les 4 seeder_*, finished_reason_id),
-  `task` (2 : template_date_type, template_task_id).
-- **Vues supprimées** : les 11 vues sans lecteur ; `planting_view` recréée sans
-  `surface_revenue` (utilise yield_per_hectare, supprimé).
-- Les tables `planting` et `task` sont **reconstruites** (le DDL d'origine contient des
-  commentaires qui rendent `DROP COLUMN` invalide) : `PRAGMA legacy_alter_table` pour ne pas
-  réécrire les FK des tables enfants pendant le renommage, triggers recréés, colonnes
-  manquantes tolérées (bases plus anciennes).
-- `tests/data/dbgarden_test_v19.db` : copie figée v19 servant au test de migration
-  (`test_v19_base_is_migrated_to_the_current_schema`).
+`tests/data/dbgarden_test_v19.db` : copie figée d'une base ancienne servant au test de
+migration (`test_v19_base_is_migrated_to_the_current_schema`).
 
-**Compatibilité des sauvegardes** : une ancienne sauvegarde complète contenant une base v19
-se restaure sans erreur ; la base restaurée (posée dans `imports/`) est migrée en v20 à son
+**Compatibilité des sauvegardes** : une sauvegarde complète contenant une base plus ancienne
+se restaure sans erreur ; la base restaurée (posée dans `imports/`) est migrée à son
 activation, comme pour toute base ouverte.
 
 ## 2. Fichiers JSON annexes (`data/`)
