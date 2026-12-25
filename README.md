@@ -192,7 +192,6 @@ monbeaujardin/            paquet Python de l'application
   tools/                  utilitaires en ligne de commande (import_calendrier)
 data/                     données livrées : dbgarden.db (base initiale), variety_images.json,
                           rnm_mapping.json, calendrier_hortaplan.json, illustrations_potager/
-legacy/                   anciennes applications Streamlit (app.py, dbvue.py)
 tests/                    tests pytest, conftest.py, rnm_fixtures.py et tests/data/ (base de test figée)
 scripts/                  install.sh, lancer.sh, lancer_saisie.bat
 docker/                   docker-entrypoint.sh ; pi/ : image de l'agent Pi (Dockerfile, entrypoint)

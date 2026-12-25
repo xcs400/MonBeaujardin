@@ -12,7 +12,6 @@ htmlcov
 
 # Non nécessaires à l'exécution de l'image
 tests
-legacy
 docs
 scripts
 README.md
