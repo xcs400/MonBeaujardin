@@ -2,19 +2,24 @@
 
 [Sommaire](index.md) · Suivant : [Plan de culture](02-plan-de-culture.md)
 
-## Mot de passe
+## Démarrer avec l'application
 
-L'application est mono-utilisateur : il n'y a pas de nom d'utilisateur, seulement un mot de passe.
+Au premier lancement, l'application demande le mot de passe (variable d'environnement
+`DBGARDEN_UI_PASSWORD`, `1234` par défaut avec Docker). Le changement, l'activation et la
+désactivation du mot de passe sont décrits dans [Paramètres → User](07-parametres.md).
 
-- Le mot de passe initial est la valeur de `DBGARDEN_UI_PASSWORD` (`1234` par défaut avec Docker).
-  Il se change dans **Paramètres → User** (4 caractères au minimum) : le nouveau mot de passe est
-  enregistré haché dans `config.json` (conservé dans le volume `dbgarden_data` avec Docker)
-  et remplace celui de l'environnement.
-- La case **« Protéger l'application par un mot de passe »** (même onglet) permet de le
-  désactiver : l'application démarre alors directement, sans page de connexion. Pour la
-  réactiver il faut qu'un mot de passe existe.
-- La session qui change le mot de passe reste ouverte ; les autres sessions ouvertes avec l'ancien mot
-  de passe doivent se reconnecter.
+**Parcours conseillé pour prendre l'application en main :**
+
+1. **Créer des séries au Plan de culture** (raccourci 1) : c'est le cœur de l'application.
+   L'aide « calendrier de référence » préremplit les dates de semis et de plantation.
+2. **Suivre le Calendrier des tâches** (2) : ce qu'il faut faire semaine par semaine,
+   ce qui est en retard, ce qui est fait.
+3. **Placer les séries dans l'Assolement** (3) : planches, parcelles et rotations.
+4. **Enregistrer les Récoltes** (4) au fil de la saison.
+5. **Consulter les Analyses** (5) : cumuls, rendement au m², évolution.
+
+Les données de référence (familles, espèces, variétés, unités, prix du marché…) se règlent
+dans **Paramètres**, ainsi que les sauvegardes.
 
 ## Menu et navigation
 

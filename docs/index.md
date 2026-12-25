@@ -9,7 +9,7 @@ Pour installer l'application, voir le [README](../README.md) à la racine du dé
 
 | Page | Contenu |
 |---|---|
-| [1. Démarrage et navigation](01-demarrage.md) | mot de passe, menu, raccourcis, format des dates |
+| [1. Démarrage et navigation](01-demarrage.md) | parcours de démarrage, menu, raccourcis |
 | [2. Plan de culture](02-plan-de-culture.md) | calendrier des séries, tableur, liste des courses (Achat) |
 | [3. Calendrier des tâches](03-calendrier-des-taches.md) | liste hebdomadaire, vue Calendrier, raccourcis |
 | [4. Assolement (parcellaire)](04-assolement.md) | emplacements, rotations, vue des planches, plan des parcelles |

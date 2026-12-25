@@ -7,10 +7,8 @@ La page **Paramètres** est organisée en 8 onglets (le dernier ouvert est mémo
 **Général**, **Familles, espèces, variétés**, **Tâches**, **Unités**, **Plan des parcelles**,
 **Prix du marché**, **Sauvegardes**, **User**.
 
-Le mot de passe (onglet User) est décrit dans [Démarrage](01-demarrage.md) ; le plan des
-parcelles dans [Assolement](04-assolement.md).
-
-![Onglet User — mot de passe et protection](images/07-parametres-user.png)
+Le plan des parcelles est décrit dans [Assolement](04-assolement.md) ; le mot de passe
+(onglet **User**) dans la section [User](#user-mot-de-passe-et-protection) ci-dessous.
 
 ## Général : base de données et réglages
 
@@ -189,3 +187,20 @@ qui a été restauré et les fichiers éventuellement ignorés.
   automatiquement au bout d'une heure.
 
 Sous Docker, les sauvegardes sont conservées dans le volume des données (`/data`).
+
+## User : mot de passe et protection
+
+![Onglet User — mot de passe et protection](images/07-parametres-user.png)
+
+L'application est mono-utilisateur : il n'y a pas de nom d'utilisateur, seulement un
+mot de passe.
+
+- Le mot de passe initial est la valeur de `DBGARDEN_UI_PASSWORD` (`1234` par défaut avec
+  Docker). Il se change dans cet onglet (4 caractères au minimum) : le nouveau mot de passe
+  est enregistré haché dans `config.json` (conservé dans le volume `dbgarden_data` avec
+  Docker) et remplace celui de l'environnement.
+- La case **« Protéger l'application par un mot de passe »** permet de désactiver la
+  protection : l'application démarre alors directement, sans page de connexion. Pour la
+  réactiver, il faut qu'un mot de passe existe.
+- La session qui change le mot de passe reste ouverte ; les autres sessions ouvertes avec
+  l'ancien mot de passe doivent se reconnecter.
