@@ -1329,8 +1329,8 @@ def render() -> None:
                                 ).tooltip(beds)
                                 note_texts = row.get("note_texts") or ""
                                 if note_texts:
-                                    ui.icon("text_fields", color="primary").classes(
-                                        "w-[40px] sm:w-[48px] shrink-0 text-xs").tooltip(
+                                    ui.icon("comment", color="primary").classes(     # bulle : la série a des notes
+                                        "w-[40px] sm:w-[48px] shrink-0 text-base").tooltip(
                                         note_texts)
                                 else:
                                     ui.element("div").classes("w-[40px] sm:w-[48px] shrink-0")
