@@ -92,7 +92,8 @@ def render_market_prices() -> None:
     # ------------------------------------------------------------ correspondance
     inputs: dict[str, ui.select] = {}
     priced = set(qp0["culture"])
-    crops = sorted({*priced, *(r["crop"] for r in store.ref_list("crop")), *marche.load_mapping()},
+    # ref_list("crop") serait vide (une espèce a une famille parente) : ref_options liste toutes les espèces.
+    crops = sorted({*priced, *store.ref_options("crop").values(), *marche.load_mapping()},
                    key=str.casefold)
     catalog = marche.catalog()
     with ui.expansion("Correspondance culture DBGarden → produits RNM", icon="link",

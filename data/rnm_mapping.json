@@ -1,14 +1,17 @@
 {
  "Ail": "ail",
  "Aubergine": "aubergine",
- "Betterave": "betterave",
+ "Betterave": "betterave-rouge",
  "Carotte": "carotte",
- "Chou pommé": "chou-pomme",
+ "Chou pommé": "chou",
  "Courge": "courge",
  "Courgette": "courgette",
  "Fève": "feve",
  "Haricot": "haricot",
  "Laitue": "laitue",
  "Navet": "navet",
+ "Pois": "pois",
+ "Pomme de terre": "pomme-de-terre",
+ "Rhubarbe": "rhubarbe",
  "Tomate": "tomate"
 }
