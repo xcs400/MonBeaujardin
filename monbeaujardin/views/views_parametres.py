@@ -1042,8 +1042,9 @@ def general_tab() -> None:
             ).props("accept=.db,.sqlite,.sqlite3").classes("grow")
         if store.available:
             ver = store.schema_version
-            ui.label(f"Version du schéma : {ver}" + ("  ✓" if ver == 19 else "  ⚠ (19 attendu)"
-                                                    )).classes("text-sm text-grey-8")
+            ui.label(f"Version du schéma : {ver}" + (
+                "  ✓" if ver == store_module.EXPECTED_SCHEMA else
+                f"  ⚠ ({store_module.EXPECTED_SCHEMA} attendu)")).classes("text-sm text-grey-8")
         ui.switch("Verrou lecture seule (aucune écriture)", value=bool(cfg["read_only"]),
                   on_change=lambda e: (appstate.set_option(read_only=e.value),
                                        ui.notify("Verrou " + ("activé" if e.value else "désactivé"))))

@@ -74,12 +74,6 @@
     },
     {
       "espece": "Blette",
-      "variete": "",
-      "image": "blette.png",
-      "source": "automatique"
-    },
-    {
-      "espece": "Blette",
       "variete": "bright light",
       "image": "blette.png",
       "source": "automatique"
@@ -88,12 +82,6 @@
       "espece": "Blette",
       "variete": "Inconnue",
       "image": "blette.png",
-      "source": "automatique"
-    },
-    {
-      "espece": "Brocoli",
-      "variete": "",
-      "image": "brocoli-inconnue-8d2b6de2.jpg",
       "source": "automatique"
     },
     {
@@ -212,6 +200,12 @@
     },
     {
       "espece": "Courge",
+      "variete": "butternut",
+      "image": "courge.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courge",
       "variete": "Cucurbita pepo",
       "image": "courge.png",
       "source": "automatique"
@@ -219,6 +213,12 @@
     {
       "espece": "Courge",
       "variete": "Inconnue",
+      "image": "courge.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Courge",
+      "variete": "Musquée",
       "image": "courge.png",
       "source": "automatique"
     },
@@ -309,7 +309,7 @@
     {
       "espece": "Framboisier",
       "variete": "Inconnu",
-      "image": "framboisier-inconnu-9cf6ff2f.jpg",
+      "image": "framboisier-inconnu-48b8557f.jpg",
       "source": "User"
     },
     {

@@ -1,5 +1,5 @@
 {
-  "source": "Plants de référence (structure de données fournie par utilisateur)",
+  "source": "Hortaplan (structure de données fournie par utilisateur)",
   "localisation": {
     "nom": "Saint-Genis-Laval",
     "departement": "69",
@@ -6294,7 +6294,7 @@
     ]
   },
   "source_semis": {
-    "source": "Voltz, Le Guide du Maraîcher Bio 2024, p. 186 ; compléments 2026 : Johnny's Selected Seeds, High Mowing Seeds, West Coast Seeds (Artichaut, Chou Kale, Fraisier, Gombo, Rhubarbe — PMG recoupés sur 2 sources)",
+    "source": "Voltz, Le Guide du Maraîcher Bio 2024, p. 186",
     "unites": "suffixe _g_m2 : grammes par m² ; _graines_m2 : graines par m² ; plants_m2 : plants par m² ; distances en cm ; pmg_g : poids de 1000 graines en g",
     "avertissement": "Valeurs indicatives"
   },
@@ -6310,15 +6310,6 @@
             "max": 0.8
           },
           "distances_cm": "30 x 20"
-        }
-      ]
-    },
-    "Artichaut": {
-      "correspondance": "approchee",
-      "donnees": [
-        {
-          "nom_catalogue": "Artichaut",
-          "pmg_g": "39-50"
         }
       ]
     },
@@ -6361,7 +6352,7 @@
       "donnees": [
         {
           "nom_catalogue": "Betterave",
-          "pmg_g": "14-19",
+          "pmg_g": "8-15",
           "semis_direct_g_m2": {
             "min": 0.6,
             "max": 0.8
@@ -6383,7 +6374,7 @@
       "donnees": [
         {
           "nom_catalogue": "Poirée",
-          "pmg_g": "15-25",
+          "pmg_g": "10-25",
           "semis_direct_g_m2": {
             "min": 0.2,
             "max": 0.25
@@ -6410,7 +6401,7 @@
       "donnees": [
         {
           "nom_catalogue": "Chou brocoli",
-          "pmg_g": "2,5-4,5",
+          "pmg_g": "4-6",
           "pepiniere_g_m2": {
             "min": 0.018,
             "max": 0.025
@@ -6449,7 +6440,7 @@
       "donnees": [
         {
           "nom_catalogue": "Carotte",
-          "pmg_g": "1,1-2",
+          "pmg_g": "1-2",
           "semis_direct_g_m2": {
             "min": 0.2,
             "max": 0.25
@@ -6466,21 +6457,12 @@
         }
       ]
     },
-    "Chou Kale": {
-      "correspondance": "approchee",
-      "donnees": [
-        {
-          "nom_catalogue": "Chou Kale",
-          "pmg_g": "3-5"
-        }
-      ]
-    },
     "Céleri": {
       "correspondance": "directe",
       "donnees": [
         {
           "nom_catalogue": "Céleri branche",
-          "pmg_g": "0,35-0,5",
+          "pmg_g": "0,4",
           "pepiniere_g_m2": {
             "min": 0.012,
             "max": 0.015
@@ -6495,7 +6477,7 @@
         },
         {
           "nom_catalogue": "Céleri-rave",
-          "pmg_g": "0,35-0,5",
+          "pmg_g": "0,35",
           "pepiniere_g_m2": {
             "min": 0.006,
             "max": 0.008
@@ -6551,7 +6533,7 @@
         },
         {
           "nom_catalogue": "Chicorée sauvage",
-          "pmg_g": "1,2-2",
+          "pmg_g": "1,5",
           "semis_direct_g_m2": {
             "min": 0.12,
             "max": 0.15
@@ -6573,7 +6555,7 @@
       "donnees": [
         {
           "nom_catalogue": "Chou cabus blanc et rouge",
-          "pmg_g": "3-4",
+          "pmg_g": "4",
           "pepiniere_g_m2": {
             "min": 0.02,
             "max": 0.04
@@ -6627,7 +6609,7 @@
       "donnees": [
         {
           "nom_catalogue": "Chou-fleur",
-          "pmg_g": "2,5-4,5",
+          "pmg_g": "4",
           "pepiniere_g_m2": {
             "min": 0.018,
             "max": 0.025
@@ -6651,7 +6633,7 @@
       "donnees": [
         {
           "nom_catalogue": "Chou-rave",
-          "pmg_g": "3-4",
+          "pmg_g": "4",
           "plants_par_g": "100",
           "distances_cm": "25-30 x 25-30"
         }
@@ -6704,7 +6686,7 @@
         },
         {
           "nom_catalogue": "Cornichon",
-          "pmg_g": "25-35",
+          "pmg_g": "30",
           "semis_direct_g_m2": {
             "min": 0.05,
             "max": 0.08
@@ -6737,7 +6719,7 @@
       "donnees": [
         {
           "nom_catalogue": "Courge - potiron",
-          "pmg_g": "200-500",
+          "pmg_g": "25-400",
           "semis_direct_g_m2": {
             "min": 0.35,
             "max": 0.5
@@ -6799,33 +6781,6 @@
         "Catalogue : cresson alénois uniquement"
       ]
     },
-    "Fraisier": {
-      "correspondance": "approchee",
-      "donnees": [
-        {
-          "nom_catalogue": "Fraisier",
-          "pmg_g": "0,3"
-        }
-      ]
-    },
-    "Gombo": {
-      "correspondance": "approchee",
-      "donnees": [
-        {
-          "nom_catalogue": "Gombo",
-          "pmg_g": "50-60"
-        }
-      ]
-    },
-    "Rhubarbe": {
-      "correspondance": "approchee",
-      "donnees": [
-        {
-          "nom_catalogue": "Rhubarbe",
-          "pmg_g": "14-15"
-        }
-      ]
-    },
     "Épinard": {
       "correspondance": "directe",
       "donnees": [
@@ -6853,7 +6808,7 @@
       "donnees": [
         {
           "nom_catalogue": "Fenouil",
-          "pmg_g": "3-6",
+          "pmg_g": "4-6",
           "plants_par_g": "150-180",
           "distances_cm": "35-50 x 15-25",
           "plants_m2": {
@@ -6886,7 +6841,7 @@
       "donnees": [
         {
           "nom_catalogue": "Haricot à rames",
-          "pmg_g": "150-600",
+          "pmg_g": "350-600",
           "semis_direct_g_m2": {
             "min": 5,
             "max": 12
@@ -6900,7 +6855,7 @@
         },
         {
           "nom_catalogue": "Haricot nain",
-          "pmg_g": "150-600",
+          "pmg_g": "150-500",
           "remarques": "Cases peut-être communes avec haricot à rames (75 000 poquets de 3 plantes, soit 7,5 poquets/m²)",
           "variante": "sec"
         }
@@ -6947,7 +6902,7 @@
       "donnees": [
         {
           "nom_catalogue": "Mâche à grosse graine",
-          "pmg_g": "1-2,5",
+          "pmg_g": "1,5-2,5",
           "semis_precision_graines_m2": {
             "min": 500,
             "max": 600
@@ -6960,7 +6915,7 @@
         },
         {
           "nom_catalogue": "Mâche à petite graine",
-          "pmg_g": "1-2,5",
+          "pmg_g": "1-1,4",
           "semis_direct_g_m2": {
             "min": 1,
             "max": 1.2
@@ -7000,7 +6955,7 @@
       "donnees": [
         {
           "nom_catalogue": "Melon",
-          "pmg_g": "30-45",
+          "pmg_g": "35",
           "semis_precision_graines_m2": {
             "min": 0.9,
             "max": 1.5
@@ -7045,7 +7000,7 @@
       "donnees": [
         {
           "nom_catalogue": "Oignon de couleur",
-          "pmg_g": "3-4",
+          "pmg_g": "4",
           "semis_direct_g_m2": {
             "min": 0.4,
             "max": 0.5
@@ -7062,7 +7017,7 @@
         },
         {
           "nom_catalogue": "Oignon blanc",
-          "pmg_g": "3-4",
+          "pmg_g": "4",
           "semis_direct_g_m2": {
             "min": 0.6,
             "max": 0.7
@@ -7121,7 +7076,7 @@
       "donnees": [
         {
           "nom_catalogue": "Pastèque",
-          "pmg_g": "50-170",
+          "pmg_g": "20-40",
           "semis_direct_g_m2": {
             "min": 0.06,
             "max": 0.14
@@ -7185,7 +7140,7 @@
       "donnees": [
         {
           "nom_catalogue": "Pois",
-          "pmg_g": "150-350",
+          "pmg_g": "200-350",
           "semis_direct_g_m2": {
             "min": 12,
             "max": 18
@@ -7203,7 +7158,7 @@
       "donnees": [
         {
           "nom_catalogue": "Piment-poivron",
-          "pmg_g": "6-7",
+          "pmg_g": "7",
           "pepiniere_g_m2": {
             "min": 0.025,
             "max": 0.03
@@ -7269,7 +7224,7 @@
       "donnees": [
         {
           "nom_catalogue": "Piment-poivron",
-          "pmg_g": "6-8",
+          "pmg_g": "7",
           "pepiniere_g_m2": {
             "min": 0.025,
             "max": 0.03
@@ -7305,7 +7260,7 @@
         },
         {
           "nom_catalogue": "Radis de serre",
-          "pmg_g": "8-12",
+          "pmg_g": "9-12",
           "semis_direct_g_m2": {
             "min": 3,
             "max": 4
