@@ -694,9 +694,6 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                     for button in (add, undo, ok):
                         button.disable()
             draw_status()
-            ui.label(hortaplan.source_note() + " Les dates sont au format JJ-MM (jour-mois), sans année : "
-                     "« année suivante » reporte la date sur l'année d'après. Durées en jours (bornes comprises) ; "
-                     "les numéros de semaine (S) sont ceux de l'année en cours.").classes("text-xs text-grey-7")
             if not editable:
                 ui.label("Lecture seule : la base est ouverte en lecture seule.").classes("text-sm text-orange-8")
             if not state["rows"]:
