@@ -389,8 +389,6 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
             ui.table(columns=columns, rows=semis_rows, row_key="catalogue").props(
                 "dense flat bordered hide-pagination :rows-per-page-options=[0]").classes(
                 "w-full").mark("calendar-semis-table")
-            if note := hortaplan.semis_source_note():
-                ui.label(f"Données de semis : {note}").classes("text-caption text-grey-7")
 
         # --- Données de germination (bloc « germination » du JSON) ----------------
         fiches_germ = hortaplan.germination_data(crop)

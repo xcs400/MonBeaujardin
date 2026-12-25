@@ -53,11 +53,6 @@ def semis_data(crop: str) -> list[dict]:
     return []
 
 
-def semis_source_note() -> str:
-    """Source des données de semis (texte du bloc source_semis, vide si absent)."""
-    return load().get("source_semis", {}).get("source", "")
-
-
 def germination_data(crop: str) -> list[dict]:
     """Fiches de germination du fichier pour une culture (clés normalisées comme lines_for)."""
     wanted = normalize(crop)
