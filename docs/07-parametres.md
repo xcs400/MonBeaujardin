@@ -170,7 +170,7 @@ et tout ce qui est stocké en dehors d'elle :
 | Contenu | Fichiers |
 |---|---|
 | Base de données (case « Inclure la base de données ») | copie cohérente de la base |
-| Calendrier de référence | `calendrier_hortaplan.json` |
+| Calendrier de référence | `plants_de_reference.json` |
 | Correspondances | `variety_images.json` (images des variétés), `rnm_mapping.json` (prix du marché) |
 | Illustrations des variétés | le dossier `illustrations_potager/` |
 | Réglages d'affichage | format des dates, fournisseur |

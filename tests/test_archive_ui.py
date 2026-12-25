@@ -10,7 +10,7 @@ from PIL import Image
 
 from monbeaujardin.core import appstate, archive
 from monbeaujardin.core import store as store_module
-from monbeaujardin.logic import hortaplan, variety_images
+from monbeaujardin.logic import plants_reference, variety_images
 
 
 async def until(cond, timeout: float = 4.0):
@@ -81,10 +81,10 @@ async def test_the_database_can_be_left_out(user: User, db):
 
 async def test_restore_dialog_offers_the_categories_and_restores_only_the_chosen_ones(user: User, db, tmp_path):
     seed()
-    original = hortaplan.PATH.read_text("utf-8")
+    original = plants_reference.PATH.read_text("utf-8")
     zip_path = tmp_path / "sauv.zip"
     archive.build_archive(zip_path, db_path=db)
-    hortaplan.save_crop("Ail", [])                                          # perte
+    plants_reference.save_crop("Ail", [])                                          # perte
     variety_images.IMAGE_DIR.joinpath("tomate.png").unlink()
     await open_backups(user)
     await send(user, zip_path.read_bytes())
@@ -94,7 +94,7 @@ async def test_restore_dialog_offers_the_categories_and_restores_only_the_chosen
     assert mark(user, "restore-cat-database").value is False                # la base : uniquement si on le demande
     mark(user, "restore-cat-illustrations").set_value(False)                # on ne restaure que le calendrier
     user.find(marker="restore-confirm").click()
-    await until(lambda: hortaplan.PATH.read_text("utf-8") == original)
+    await until(lambda: plants_reference.PATH.read_text("utf-8") == original)
     assert not variety_images.IMAGE_DIR.joinpath("tomate.png").exists()
     assert list(store_module.BACKUP_DIR.glob(f"{archive.SAFETY_PREFIX}*.zip"))     # sauvegarde de sécurité faite
     assert not list(store_module.BACKUP_DIR.glob(".upload-*"))                     # zip téléversé nettoyé
@@ -118,26 +118,26 @@ async def test_restoring_the_database_makes_the_restored_copy_the_active_one(use
 
 
 async def test_a_corrupt_upload_is_refused_without_any_dialog_or_change(user: User, db):
-    before = hortaplan.PATH.read_text("utf-8")
+    before = plants_reference.PATH.read_text("utf-8")
     await open_backups(user)
     await send(user, b"ceci n'est pas une sauvegarde")
     await user.should_see("n'est pas une archive zip")
     await user.should_not_see("Que veux-tu restaurer ?")
-    assert hortaplan.PATH.read_text("utf-8") == before
+    assert plants_reference.PATH.read_text("utf-8") == before
     assert not list(store_module.BACKUP_DIR.glob(".upload-*"))
     assert not list(store_module.BACKUP_DIR.glob(f"{archive.SAFETY_PREFIX}*"))
 
 
 async def test_a_backup_kept_on_the_server_can_be_restored_from_the_list(user: User, db):
     summary = archive.create_full_backup(db)
-    hortaplan.save_crop("Ail", [])
+    plants_reference.save_crop("Ail", [])
     await open_backups(user)
     table = mark(user, "backup-full-table")
     assert [r["nom"] for r in table.rows] == [summary["path"].name]
     user.find(marker="backup-full-table").trigger("restore", args=summary["path"].name)
     await user.should_see("Que veux-tu restaurer ?")
     user.find(marker="restore-confirm").click()
-    await until(lambda: hortaplan.editable_rows("Ail"))
+    await until(lambda: plants_reference.editable_rows("Ail"))
     assert summary["path"].exists()                                                # la sauvegarde conservée n'est pas supprimée
 
 

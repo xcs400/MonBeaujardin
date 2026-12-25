@@ -17,7 +17,7 @@ from monbeaujardin.core.store import BACKUP_DIR, DATABASE_IMPORT_DIR, REFS, DBGa
 from monbeaujardin.views import views_analyses
 from monbeaujardin.views import views_referentiel
 from monbeaujardin.views.ui_kit import confirm, notify_error, page_frame
-from monbeaujardin.logic import dates, hortaplan
+from monbeaujardin.logic import dates, plants_reference
 from monbeaujardin.logic.plan_sheet import PLANTING_TYPES
 from monbeaujardin.logic.variety_images import ImageCatalog, ImageMappingError
 from monbeaujardin.paths import DATA_DIR, PROJECT_ROOT
@@ -380,7 +380,7 @@ def render() -> None:
                         conn.close()
 
                         # Charger les données du calendrier de référence
-                        calendrier_path = str(DATA_DIR / "calendrier_hortaplan.json")
+                        calendrier_path = str(DATA_DIR / "plants_de_reference.json")
                         calendrier_data = {}
                         try:
                             with open(calendrier_path, 'r', encoding='utf-8') as cf:
@@ -475,7 +475,7 @@ def render() -> None:
                         on_click=export_refs_excel
                     ).props("color=primary").tooltip("Génère un fichier Excel feuille unique : Referentiels")
 
-                    views_referentiel.panel(only_used, hortaplan_tab, variety_images_tab, RefPanel,
+                    views_referentiel.panel(only_used, plants_reference_tab, variety_images_tab, RefPanel,
                                             species_filter=app.storage.user.pop("refs_filter_espece", None))
                 else:
                     ui.label("Choisis d'abord une base (onglet Général).")
@@ -575,8 +575,8 @@ def user_tab() -> None:
             ui.button("Enregistrer", icon="check", on_click=save).props("color=primary")
 
 
-def hortaplan_tab() -> Callable[[int | None], None] | None:
-    """Carte « Calendrier de référence » de l'espèce sélectionnée : lignes de calendrier_hortaplan.json
+def plants_reference_tab() -> Callable[[int | None], None] | None:
+    """Carte « Calendrier de référence » de l'espèce sélectionnée : lignes de plants_de_reference.json
     modifiables, puis (en consultation) les dates des séries existantes de cette espèce."""
     store = appstate.STORE
     crops = store.ref_options("crop")
@@ -601,17 +601,17 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
 
     def load_rows() -> None:
         crop = crops[state["crop_id"]]
-        state["rows"], state["dirty"] = hortaplan.editable_rows(crop), False
+        state["rows"], state["dirty"] = plants_reference.editable_rows(crop), False
 
     def save() -> None:
         crop = crops[state["crop_id"]]
         try:
-            count = hortaplan.save_crop(crop, state["rows"])
-        except hortaplan.HortaplanError as exc:
+            count = plants_reference.save_crop(crop, state["rows"])
+        except plants_reference.PlantsReferenceError as exc:
             notify_error(exc)
             return
         except OSError as exc:
-            notify_error(Exception(f"Impossible d'écrire {hortaplan.PATH.name} : {exc}"))
+            notify_error(Exception(f"Impossible d'écrire {plants_reference.PATH.name} : {exc}"))
             return
         load_rows()
         ui.notify(f"Calendrier de « {crop} » enregistré ({count} ligne(s)).", type="positive")
@@ -622,7 +622,7 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
         draw()
 
     def add_row() -> None:
-        state["rows"].append(hortaplan.blank_row())
+        state["rows"].append(plants_reference.blank_row())
         state["dirty"] = True
         draw()
 
@@ -652,17 +652,17 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                 for part, caption in (("start", "Début"), ("end", "Fin")):
                     key = f"{prefix}_{part}"
                     bind(ui.input(caption, value=row[key], placeholder="JJ-MM").props(
-                        "outlined dense").classes("w-24").mark(f"hortaplan-{index}-{key}"), row, key, editable, after)
+                        "outlined dense").classes("w-24").mark(f"plants-reference-{index}-{key}"), row, key, editable, after)
                     bind(ui.checkbox("année suivante", value=row[f"{key}_next"]).props("dense").mark(
-                        f"hortaplan-{index}-{key}_next"), row, f"{key}_next", editable, after)
+                        f"plants-reference-{index}-{key}_next"), row, f"{key}_next", editable, after)
                 ui.label(hint).classes("text-xs text-grey-7")
             return ui.label("").classes("text-xs").style("padding-left: 8.5rem").mark(
-                f"hortaplan-{index}-{prefix}-summary")
+                f"plants-reference-{index}-{prefix}-summary")
 
     def period_text(row: dict, prefix: str) -> tuple[str, bool]:
         """Texte sous une fenêtre : période, semaines et durée ; (texte, est_un_avertissement)."""
         values = [row[f"{prefix}_{part}"] for part in ("start", "end")]
-        summary = hortaplan.window_summary(values[0], row[f"{prefix}_start_next"], values[1],
+        summary = plants_reference.window_summary(values[0], row[f"{prefix}_start_next"], values[1],
                                            row[f"{prefix}_end_next"])
         if summary:
             return "Période " + summary, False
@@ -686,10 +686,10 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                 status_holder["label"] = ui.label("").classes("text-sm text-orange-8")
                 ui.space()
                 add = ui.button("Ajouter une ligne", icon="add", on_click=add_row).props(
-                    "flat dense color=primary").mark("hortaplan-add")
-                undo = ui.button("Annuler", on_click=cancel).props("flat dense").mark("hortaplan-cancel")
+                    "flat dense color=primary").mark("plants-reference-add")
+                undo = ui.button("Annuler", on_click=cancel).props("flat dense").mark("plants-reference-cancel")
                 ok = ui.button("Enregistrer", icon="save", on_click=save).props(
-                    "dense color=primary").mark("hortaplan-save")
+                    "dense color=primary").mark("plants-reference-save")
                 if not editable:
                     for button in (add, undo, ok):
                         button.disable()
@@ -703,17 +703,17 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                 with ui.card().props("flat bordered").classes("w-full p-2 gap-1"):
                     with ui.row().classes("w-full items-end gap-2"):
                         bind(ui.input("Variante", value=row["variante"]).props("outlined dense").classes(
-                            "w-40").mark(f"hortaplan-{index}-variante"), row, "variante", editable)
-                        bind(ui.select(hortaplan.STEP_LABELS, value=row["etape"], label="Étape").props(
-                            "outlined dense").classes("w-56").mark(f"hortaplan-{index}-etape"),
+                            "w-40").mark(f"plants-reference-{index}-variante"), row, "variante", editable)
+                        bind(ui.select(plants_reference.STEP_LABELS, value=row["etape"], label="Étape").props(
+                            "outlined dense").classes("w-56").mark(f"plants-reference-{index}-etape"),
                             row, "etape", editable)
                         bind(ui.checkbox("Récolte tardive possible", value=row["indicateur_final"]).props(
-                            "dense").mark(f"hortaplan-{index}-indicateur_final"), row, "indicateur_final",
+                            "dense").mark(f"plants-reference-{index}-indicateur_final"), row, "indicateur_final",
                             editable)
                         ui.space()
                         delete = ui.button(icon="delete", on_click=lambda i=index: delete_row(i)).props(
                             "flat round dense color=negative").tooltip("Supprimer cette ligne").mark(
-                            f"hortaplan-{index}-delete")
+                            f"plants-reference-{index}-delete")
                         if not editable:
                             delete.disable()
                     line_ui: dict = {"infos": {}, "bar": None}
@@ -724,14 +724,14 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
                             label.set_text(text)
                             label.classes(replace="text-xs " + ("text-orange-8" if warning else "text-grey-7"))
                         if line_ui["bar"] is not None:
-                            line_ui["bar"].set_content(hortaplan.row_bar_svg(row))
+                            line_ui["bar"].set_content(plants_reference.row_bar_svg(row))
 
                     line_ui["infos"]["step"] = window_fields(row, index, "step", "Fenêtre de l'étape", "",
                                                              editable, refresh_line)
                     line_ui["infos"]["harvest"] = window_fields(row, index, "harvest", "Fenêtre de récolte",
                                                                 "vides : pas de récolte pour cette ligne",
                                                                 editable, refresh_line)
-                    line_ui["bar"] = ui.html("", sanitize=False).classes("mt-1").mark(f"hortaplan-{index}-bar")
+                    line_ui["bar"] = ui.html("", sanitize=False).classes("mt-1").mark(f"plants-reference-{index}-bar")
                     refresh_line()
             ui.separator()
             draw_series(crop_id, crop)
@@ -757,7 +757,7 @@ def hortaplan_tab() -> Callable[[int | None], None] | None:
             "harvest_end": dates.to_display(r["end_harvest_date"]),
         } for r in series]
         ui.table(columns=columns, rows=rows, row_key="planting_id").props("dense flat").classes(
-            "w-full").mark("hortaplan-series")
+            "w-full").mark("plants-reference-series")
 
     def select_crop(crop_id: int | None) -> None:
         crop_id = crop_id if crop_id in crops else None

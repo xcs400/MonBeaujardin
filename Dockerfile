@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DBGARDEN_IMAGE_DIR=/data/illustrations_potager \
     DBGARDEN_VARIETY_MAPPING=/data/variety_images.json \
     DBGARDEN_RNM_MAP=/data/rnm_mapping.json \
-    DBGARDEN_HORTAPLAN=/data/calendrier_hortaplan.json \
+    DBGARDEN_PLANTS_REFERENCE=/data/plants_de_reference.json \
     DBGARDEN_RNM_LAST=/data/rnm_derniere_recherche.json
 
 RUN apt-get update \
@@ -27,7 +27,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Code de l'application : le point d'entrée, le paquet monbeaujardin/ et les données livrées (data/ :
-# base d'exemple, correspondances JSON, calendrier Hortaplan, illustrations). Les tests, les anciennes
+# base d'exemple, correspondances JSON, plants de référence, illustrations). Les tests, les anciennes
 # applis Streamlit (legacy/), la documentation et les scripts sont exclus par .dockerignore.
 COPY --chown=app:app main.py /opt/dbgarden/main.py
 COPY --chown=app:app monbeaujardin/ /opt/dbgarden/monbeaujardin/

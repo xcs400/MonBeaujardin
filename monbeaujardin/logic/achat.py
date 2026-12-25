@@ -18,7 +18,7 @@ import re
 from collections.abc import Callable
 from datetime import date
 
-from monbeaujardin.logic import dates, hortaplan
+from monbeaujardin.logic import dates, plants_reference
 
 KINDS = ("plants", "seeds_direct", "seeds_nursery")
 KIND_OF_TYPE = {3: "plants", 1: "seeds_direct", 2: "seeds_nursery"}      # type de série → liste
@@ -41,7 +41,7 @@ def parse_pmg(text) -> tuple[float, float] | None:
 def pmg_range(crop: str) -> tuple[float, float] | None:
     """Fourchette de PMG (g) d'une culture d'après les fiches de semis : du plus petit au plus grand PMG des fiches
     (une culture peut avoir plusieurs fiches, p. ex. céleri branche / céleri-rave). None si aucune fiche n'a de PMG."""
-    ranges = [r for fiche in hortaplan.semis_data(crop) if (r := parse_pmg(fiche.get("pmg_g")))]
+    ranges = [r for fiche in plants_reference.semis_data(crop) if (r := parse_pmg(fiche.get("pmg_g")))]
     return (min(r[0] for r in ranges), max(r[1] for r in ranges)) if ranges else None
 
 

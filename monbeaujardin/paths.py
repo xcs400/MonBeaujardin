@@ -2,7 +2,7 @@
 
     PROJECT_ROOT   racine du dépôt (là où vivent main.py, config.json, backups/, imports/…)
     DATA_DIR       données livrées avec l'application : base d'exemple, correspondances JSON,
-                   calendrier Hortaplan, illustrations
+                   plants de référence, illustrations
 
 Les variables d'environnement DBGARDEN_* (voir le Dockerfile) permettent de déplacer
 chacun de ces fichiers hors du dépôt, par exemple vers un volume Docker.

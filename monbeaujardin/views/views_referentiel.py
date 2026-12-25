@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 from nicegui import app, ui
 
 from monbeaujardin.core import appstate
-from monbeaujardin.logic import hortaplan
+from monbeaujardin.logic import plants_reference
 from monbeaujardin.views.ui_kit import notify_error
 
 RANGES = (("semis_direct_g_m2", "Semis direct g/m²"), ("semis_precision_graines_m2", "Précision graines/m²"),
@@ -20,13 +20,13 @@ TEXTS = (("nom_catalogue", "Nom catalogue"), ("variante", "Variante"), ("pmg_g",
 
 # ---- JSON ---------------------------------------------------------------
 def read_json() -> dict:
-    path = Path(hortaplan.PATH)
+    path = Path(plants_reference.PATH)
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def write_json(data: dict) -> None:
     """Écriture atomique, avec copie .bak de la version précédente."""
-    path = Path(hortaplan.PATH)
+    path = Path(plants_reference.PATH)
     if path.exists():
         shutil.copy2(path, path.with_suffix(".json.bak"))
     with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False, suffix=".tmp") as tmp:
@@ -265,7 +265,7 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
                 ok.disable()
 
     def germination_editor(crop: str) -> None:
-        """Fiches de germination d'une espèce (bloc « germination » de calendrier_hortaplan.json) :
+        """Fiches de germination d'une espèce (bloc « germination » de plants_de_reference.json) :
         germination minimale, températures (min/opt/max), jours, longévité, graines par g et par once."""
         data = read_json()
         block = data.get("germination", {}).get(crop, {})

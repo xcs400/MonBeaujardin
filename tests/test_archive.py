@@ -11,7 +11,7 @@ from PIL import Image
 
 from monbeaujardin.core import archive, config
 from monbeaujardin.core import store as store_module
-from monbeaujardin.logic import hortaplan, marche, variety_images
+from monbeaujardin.logic import plants_reference, marche, variety_images
 
 
 def png(color=(200, 30, 30)) -> bytes:
@@ -152,7 +152,7 @@ def test_newer_format_and_zip_bomb_limits(world, db, tmp_path, monkeypatch):
 # ---------------------------------------------------------------- restauration
 def damage(world):
     """Simule une perte : calendrier modifié, correspondances effacées, une illustration perdue et une autre ajoutée."""
-    hortaplan.save_crop("Ail", [])
+    plants_reference.save_crop("Ail", [])
     variety_images.MAPPING_FILE.write_text("{}", "utf-8")
     marche.MAP_FILE.unlink()
     (variety_images.IMAGE_DIR / "tomate.png").unlink()
@@ -162,15 +162,15 @@ def damage(world):
 
 
 def test_restore_brings_back_everything_outside_the_database(world, db):
-    original_calendar = hortaplan.PATH.read_text("utf-8")
+    original_calendar = plants_reference.PATH.read_text("utf-8")
     original_butternut = (variety_images.IMAGE_DIR / "Courge butternut.webp").read_bytes()
     path = make(world, db=db)
     damage(world)
-    assert hortaplan.editable_rows("Ail") == []
+    assert plants_reference.editable_rows("Ail") == []
     report = archive.restore_archive(path, ["reference_calendar", "mappings", "illustrations", "settings"],
                                      current_db=db)
     assert report.restored == {"reference_calendar": 1, "mappings": 2, "illustrations": 2, "settings": 1}
-    assert hortaplan.PATH.read_text("utf-8") == original_calendar and hortaplan.editable_rows("Ail")   # cache relu aussi
+    assert plants_reference.PATH.read_text("utf-8") == original_calendar and plants_reference.editable_rows("Ail")   # cache relu aussi
     assert json.loads(variety_images.MAPPING_FILE.read_text("utf-8")) == {"Tomate|Rio": {"image": "tomate.png"}}
     assert json.loads(marche.MAP_FILE.read_text("utf-8")) == {"Tomate": "14"}
     assert (variety_images.IMAGE_DIR / "tomate.png").read_bytes() == png()
@@ -186,7 +186,7 @@ def test_restore_only_the_requested_categories(world, db):
     archive.restore_archive(path, ["illustrations"], current_db=db)
     assert (variety_images.IMAGE_DIR / "tomate.png").exists()
     assert variety_images.MAPPING_FILE.read_text("utf-8") == "{}"             # correspondances non touchées
-    assert hortaplan.editable_rows("Ail") == []                                # calendrier non touché
+    assert plants_reference.editable_rows("Ail") == []                                # calendrier non touché
     assert not marche.MAP_FILE.exists()
 
 
@@ -216,10 +216,10 @@ def test_an_invalid_archive_restores_nothing_and_makes_no_safety_backup(world, d
     path = make(world, db=db)
     bad = rewrite(path, tmp_path / "bad.zip", lambda n, d: d + b"x" if n == archive.CALENDAR_NAME else d)
     damage(world)
-    before = hortaplan.PATH.read_text("utf-8")
+    before = plants_reference.PATH.read_text("utf-8")
     with pytest.raises(archive.ArchiveError, match="altéré"):
         archive.restore_archive(bad, ["reference_calendar"], current_db=db)
-    assert hortaplan.PATH.read_text("utf-8") == before
+    assert plants_reference.PATH.read_text("utf-8") == before
     assert not list(store_module.BACKUP_DIR.glob(f"{archive.SAFETY_PREFIX}*")) if store_module.BACKUP_DIR.exists() else True
 
 

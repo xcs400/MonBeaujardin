@@ -187,11 +187,11 @@ monbeaujardin/            paquet Python de l'application
   paths.py                chemins de référence (PROJECT_ROOT, DATA_DIR)
   core/                   config, auth, appstate, store (accès SQLite), parcel_store, dbgarden_db
   logic/                  logique métier sans interface : plan_logic, parcel_logic, task_logic, plan_sheet,
-                          parcel_drag, cumul, marche, rnm, hortaplan, variety_images
+                          parcel_drag, cumul, marche, rnm, plants_reference, variety_images
   views/                  interface NiceGUI : ui_kit (composants communs) et une page par module views_*.py
   tools/                  utilitaires en ligne de commande (import_calendrier)
 data/                     données livrées : dbgarden.db (base initiale), variety_images.json,
-                          rnm_mapping.json, calendrier_hortaplan.json, illustrations_potager/
+                          rnm_mapping.json, plants_de_reference.json, illustrations_potager/
 tests/                    tests pytest, conftest.py, rnm_fixtures.py et tests/data/ (base de test figée)
 scripts/                  install.sh, lancer.sh, lancer_saisie.bat
 docker/                   docker-entrypoint.sh ; pi/ : image de l'agent Pi (Dockerfile, entrypoint)

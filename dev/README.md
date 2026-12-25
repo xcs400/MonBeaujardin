@@ -78,9 +78,9 @@ Corollaire : dans `planting_view`, les expressions calculées `bed_revenue` (uti
 
 ## 2. Fichiers JSON annexes (`data/`)
 
-### 2.1 `calendrier_hortaplan.json` — calendrier de référence
+### 2.1 `plants_de_reference.json` — calendrier de référence
 
-Lu par `logic/hortaplan.py` (`semis_data()`, `germination_data()`, `lines_for()`…), éditable
+Lu par `logic/plants_reference.py` (`semis_data()`, `germination_data()`, `lines_for()`…), éditable
 depuis **Paramètres → Familles, espèces, variétés → Calendrier de référence**. Réécrit par
 `save_crop()` (format : JSON indenté, **sans newline final**, ordre des clés préservé).
 
@@ -189,7 +189,7 @@ Jamais dans les sauvegardes complètes (propre à chaque installation). Volume D
 |-------|------------|
 | Schéma, requêtes, référentiels | `monbeaujardin/core/store.py`, `core/dbgarden_db.py` |
 | Parcelles (vues Assolement) | `core/parcel_store.py` |
-| Calendrier de référence, PMG | `logic/hortaplan.py`, `logic/achat.py` |
+| Calendrier de référence, PMG | `logic/plants_reference.py`, `logic/achat.py` |
 | Prix du marché RNM | `logic/rnm.py` (parsing), `logic/marche.py` (correspondance, cache) |
 | Pages NiceGUI | `monbeaujardin/views/views_*.py`, `views/ui_kit.py` |
 | Tests | `tests/` (base de test figée : `tests/data/`) |

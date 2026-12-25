@@ -1,4 +1,4 @@
-"""Calendrier Hortaplan (calendrier_hortaplan.json) décodé pour l'aide du formulaire de série."""
+"""Plants de référence (plants_de_reference.json) décodé pour l'aide du formulaire de série."""
 from __future__ import annotations
 
 import calendar
@@ -14,8 +14,8 @@ from pathlib import Path
 
 from monbeaujardin.paths import DATA_DIR
 
-# DBGARDEN_HORTAPLAN permet de placer le fichier (modifiable depuis les Paramètres) sur un volume Docker.
-PATH = Path(os.environ.get("DBGARDEN_HORTAPLAN") or DATA_DIR / "calendrier_hortaplan.json")
+# DBGARDEN_PLANTS_REFERENCE permet de placer le fichier (modifiable depuis les Paramètres) sur un volume Docker.
+PATH = Path(os.environ.get("DBGARDEN_PLANTS_REFERENCE") or DATA_DIR / "plants_de_reference.json")
 MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
           "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 STEPS = {                     # libellé lisible et ordre d'affichage
@@ -110,7 +110,7 @@ def window_days(start, start_next, end, end_next) -> int | None:
     try:
         first = _ordinal(parse_day_month(start), bool(start_next))
         last = _ordinal(parse_day_month(end), bool(end_next))
-    except HortaplanError:
+    except PlantsReferenceError:
         return None
     return last - first + 1 if last >= first else None
 
@@ -260,7 +260,7 @@ def row_bar_svg(row: dict, width: int = 420) -> str:
 # ---------------------------------------------------------------------------------------------
 # Édition du calendrier de référence (Paramètres → espèce sélectionnée)
 # ---------------------------------------------------------------------------------------------
-class HortaplanError(ValueError):
+class PlantsReferenceError(ValueError):
     """Saisie invalide dans le calendrier de référence (message prêt à afficher)."""
 
 
@@ -281,7 +281,7 @@ def parse_day_month(text) -> str:
             return f"{day:02d}-{month:02d}"
         except ValueError:
             pass
-    raise HortaplanError(f"« {str(text).strip()} » n'est pas un jour-mois valide (attendu JJ-MM, par exemple 15-03).")
+    raise PlantsReferenceError(f"« {str(text).strip()} » n'est pas un jour-mois valide (attendu JJ-MM, par exemple 15-03).")
 
 
 MONTH_DAYS = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)            # année de référence : non bissextile
@@ -305,10 +305,10 @@ def _window(start, start_next, end, end_next, label: str, optional: bool) -> dic
     if optional and not str(start or "").strip() and not str(end or "").strip():
         return {"debut": None, "fin": None}             # pas de récolte pour cette ligne
     if not str(start or "").strip() or not str(end or "").strip():
-        raise HortaplanError(f"{label} : le début et la fin sont obligatoires.")
+        raise PlantsReferenceError(f"{label} : le début et la fin sont obligatoires.")
     begin, finish = _point(start, start_next), _point(end, end_next)
     if _ordinal(finish["jour_mois"], finish["decalage_annee"]) < _ordinal(begin["jour_mois"], begin["decalage_annee"]):
-        raise HortaplanError(f"{label} : la fin ({day_label(finish)}) précède le début ({day_label(begin)}). "
+        raise PlantsReferenceError(f"{label} : la fin ({day_label(finish)}) précède le début ({day_label(begin)}). "
                              "Cochez « année suivante » si la fenêtre passe le 31 décembre.")
     return {"debut": begin, "fin": finish}
 
@@ -317,7 +317,7 @@ def _code_of(mapping: dict, label: str) -> int:
     for code, name in mapping.items():
         if name == label:
             return int(code)
-    raise HortaplanError(f"Code inconnu pour « {label} ».")
+    raise PlantsReferenceError(f"Code inconnu pour « {label} ».")
 
 
 def to_line(row: dict, line_id: int, codes: dict | None = None) -> dict:
@@ -329,7 +329,7 @@ def to_line(row: dict, line_id: int, codes: dict | None = None) -> dict:
     codes = codes or load()["codes"]
     step = row.get("etape")
     if step not in STEPS:
-        raise HortaplanError("Choisis une étape.")
+        raise PlantsReferenceError("Choisis une étape.")
     final = 1 if row.get("indicateur_final") else 0
     line: dict = {"id": int(line_id)}
     if str(row.get("variante") or "").strip():
@@ -404,8 +404,8 @@ def save_crop(crop: str, rows: list[dict]) -> int:
         next_id += 0 if has_id else 1
         try:
             lines.append(to_line(row, line_id, codes))
-        except HortaplanError as exc:
-            raise HortaplanError(f"Ligne {number} : {exc}") from None
+        except PlantsReferenceError as exc:
+            raise PlantsReferenceError(f"Ligne {number} : {exc}") from None
     key = crop_key(crop) or crop
     if lines:
         data["cultures"][key] = lines
@@ -461,9 +461,9 @@ def plan_from_line(row: dict, *, current_type: int = 1, dtt: int = 0, year: int 
     """
     step = row.get("etape")
     if step not in STEPS:
-        raise HortaplanError("Cette ligne n'a pas d'étape.")
+        raise PlantsReferenceError("Cette ligne n'a pas d'étape.")
     if not str(row.get("step_start") or "").strip():
-        raise HortaplanError("Cette ligne n'a pas de date de début d'étape.")
+        raise PlantsReferenceError("Cette ligne n'a pas de date de début d'étape.")
     today = today or datetime.date.today()
     start_text, start_shift = parse_day_month(row["step_start"]), 1 if row.get("step_start_next") else 0
     if year is None:

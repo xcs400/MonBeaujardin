@@ -13,7 +13,7 @@ from monbeaujardin.logic import plan_logic
 from monbeaujardin.logic import plan_sheet
 from monbeaujardin.core.store import DBGardenError, name_key
 from monbeaujardin.logic import dates as datefmt
-from monbeaujardin.logic import hortaplan
+from monbeaujardin.logic import plants_reference
 from monbeaujardin.views import views_achat
 from monbeaujardin.views.ui_kit import (DateInput, confirm, fmt_date, fr_num, notes_panel, notify_error, page_frame,
                     require_db)
@@ -286,7 +286,7 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
 
     Avec ``on_use``, chaque ligne du calendrier a un bouton « Utiliser » : la fenêtre se ferme et
     ``on_use(ligne, libellé)`` est appelé pour appliquer cette ligne à la série en cours de saisie."""
-    from monbeaujardin.logic import hortaplan
+    from monbeaujardin.logic import plants_reference
     with ui.dialog() as dialog, ui.card().classes("w-[min(1100px,96vw)] max-w-none gap-2"):
         # --- En-tête de fiche : illustration + culture · variété ----------------
         image = None
@@ -316,7 +316,7 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 "Ouvre Paramètres → Familles, espèces, variétés, tableau filtré sur cette espèce"
             ).mark("calendar-edit-reference")
         ui.separator().props("flat")
-        groups = hortaplan.decode(crop)
+        groups = plants_reference.decode(crop)
         if not groups:
             ui.label("Aucun calendrier de référence pour cette culture.").classes("text-grey-7")
         for index, group in enumerate(groups):
@@ -354,7 +354,7 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 table.on("use", use)
 
         # --- Données de semis (bloc « semis » du JSON) --------------------------
-        fiches = hortaplan.semis_data(crop)
+        fiches = plants_reference.semis_data(crop)
         if fiches:
             ui.label("Données de semis").classes("text-lg font-bold mt-2")
 
@@ -391,7 +391,7 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 "w-full").mark("calendar-semis-table")
 
         # --- Données de germination (bloc « germination » du JSON) ----------------
-        fiches_germ = hortaplan.germination_data(crop)
+        fiches_germ = plants_reference.germination_data(crop)
         if fiches_germ:
             ui.label("Données de germination").classes("text-lg font-bold mt-2")
 
@@ -745,7 +745,7 @@ def open_series_dialog(store, planting_id: int | None,
                     if ptype == 2 and dates["sowing"] else [])
             bars += [{"label": "Culture", "start": dates["planting"], "end": dates["beg_harvest"]},
                      {"label": "Récolte", "start": dates["beg_harvest"], "end": dates["end_harvest"]}]
-            calendar_chart.set_content(hortaplan.dates_bar_svg(bars))        # mêmes colonnes de mois que le calendrier de référence
+            calendar_chart.set_content(plants_reference.dates_bar_svg(bars))        # mêmes colonnes de mois que le calendrier de référence
             quantities = plan_logic.compute_quantities(
                 float(length_in.value or 0), int(rows_in.value or 0),
                 int(spacing_in.value or 0), loss_value,
@@ -810,14 +810,14 @@ def open_series_dialog(store, planting_id: int | None,
                 year = None
 
         def compute() -> dict:
-            return hortaplan.plan_from_line(row, current_type=int(type_select.value or 1),
+            return plants_reference.plan_from_line(row, current_type=int(type_select.value or 1),
                                             dtt=int(dtt_in.value or 0), year=year)
         try:
             plan = compute()
             if plan["planting_type"] != int(type_select.value or 1):
                 type_select.set_value(plan["planting_type"])          # peut préremplir les jours de pépinière…
                 plan = compute()                                      # …donc on recalcule avec les valeurs à jour
-        except (hortaplan.HortaplanError, ValueError, TypeError) as exc:
+        except (plants_reference.PlantsReferenceError, ValueError, TypeError) as exc:
             notify_error(exc)
             return
         planting_date_in.set_iso(plan["planting_date"])

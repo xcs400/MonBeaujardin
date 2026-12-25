@@ -3,7 +3,7 @@
 Contenu d'une sauvegarde (catégories) :
 
     database             la base DBGarden (copie cohérente par l'API de sauvegarde SQLite)
-    reference_calendar   calendrier de référence (calendrier_hortaplan.json)
+    reference_calendar   calendrier de référence (plants_de_reference.json)
     mappings             correspondances JSON : images des variétés et prix du marché
     illustrations        images des variétés
     settings             réglages d'affichage (format des dates, fournisseur) : jamais le mot de passe,
@@ -47,7 +47,7 @@ CATEGORIES = {
     "illustrations": "Illustrations des variétés",
     "settings": "Réglages d'affichage",
 }
-CALENDAR_NAME = "calendrier_de_reference/calendrier_hortaplan.json"
+CALENDAR_NAME = "calendrier_de_reference/plants_de_reference.json"
 MAPPING_NAMES = {"correspondances/variety_images.json": "variety_images", "correspondances/rnm_mapping.json": "rnm"}
 SETTINGS_NAME = "reglages/reglages.json"
 FULL_PREFIX, SAFETY_PREFIX = "sauvegarde-complete-", "avant-restauration-"
@@ -79,8 +79,8 @@ class Report:
 # Emplacements actuels (lus à chaque appel : les chemins peuvent être redirigés par l'environnement)
 # ---------------------------------------------------------------------------------------------
 def _json_sources() -> dict[str, Path]:
-    from monbeaujardin.logic import hortaplan, marche, variety_images
-    return {CALENDAR_NAME: hortaplan.PATH,
+    from monbeaujardin.logic import plants_reference, marche, variety_images
+    return {CALENDAR_NAME: plants_reference.PATH,
             "correspondances/variety_images.json": variety_images.MAPPING_FILE,
             "correspondances/rnm_mapping.json": marche.MAP_FILE}
 
@@ -334,6 +334,9 @@ def restore_archive(path: Path, categories: list[str], *, current_db: Path | Non
                 continue
             try:
                 if category in ("reference_calendar", "mappings"):
+                    if name not in targets:            # sauvegarde d'une version antérieure : chemin renommé
+                        report.skipped.append(f"{name} : chemin inconnu dans cette version")
+                        continue
                     _write_atomic(targets[name], content)
                 elif category == "illustrations":
                     from monbeaujardin.logic.variety_images import ImageCatalog
@@ -353,8 +356,8 @@ def restore_archive(path: Path, categories: list[str], *, current_db: Path | Non
                 continue
             report.restored[category] = report.restored.get(category, 0) + 1
     if "reference_calendar" in report.restored:
-        from monbeaujardin.logic import hortaplan
-        hortaplan.load.cache_clear()
+        from monbeaujardin.logic import plants_reference
+        plants_reference.load.cache_clear()
     return report
 
 
