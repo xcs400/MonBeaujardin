@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -33,9 +34,31 @@ def test_split_equally_keeps_totals():
     assert store.split_equally(1.0, 0, 1) == [(1.0, 0)]
 
 
+def test_v19_base_is_migrated_to_the_current_schema(db, tmp_path, monkeypatch):
+    """La base figée v19 (tests/data/dbgarden_test_v19.db) est mise à jour automatiquement,
+    sans perte de données, et une sauvegarde « avant-migration » est posée."""
+    shutil = __import__("shutil")
+    base = tmp_path / "v19.db"
+    shutil.copy(Path(__file__).parent / "data" / "dbgarden_test_v19.db", base)
+    monkeypatch.setattr(store, "BACKUP_DIR", tmp_path / "backups")
+    s = Store(base)
+    assert s.schema_version == store.EXPECTED_SCHEMA and s.writable
+    before = rows("tests/data/dbgarden_test_v19.db", "select count(*) from planting")[0][0]
+    assert rows(base, "select count(*) from planting")[0][0] == before
+    assert rows(base, "select count(*) from planting_view")[0][0] == before
+    c = sqlite3.connect(base)
+    assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    dropped = {r[0] for r in c.execute("select name from sqlite_master where type='table'")}
+    assert not (dropped & {"seeder", "user", "role", "expense", "template_task", "finished_reason"})
+    c.close()
+    assert any("avant-migration" in b["nom"] for b in s.list_backups())
+    assert Store(base).schema_version == store.EXPECTED_SCHEMA     # idempotente
+
+
 def test_read_only_and_schema(db):
     s = Store(db)
-    assert s.writable and s.schema_version == 19
+    assert s.writable and s.schema_version == store.EXPECTED_SCHEMA
     s.read_only = True
     with pytest.raises(DBGardenError):
         s.add_harvests("2026-10-01", 1, [49])
@@ -44,9 +67,9 @@ def test_read_only_and_schema(db):
 
 
 def test_schema_mismatch_blocks_writes(db):
-    c = sqlite3.connect(db); c.execute("PRAGMA user_version = 20"); c.commit(); c.close()
+    c = sqlite3.connect(db); c.execute("PRAGMA user_version = 21"); c.commit(); c.close()
     s = Store(db)
-    assert not s.writable and "20" in s.status
+    assert not s.writable and "21" in s.status
     with pytest.raises(DBGardenError):
         s.add_harvests("2026-10-01", 1, [49])
 

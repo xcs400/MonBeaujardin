@@ -483,8 +483,8 @@ def render() -> None:
                     impact = store.location_delete_impact(view["selected"], view["year"])
                     message = (
                         f"Supprimer {impact['locations']} emplacement(s), "
-                        f"{impact['plantings']} liaison(s) de série, {impact['tasks']} tâche(s), "
-                        f"{impact['notes']} note(s) et {impact['expenses']} dépense(s) ?"
+                        f"{impact['plantings']} liaison(s) de série, {impact['tasks']} tâche(s) et "
+                        f"{impact['notes']} note(s) ?"
                     )
 
                     def remove() -> None:

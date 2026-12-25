@@ -24,8 +24,9 @@ L'onglet **Général** gère la base de données et deux réglages :
   il est posé dans le dossier des imports sous un nom unique, puis se sélectionne dans la liste.
 - **Copier la sélection dans `data/dbgarden.db`** : recopie la base choisie par-dessus la base
   par défaut (écrasement) pour la remettre au centre du dépôt.
-- **Version du schéma** : affichée sous la liste (✓ si elle vaut 19, la version attendue).
-  Une base dont le schéma est différent passe automatiquement en lecture seule par
+- **Version du schéma** : affichée sous la liste (✓ si elle correspond à la version attendue).
+  Une base d'une version antérieure est mise à jour automatiquement ; une base
+  dont le schéma est différent ou inconnu passe en lecture seule par
   sécurité.
 - **Verrou lecture seule** : bloque toute écriture dans la base (saisie, modifications,
   restauration) ; la lecture reste possible.

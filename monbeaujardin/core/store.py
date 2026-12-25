@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from monbeaujardin.paths import PROJECT_ROOT
 
-EXPECTED_SCHEMA = 19
+EXPECTED_SCHEMA = 20
 BACKUP_DIR = Path(os.environ.get("DBGARDEN_BACKUP_DIR", PROJECT_ROOT / "backups"))
 DATABASE_IMPORT_DIR = Path(os.environ.get(
     "DBGARDEN_IMPORT_DIR", PROJECT_ROOT / "imports"))
@@ -173,8 +173,6 @@ REFS: dict[str, Ref] = {r.table: r for r in (
         (Field("type", "Type de tâche"), Field("color", "Couleur", "color")),
         order="type COLLATE NOCASE",
         usages=(Usage("tâches", "SELECT COUNT(*) FROM task WHERE task_type_id=?", True),
-                Usage("tâches d'itinéraires",
-                      "SELECT COUNT(*) FROM template_task WHERE task_type_id=?", True),
                 Usage("méthodes (supprimées avec le type)",
                       "SELECT COUNT(*) FROM task_method WHERE task_type_id=?"))),
     Ref("task_method", "task_method_id", "Méthodes",
@@ -217,7 +215,6 @@ def fix_plantation_task_type(con: sqlite3.Connection) -> list[str]:
             return [f"« Plantation » non renommé : {linked} tâche(s) « Planter » sont liées à des "
                     "séries (fusion à faire à la main)."]
         con.execute("UPDATE task SET task_type_id = ? WHERE task_type_id = ?", (keep, old))
-        con.execute("UPDATE template_task SET task_type_id = ? WHERE task_type_id = ?", (keep, old))
         con.execute("UPDATE OR IGNORE task_method SET task_type_id = ? WHERE task_type_id = ?",
                     (keep, old))
         con.execute("DELETE FROM task_type WHERE task_type_id = ?", (old,))   # méthodes en double : cascade
@@ -232,6 +229,37 @@ class Store:
         self.path = Path(path).expanduser() if path else None
         self.read_only = read_only
         self._backed_up = False
+        self._migrate_if_needed()
+
+    def _migrate_if_needed(self) -> None:
+        """Migre une base d'une version antérieure dès qu'elle devient active (sauvegarde d'abord).
+
+        Version inconnue ou migration impossible (fichier protégé, base ouverte ailleurs) : sans
+        effet, la base reste en lecture seule par sécurité.
+        """
+        if self.read_only or not self.available:
+            return
+        from monbeaujardin.core import schema
+        step = schema.MIGRATIONS.get(self.schema_version)
+        if step is None:
+            return
+        try:
+            if not self._backed_up:
+                self.backup("avant-migration")
+                self._backed_up = True
+            con = sqlite3.connect(self.path.as_posix(), timeout=10, isolation_level=None)
+            try:
+                con.execute("PRAGMA foreign_keys = OFF")
+                con.execute("BEGIN IMMEDIATE")
+                step(con)
+                con.execute("COMMIT")
+            except sqlite3.Error:
+                con.execute("ROLLBACK")
+                raise
+            finally:
+                con.close()
+        except (sqlite3.Error, OSError):
+            return    # lecture seule par sécurité : le statut explique la version
 
     # -- état ---------------------------------------------------------------
     @property
@@ -264,6 +292,7 @@ class Store:
     def set_path(self, path: str | Path) -> None:
         self.path = Path(path).expanduser()
         self._backed_up = False
+        self._migrate_if_needed()
 
     @staticmethod
     def check_file(path: str | Path) -> str:
@@ -1087,9 +1116,6 @@ class Store:
                     tuple(ids)).fetchone()[0],
                 "notes": con.execute(
                     f"SELECT COUNT(DISTINCT note_id) FROM location_note WHERE location_id IN ({marks})",
-                    tuple(ids)).fetchone()[0],
-                "expenses": con.execute(
-                    f"SELECT COUNT(DISTINCT expense_id) FROM location_expense WHERE location_id IN ({marks})",
                     tuple(ids)).fetchone()[0],
             }
 

@@ -142,7 +142,7 @@ def remove(con, year: int, ids: set[int]) -> None:
     # Un emplacement sans plan ni historique est supprimé pour de bon.
     used = " AND ".join(
         f"location_id NOT IN (SELECT location_id FROM {t})" for t in
-        ("location_year", "planting_location", "location_task", "location_note", "location_expense"))
+        ("location_year", "planting_location", "location_task", "location_note"))
     con.execute(f"DELETE FROM location WHERE location_id IN ({marks}) AND {used}", args)
 
 

@@ -1,80 +1,68 @@
 # Informations développeur
 
-Document de référence technique : structure de la base de données, champs réellement
-utilisés par l'application, candidates à la suppression, et formats des fichiers JSON annexes.
+Document de référence technique : structure de la base de données (schéma 20), migrations,
+et formats des fichiers JSON annexes.
 Documentation utilisateur : [`docs/index.md`](../docs/index.md).
 
 ---
 
-## 1. Base de données (`data/dbgarden.db`, SQLite, schéma version 19)
+## 1. Base de données (`data/dbgarden.db`, SQLite, schéma version 20)
 
 ### 1.1 Vues SQL
 
 | Vue | Statut |
 |-----|--------|
-| `planting_view` | **Cœur de l'application** — presque toutes les lectures de séries passent par elle (jointures variety/crop/family/unit/seed_company/keyword/task, dates planifiées vs réelles, `planting_rank`) |
-| `variety_view`, `harvest_view`, `seed_list_view`, `transplant_list_view` | Définies dans la base mais **jamais interrogées par le code** — le code écrit ses propres jointures. Candidates à la suppression. |
+| `planting_view` | **Cœur de l'application** — presque toutes les lectures de séries passent par elle (jointures variety/crop/family/unit/seed_company/keyword/task, dates planifiées vs réelles, `planting_rank`, `bed_revenue`) |
 
-### 1.2 Tables réellement utilisées
+C'est la seule vue de la base depuis le schéma 20 (les 11 autres, sans lecteur, ont été supprimées).
+
+### 1.2 Tables
 
 **Plan de culture** (via `planting_view` et SQL direct) :
 
-| Table | Colonnes exploitées |
-|-------|--------------------|
-| `planting` | `planting_id`, `code`, `planting_type`, `in_greenhouse`, `dtt`, `dtm`, `harvest_window`, `length`, `rows`, `surface`, `spacing_rows`, `spacing_plants`, `plants_needed`, `estimated_gh_loss`, `plants_to_start`, `seeds_per_hole`, `seeds_number`, `variety_id`, `unit_id`, `yield_per_bed_meter`, `average_price`, `finished`, `perennial_end` |
-| `planting_location` | les 4 colonnes (série ↔ planche) |
-| `variety` | les 5 colonnes |
-| `crop` | `crop_id`, `crop`, `color`, `family_id` |
-| `family` | les 4 colonnes (`interval` sert à l'alerte de rotation) |
-| `seed_company` | les 3 colonnes |
-| `unit` | les 4 colonnes (`conversion_rate` : conversions kg/g/pièce) |
-| `harvest` | les 5 colonnes |
+| Table | Rôle |
+|-------|------|
+| `planting` | les séries (23 colonnes : dates théoriques, quantités, prix, unité, variété) |
+| `planting_location` | série ↔ planche |
+| `variety`, `crop`, `family`, `seed_company`, `unit` | référentiels (l'`interval` de family sert à l'alerte de rotation ; `conversion_rate` d'unit aux conversions kg/g/pièce) |
+| `harvest` | récoltes |
 
-**Tâches** :
+**Tâches** : `task` (11 colonnes), `planting_task`, `location_task`, `task_type`,
+`task_method`, `task_implement`, `task_note` (notes des tâches).
 
-| Table | Colonnes exploitées |
-|-------|--------------------|
-| `task` | toutes **sauf** `template_date_type`, `template_task_id` |
-| `planting_task` | les 2 colonnes |
-| `location_task` | les 2 colonnes |
-| `task_type`, `task_method`, `task_implement` | toutes leurs colonnes (référentiels éditables) |
-| `template_task` | **seulement `task_type_id`** (comptage lors de la fusion de deux types de tâches). Les 14 lignes présentes ne génèrent aucune tâche : `duration`, `description`, `link_days`, etc. ne sont jamais lues. |
+**Parcelles** : `location`, `location_year`, `aisle`, `plan_year` — toutes leurs colonnes sont
+utilisées (vues Assolement/Parcellaire).
 
-**Parcelles** : `location`, `location_year`, `aisle`, `plan_year` — toutes leurs colonnes sont utilisées (vues Assolement/Parcellaire).
+**Notes et mots-clés** : `note`, `planting_note`, `location_note`, `keyword`, `planting_keyword`.
 
-**Notes et mots-clés** : `note`, `planting_note`, `location_note`, `keyword`, `planting_keyword` — utilisées (notes de séries et de planches, filtres par mot-clé).
+### 1.3 Migrations (`core/schema.py`)
 
-### 1.3 Tables **non utilisées** — candidates à la suppression
+Le schéma attendu est **20** (`store.EXPECTED_SCHEMA`). Une base d'une version antérieure est
+**mise à jour automatiquement** à son activation (`Store._migrate_if_needed`) : sauvegarde
+« avant-migration » d'abord, migration en transaction, échec = base en lecture seule.
 
-Aucune ligne, aucune requête dans le code — modules hérités de Qrop jamais portés :
+**19 → 20** : suppression des modules hérités de Qrop jamais portés :
 
-| Groupe | Tables |
-|--------|--------|
-| Dépenses | `expense`, `expense_category`, `expense_file`, `input`, `planting_expense`, `location_expense` |
-| Semoirs | `seeder`, `seeder_front_gear`, `seeder_rear_gear`, `seeder_plate` |
-| Utilisateurs | `user`, `role` (l'app est mono-utilisateur : mot de passe dans `config.json`) |
-| Affectations / pièces jointes | `task_assignment`, `task_note`, `note_file`, `file` |
-| Divers | `task_template` (modèles, 0 ligne), `finished_reason` (0 ligne) |
+- **Tables supprimées** : dépenses (`expense`, `expense_category`, `expense_file`, `input`,
+  `planting_expense`, `location_expense`), semoirs (`seeder` et 3 tables de pignons),
+  utilisateurs (`user`, `role` — l'app est mono-utilisateur), affectations et pièces jointes
+  (`task_assignment`, `note_file`, `file`), modèles de tâches (`task_template`,
+  `template_task`), `finished_reason`.
+- **Colonnes supprimées** : `planting` (11 : tray_size, trays_to_start, yield_per_hectare,
+  seeds_per_gram, seeds_quantity, seeds_percentage, les 4 seeder_*, finished_reason_id),
+  `task` (2 : template_date_type, template_task_id).
+- **Vues supprimées** : les 11 vues sans lecteur ; `planting_view` recréée sans
+  `surface_revenue` (utilise yield_per_hectare, supprimé).
+- Les tables `planting` et `task` sont **reconstruites** (le DDL d'origine contient des
+  commentaires qui rendent `DROP COLUMN` invalide) : `PRAGMA legacy_alter_table` pour ne pas
+  réécrire les FK des tables enfants pendant le renommage, triggers recréés, colonnes
+  manquantes tolérées (bases plus anciennes).
+- `tests/data/dbgarden_test_v19.db` : copie figée v19 servant au test de migration
+  (`test_v19_base_is_migrated_to_the_current_schema`).
 
-### 1.4 Colonnes **non utilisées** dans des tables vivantes
-
-| Table | Colonnes jamais lues |
-|-------|----------------------|
-| `planting` | `tray_size`, `trays_to_start`, `yield_per_hectare`, `seeds_per_gram`, `seeds_quantity`, `seeds_percentage`, `seeder_id`, `seeder_front_gear_id`, `seeder_rear_gear_id`, `seeder_plate_id`, `finished_reason_id` |
-| `task` | `template_date_type`, `template_task_id` |
-| `template_task` | tout sauf `task_type_id` |
-| `user`/`role` | tout (tables mortes) |
-
-Corollaire : dans `planting_view`, les expressions calculées `bed_revenue` (utilise `yield_per_bed_meter`, **utilisé**) et `surface_revenue` (utilise `yield_per_hectare`, **jamais lu après calcul**) — seule `bed_revenue` sert.
-
-### 1.5 Si on supprime : précautions
-
-1. **Version de schéma** : le store vérifie `PRAGMA user_version == 19` ; toute suppression impose une migration (bump de version + `ALTER TABLE … DROP COLUMN` / `DROP TABLE` sur les bases existantes, sinon lecture seule).
-2. **Archive** : la sauvegarde complète restaure une base **telle quelle** ; une base d'une version de schéma plus ancienne/plus récente est refusée ou protégée — prévoir le migrant dans les deux sens.
-3. **Fusion des référentiels** (`store.py`) : écrit des `SELECT COUNT(*) FROM …` sur plusieurs tables ci-dessus — nettoyer en même temps.
-4. Recommandation : supprimer d'abord les tables mortes (§1.3) — zéro impact — puis les colonnes (§1.4) dans un second temps.
-
----
+**Compatibilité des sauvegardes** : une ancienne sauvegarde complète contenant une base v19
+se restaure sans erreur ; la base restaurée (posée dans `imports/`) est migrée en v20 à son
+activation, comme pour toute base ouverte.
 
 ## 2. Fichiers JSON annexes (`data/`)
 
