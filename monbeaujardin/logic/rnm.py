@@ -3,26 +3,21 @@
 Le site n'a pas d'API : on lit les tableaux HTML des pages « prix par produit »
   https://rnm.franceagrimer.fr/prix?M3027          (prix du jour, toutes variantes)
   https://rnm.franceagrimer.fr/prix?M3027:12MOIS   (historique 12 mois)
-Les pages sont gardées sur disque (.rnm_cache) pour éviter de solliciter le site.
+Les pages sont toujours lues en direct ; `marche.py` enregistre les dernières cotations lues
+(data/rnm_derniere_recherche.json), ce qui évite de solliciter le site à chaque ouverture.
 """
 from __future__ import annotations
 
-import hashlib
-import os
 import re
 import time
 import unicodedata
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
-from monbeaujardin.paths import PROJECT_ROOT
 
 BASE_URL = "https://rnm.franceagrimer.fr/prix"
-CACHE_DIR = Path(os.environ.get("DBGARDEN_RNM_CACHE", PROJECT_ROOT / ".rnm_cache"))
-CACHE_TTL_H = 6
 HEADERS = {
     "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"),
     "Accept": "text/html,application/xhtml+xml",
@@ -49,6 +44,53 @@ def product_url(code: str, history: bool = False) -> str:
     return f"{BASE_URL}?{quote(code)}" + ("&12MOIS" if history else "")
 
 
+def canonical_code(code: str) -> str:
+    """« m3027 » -> « M3027 » ; un nom de produit est mis en minuscules (« Carotte » -> « carotte »)."""
+    code = code.strip()
+    return code.upper() if re.fullmatch(r"M\d+", code, re.I) else code.lower()
+
+
+def split_codes(text: str | None) -> list[str]:
+    """« M3027, m3028 ; carotte » -> ['M3027', 'M3028', 'carotte'] (sans doublon, ordre conservé)."""
+    codes: list[str] = []
+    for part in re.split(r"[,;\n]+", text or ""):
+        if part.strip() and (code := canonical_code(part)) not in codes:
+            codes.append(code)
+    return codes
+
+
+_STOP_WORDS = {"de", "du", "des", "la", "le", "les", "d", "l", "et", "en", "a", "au", "aux"}
+
+
+def _tokens(text: str) -> list[str]:
+    """Mots sans accents ni pluriel (« Choux pommés » -> ['chou', 'pomme'])."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    words = [w for w in re.findall(r"[a-z0-9]+", plain) if w not in _STOP_WORDS]
+    return [w[:-1] if len(w) > 3 and w[-1] in "sx" else w for w in words]
+
+
+def matches(crop: str, texts: list[str]) -> bool:
+    """Tous les mots de la culture figurent dans l'un des textes (nom de produit, libellés de variantes)."""
+    wanted = set(_tokens(crop))
+    return bool(wanted) and any(wanted <= set(_tokens(t)) for t in texts)
+
+
+def product_name(labels: list[str]) -> str:
+    """Nom d'un produit d'après les libellés de ses variantes : leurs premiers mots communs, sans « bio »
+    (« Carotte bio lavée » + « Carotte bio sablée » -> « Carotte »)."""
+    split = [lab.split() for lab in labels if lab.strip()]
+    if not split:
+        return ""
+    common: list[str] = []
+    for words in zip(*split):
+        if len({w.lower() for w in words}) != 1:
+            break
+        common.append(words[0])
+    common = [w for w in common if not BIO_RE.fullmatch(w)] or [w for w in min(split, key=len)
+                                                                if not BIO_RE.fullmatch(w)]
+    return " ".join(common)
+
+
 def default_code(crop: str) -> str:
     """Nom de culture DBGarden -> nom de produit RNM probable (sans accents, minuscule)."""
     s = unicodedata.normalize("NFKD", crop).encode("ascii", "ignore").decode()
@@ -56,24 +98,8 @@ def default_code(crop: str) -> str:
 
 
 # ------------------------------------------------------------------ téléchargement
-def _cache_path(url: str) -> Path:
-    return CACHE_DIR / (hashlib.sha1(url.encode()).hexdigest()[:16] + ".html")
-
-
-def cached_html(url: str) -> tuple[str, datetime] | None:
-    """Page gardée sur disque si elle a moins de CACHE_TTL_H heures (jamais d'accès réseau)."""
-    p = _cache_path(url)
-    if p.exists() and (time.time() - p.stat().st_mtime) / 3600 < CACHE_TTL_H:
-        return p.read_text("utf-8"), datetime.fromtimestamp(p.stat().st_mtime)
-    return None
-
-
-def fetch_html(url: str, force: bool = False) -> tuple[str, datetime, bool]:
-    """HTML de la page. Retourne (html, date de récupération, venait du cache)."""
-    p = _cache_path(url)
-    if not force and (hit := cached_html(url)):
-        return hit[0], hit[1], True
-
+def fetch_html(url: str) -> tuple[str, datetime]:
+    """HTML de la page, lue en direct. Retourne (html, date de lecture)."""
     import requests
     try:
         s = requests.Session()
@@ -88,13 +114,10 @@ def fetch_html(url: str, force: bool = False) -> tuple[str, datetime, bool]:
     if r.status_code != 200:
         raise RnmError(f"Réponse inattendue du site : HTTP {r.status_code}")
     r.encoding = r.encoding or "utf-8"
-    html = r.text
     if "SAINOMPRODUIT" in r.url:
         raise RnmError("Le site a redirigé vers la page de recherche : "
                        "code ou nom de produit inconnu (corrige la correspondance).")
-    CACHE_DIR.mkdir(exist_ok=True)
-    p.write_text(html, "utf-8")
-    return html, datetime.now(), False
+    return r.text, datetime.now()
 
 
 # ------------------------------------------------------------------ analyse

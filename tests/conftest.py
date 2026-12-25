@@ -36,7 +36,7 @@ def db(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATABASE_IMPORT_DIR", tmp_path / "imports")      # bases importées / restaurées
     monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.json")
     monkeypatch.setattr(marche, "MAP_FILE", tmp_path / "rnm_mapping.json")   # jamais les vrais fichiers
-    monkeypatch.setattr(rnm, "CACHE_DIR", tmp_path / "rnm_cache")
+    monkeypatch.setattr(marche, "SNAPSHOT_FILE", tmp_path / "rnm_derniere_recherche.json")
     monkeypatch.setattr(variety_images, "MAPPING_FILE", tmp_path / "variety_images.json")
     image_dir = tmp_path / "illustrations_potager"
     image_dir.mkdir()

@@ -200,8 +200,9 @@ docs/                     documentation utilisateur par module (sommaire : docs/
 Dockerfile, docker-compose.yml
 ```
 
-Les fichiers créés à l'exécution (`config.json`, `backups/`, `imports/`, `.rnm_cache/`,
-`.nicegui/`) sont à la racine du dépôt et ignorés par Git.
+Les fichiers créés à l'exécution (`config.json`, `backups/`, `imports/`, `.nicegui/`) sont à la
+racine du dépôt et ignorés par Git. La dernière recherche de prix du marché
+(`data/rnm_derniere_recherche.json`) est enregistrée dans `data/` et ignorée aussi.
 
 `data/dbgarden.db` est la base initiale incluse dans le dépôt. La base à utiliser se choisit
 depuis l'application, ou se définit par son chemin dans les paramètres.

@@ -40,11 +40,11 @@ def fake_fetch(pages: dict[str, str], history: str = HISTORY):
 
     from monbeaujardin.logic import rnm
 
-    def fetch(url: str, force: bool = False):
+    def fetch(url: str):
         if "12MOIS" in url:
-            return history, datetime(2026, 10, 8, 12, 0), False
+            return history, datetime(2026, 10, 8, 12, 0)
         for name, html in pages.items():
             if url.endswith("?" + name):
-                return html, datetime(2026, 10, 8, 12, 0), False
+                return html, datetime(2026, 10, 8, 12, 0)
         raise rnm.RnmError("Le site a redirigé vers la page de recherche : code ou nom de produit inconnu.")
     return fetch

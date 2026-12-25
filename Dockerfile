@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DBGARDEN_VARIETY_MAPPING=/data/variety_images.json \
     DBGARDEN_RNM_MAP=/data/rnm_mapping.json \
     DBGARDEN_HORTAPLAN=/data/calendrier_hortaplan.json \
-    DBGARDEN_RNM_CACHE=/data/rnm_cache
+    DBGARDEN_RNM_LAST=/data/rnm_derniere_recherche.json
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends gosu sudo \

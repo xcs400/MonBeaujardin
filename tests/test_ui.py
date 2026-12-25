@@ -495,7 +495,7 @@ def market_rows(user: User) -> dict:
 
 
 async def click_fetch(user: User):
-    user.find(kind=ui.button, content="Récupérer les prix en direct").click()
+    user.find(kind=ui.button, content="Actualiser les prix du marché").click()
 
 
 async def test_analyses_empty_state_and_fetch(user: User, db, monkeypatch):
@@ -503,7 +503,7 @@ async def test_analyses_empty_state_and_fetch(user: User, db, monkeypatch):
     import rnm_fixtures as fx
     monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
     await open_market(user)
-    await user.should_see("Clique sur « Récupérer les prix en direct »")
+    await user.should_see("Aucun relevé enregistré")
     assert market_tables(user) == []
     await click_fetch(user)
     await until(lambda: len(market_tables(user)) == 2)          # comparaison + détail
@@ -558,7 +558,7 @@ async def test_analyses_network_down_stops_early(user: User, db, monkeypatch):
     from monbeaujardin.logic import rnm
     calls = []
 
-    def down(url, force=False):
+    def down(url):
         calls.append(url)
         raise rnm.RnmError("Connexion impossible : réseau coupé", fatal=True)
     monkeypatch.setattr(rnm, "fetch_html", down)
@@ -568,29 +568,60 @@ async def test_analyses_network_down_stops_early(user: User, db, monkeypatch):
     assert len(calls) == 1                                       # inutile d'insister sur les autres
 
 
-async def test_analyses_uses_fresh_cache_without_network(user: User, db, monkeypatch):
-    from monbeaujardin.logic import rnm
+async def test_analyses_shows_the_saved_search_without_network(user: User, db, monkeypatch):
+    from monbeaujardin.logic import marche, rnm
     import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT}))
+    marche.fetch_entry("Carotte", "carotte")                       # une recherche faite plus tôt
 
     def boom(*a, **k):
         raise AssertionError("accès réseau interdit")
     monkeypatch.setattr(rnm, "fetch_html", boom)
-    rnm.CACHE_DIR.mkdir()
-    rnm._cache_path(rnm.product_url("carotte")).write_text(fx.CARROT, "utf-8")
     await open_market(user)
-    await user.should_see("Prix chargés depuis le cache local")
+    await user.should_see("Dernière recherche enregistrée : relevé du 08-10-2026 12:00")
     assert market_rows(user)["Géantes de Tilques"]["prix_marche"] == "2,60"
-    await user.should_see("(cache local)")
+    await user.should_see("(enregistré)")
+
+
+async def test_analyses_failed_refresh_keeps_the_saved_rows(user: User, db, monkeypatch):
+    from monbeaujardin.logic import marche, rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT}))
+    marche.fetch_entry("Carotte", "carotte")
+
+    def down(url):
+        raise rnm.RnmError("Connexion impossible : réseau coupé", fatal=True)
+    monkeypatch.setattr(rnm, "fetch_html", down)
+    await open_market(user)
+    await click_fetch(user)
+    await user.should_see("Arrêt : Connexion impossible : réseau coupé")
+    assert market_rows(user)["Géantes de Tilques"]["prix_marche"] == "2,60"      # le relevé reste affiché
+
+
+async def test_analyses_crop_without_price_is_listed_from_the_market(user: User, db, monkeypatch):
+    from monbeaujardin.logic import marche, rnm
+    import rnm_fixtures as fx
+    unpriced = "Radis noir"                                         # aucune série ni prix dans la base d'essai
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT, "tomate": fx.TOMATO}))
+    marche.save_mapping({unpriced: "tomate"})
+    await open_market(user)
+    await click_fetch(user)
+    await until(lambda: len(market_tables(user)) == 2)
+    table = next(t for t in market_tables(user) if t.rows and "variete" in t.rows[0])
+    line = next(r for r in table.rows if r["culture"] == unpriced)
+    assert line["variete"] == "" and line["prix_dbgarden"] == "" and line["prix_marche"] == "6,00"
+    assert line["suggestion"] == "— prix de vente non saisi"
+    assert "tomate" in marche.load_snapshot()                                           # relevé enregistré
 
 
 async def test_analyses_mapping_is_saved_without_losing_others(user: User, db):
     from monbeaujardin.logic import marche
     marche.MAP_FILE.write_text('{"Cultures absentes": "x"}', "utf-8")
     await open_market(user)
-    inp = next(i for i in user.find(kind=ui.input).elements if i.value == "tomate")
-    inp.set_value("M3027")
+    sel = next(i for i in user.find(kind=ui.select).elements if i.value == ["tomate"])
+    sel.set_value(["M3027", "tomate"])             # plusieurs produits pour une même culture
     user.find(kind=ui.button, content="Enregistrer la correspondance").click()
-    await until(lambda: marche.load_mapping().get("Tomate") == "M3027")
+    await until(lambda: marche.load_mapping().get("Tomate") == "M3027, tomate")
     assert marche.load_mapping()["Cultures absentes"] == "x"
     assert marche.load_mapping()["Carotte"] == "carotte"
 

@@ -39,7 +39,7 @@ LINK_CELL = ('<q-td :props="props"><a v-if="props.row.url && props.value" :href=
 
 
 def new_state() -> dict:
-    return {"basis": "base", "force": False, "tol": 10,
+    return {"basis": "base", "tol": 10,
             "stage": None, "crop": None,
             "entries": {}, "excl": {}, "conv": {}, "hist": {}, "busy": False, "fatal": None}
 
@@ -86,27 +86,44 @@ def render_market_prices() -> None:
                  "culture est saisie en g avec un prix de 3, c'est presque sûrement 3 €/kg : "
                  "garde alors « par kg ».").classes("text-caption text-grey-7")
     if qp0.empty:
-        ui.label("Aucun prix de vente saisi dans DBGarden (champ « prix moyen » des plantations)."
-                 ).classes("text-grey-7 p-4")
-        return
+        ui.label("Aucun prix de vente saisi dans DBGarden (champ « prix moyen » des plantations) : "
+                 "seules les cotations du marché sont affichées.").classes("text-grey-7 p-2")
 
     # ------------------------------------------------------------ correspondance
-    inputs: dict[str, ui.input] = {}
-    crops = sorted(qp0["culture"].unique())
-    with ui.expansion("Correspondance culture DBGarden → produit RNM", icon="link",
+    inputs: dict[str, ui.select] = {}
+    priced = set(qp0["culture"])
+    crops = sorted({*priced, *(r["crop"] for r in store.ref_list("crop")), *marche.load_mapping()},
+                   key=str.casefold)
+    catalog = marche.catalog()
+    with ui.expansion("Correspondance culture DBGarden → produits RNM", icon="link",
                       value=not marche.load_mapping()).classes("w-full no-print").props("dense"):
-        ui.label("Saisis le code de la page RNM (ex. M3027 pour rnm.franceagrimer.fr/prix?M3027) "
-                 "ou le nom du produit. Laisse vide pour ignorer une culture."
+        ui.label("Pour chaque culture, choisir un ou plusieurs produits RNM parmi ceux déjà lus (les plus "
+                 "proches en premier), ou saisir le code de la page RNM (ex. M3027 pour "
+                 "rnm.franceagrimer.fr/prix?M3027) ou un nom de produit, puis valider avec Entrée. Un produit "
+                 "saisi rejoint la liste dès sa première lecture. Laisser vide pour ignorer une culture."
                  ).classes("text-caption text-grey-7")
+        known = ui.label().classes("text-caption text-grey-7")
         with ui.grid(columns=2).classes("gap-x-4 gap-y-1 items-center max-w-xl"):
-            for row in marche.mapping_rows(crops):
+            for row in marche.mapping_rows(crops, priced):
+                chosen = rnm.split_codes(row["code"])
                 ui.label(row["culture"])
-                inputs[row["culture"]] = ui.input(value=row["code"]).props("dense outlined")
+                inputs[row["culture"]] = ui.select(
+                    marche.mapping_options(row["culture"], catalog, chosen), value=chosen, multiple=True,
+                    with_input=True, new_value_mode="add-unique").props("dense outlined use-chips")
         ui.button("Enregistrer la correspondance", icon="save",
                   on_click=lambda: save_mapping()).props("flat no-caps")
 
     def codes() -> dict[str, str]:
-        return {c: (i.value or "").strip() for c, i in inputs.items()}
+        return {c: ", ".join(rnm.split_codes(", ".join(s.value or []))) for c, s in inputs.items()}
+
+    def refresh_choices() -> None:
+        """Après une lecture : les produits nouvellement lus rejoignent les choix de chaque culture."""
+        items = marche.catalog()
+        known.set_text(f"{len(items)} produit(s) RNM déjà lus.")
+        for crop, select in inputs.items():
+            select.set_options(marche.mapping_options(crop, items, select.value or []))
+
+    refresh_choices()
 
     def save_mapping() -> None:
         try:
@@ -118,8 +135,7 @@ def render_market_prices() -> None:
 
     # ------------------------------------------------------------ actions
     with ui.row().classes("w-full items-center gap-4 no-print"):
-        ui.checkbox("Ignorer le cache (6 h)", on_change=lambda e: state.update(force=bool(e.value)))
-        go_btn = ui.button("Récupérer les prix en direct", icon="sync",
+        go_btn = ui.button("Actualiser les prix du marché", icon="sync",
                            on_click=lambda: go()).props("color=primary")
         ui.label("Écart toléré (%)").classes("text-grey-8")
         ui.slider(min=0, max=50, value=state["tol"],
@@ -143,7 +159,7 @@ def render_market_prices() -> None:
         try:
             for i, (crop, code) in enumerate(todo.items(), start=1):
                 status.set_text(f"Lecture du RNM : {crop}…")
-                entry = await run.io_bound(marche.fetch_entry, crop, code, state["force"])
+                entry = await run.io_bound(marche.fetch_entry, crop, code)
                 state["entries"][crop] = entry
                 progress.set_value(i / len(todo))
                 if entry.fatal:                                  # réseau coupé, blocage anti-robot
@@ -154,6 +170,7 @@ def render_market_prices() -> None:
             go_btn.enable()
             progress.set_visibility(False)
             status.set_text("")
+        refresh_choices()
         results.refresh()
 
     # ------------------------------------------------------------ modification d'un prix
@@ -251,6 +268,9 @@ def render_market_prices() -> None:
 
     def on_row_click(e, cmp_df) -> None:
         row = cmp_df.loc[e.args[1]["_id"]]
+        if not row["Variété"]:                                   # cotations seules : aucun prix saisi à modifier
+            ui.notify("Aucun prix de vente saisi pour cette culture.", type="warning")
+            return
         market = row["Prix marché bio (€/kg)"]
         open_price(row["Culture"], row["Variété"], None if market != market else float(market),
                    state["stage"])
@@ -268,8 +288,8 @@ def render_market_prices() -> None:
         entries = state["entries"]
         fetched = marche.usable(entries)
         if not fetched:
-            ui.label("Clique sur « Récupérer les prix en direct » pour lire les cotations bio."
-                     ).classes("text-grey-7 p-2")
+            ui.label("Aucun relevé enregistré : clique sur « Actualiser les prix du marché » pour lire les "
+                     "cotations bio.").classes("text-grey-7 p-2")
             errors_box(entries)
             return
         stage_list = marche.stages(entries)
@@ -312,10 +332,12 @@ def render_market_prices() -> None:
                   on_change=lambda e: (state.update(crop=e.value), results.refresh())
                   ).props("dense outlined").classes("w-64")
         with ui.row().classes("items-center gap-4"):
-            ui.link("Page RNM (prix du jour)", entry.url, new_tab=True)
+            for code, url in zip(rnm.split_codes(entry.code) or [""], entry.urls or [entry.url]):
+                ui.link("Page RNM (prix du jour)" + (f" {code}" if len(entry.urls) > 1 else ""), url,
+                        new_tab=True)
             ui.link("Historique 12 mois", marche.history_url(entry), new_tab=True)
             when = f"{entry.when:%d-%m-%Y %H:%M}" if entry.when else ""
-            ui.label(f"Relevé le {when} " + ("(cache local)" if entry.cached else "(en direct)")
+            ui.label(f"Relevé le {when} " + ("(enregistré)" if entry.saved else "(en direct)")
                      ).classes("text-caption text-grey-7")
 
         excluded = state["excl"].setdefault(crop, set())
@@ -339,8 +361,7 @@ def render_market_prices() -> None:
 
         async def load_history() -> None:
             try:
-                state["hist"][crop] = await run.io_bound(marche.fetch_history, entry,
-                                                         state["force"])
+                state["hist"][crop] = await run.io_bound(marche.fetch_history, entry)
             except rnm.RnmError as e:
                 state["hist"][crop] = str(e)
             except Exception as e:                                # page de format inattendu
@@ -356,7 +377,7 @@ def render_market_prices() -> None:
             labels, series = marche.history_series(hist)
             if not series:
                 ui.label("Historique téléchargé mais format non reconnu : ouvre le lien « "
-                         "Historique 12 mois » (HTML brut dans .rnm_cache).").classes("text-grey-7")
+                         "Historique 12 mois ».").classes("text-grey-7")
             else:
                 ui.echart({"tooltip": {"trigger": "axis"}, "legend": {"type": "scroll"},
                            "grid": {"containLabel": True},
@@ -372,8 +393,8 @@ def render_market_prices() -> None:
                 for crop, e in errs.items():
                     ui.label(f"{crop} ({e.code}) : {e.error}")
 
-    # Prix déjà lus il y a moins de 6 h (cache disque) : affichés sans aucun accès réseau.
-    state["entries"] = marche.cached_entries(codes())
-    if state["entries"]:
-        status.set_text("Prix chargés depuis le cache local (moins de 6 h).")
+    # Dernière recherche enregistrée : affichée sans aucun accès réseau.
+    state["entries"] = marche.saved_entries(codes())
+    if oldest := min((e.when for e in state["entries"].values() if e.when), default=None):
+        status.set_text(f"Dernière recherche enregistrée : relevé du {oldest:%d-%m-%Y %H:%M}.")
     results()

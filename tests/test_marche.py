@@ -1,7 +1,5 @@
 """Tests de la comparaison prix DBGarden / prix bio du marché (sans réseau : pages fictives)."""
 import io
-import os
-import time
 
 import pandas as pd
 import pytest
@@ -35,7 +33,7 @@ def row(df, variete):
 
 def test_fetch_entry_parses_prices(entries):
     e = entries["Carotte"]
-    assert e.error is None and not e.cached and e.url.endswith("?carotte")
+    assert e.error is None and not e.saved and e.url.endswith("?carotte")
     assert len(e.rows) == 4 and e.rows["bio"].tolist() == [True, True, True, False]
     assert marche.stages(entries) == ["Expédition", "Grossistes"]
     assert marche.default_stage(marche.stages(entries)) == "Grossistes"
@@ -50,7 +48,7 @@ def test_errors_are_kept_in_the_entry(monkeypatch):
     unknown = marche.fetch_entry("Ail", "inconnu")
     assert "inconnu" in unknown.error and not unknown.fatal
 
-    def down(url, force=False):
+    def down(url):
         raise rnm.RnmError("Connexion impossible", fatal=True)
     monkeypatch.setattr(rnm, "fetch_html", down)
     assert marche.fetch_entry("Ail", "ail").fatal
@@ -141,19 +139,82 @@ def test_mapping_defaults_and_merge(tmp_path):
     assert marche.load_mapping() == {}
 
 
-def test_cached_entries_never_touch_the_network(monkeypatch):
+def no_network(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("accès réseau interdit")
     monkeypatch.setattr(rnm, "fetch_html", boom)
-    rnm.CACHE_DIR.mkdir()
-    fresh = rnm._cache_path(rnm.product_url("carotte"))
-    fresh.write_text(fx.CARROT, "utf-8")
-    stale = rnm._cache_path(rnm.product_url("tomate"))
-    stale.write_text(fx.TOMATO, "utf-8")
-    old = time.time() - 7 * 3600
-    os.utime(stale, (old, old))
-    got = marche.cached_entries({"Carotte": "carotte", "Tomate": "tomate", "Ail": "", "Navet": "navet"})
-    assert set(got) == {"Carotte"} and got["Carotte"].cached and len(got["Carotte"].rows) == 4
+
+
+def test_last_search_is_saved_and_reread_without_network(entries, monkeypatch):
+    saved = marche.load_snapshot()
+    assert set(saved) == {"carotte", "tomate"} and saved["carotte"]["name"] == "Carotte"
+    assert len(saved["carotte"]["rows"]) == 4
+    no_network(monkeypatch)
+    got = marche.saved_entries({"Carotte": "carotte", "Tomate": "tomate", "Ail": "", "Navet": "navet"})
+    assert set(got) == {"Carotte", "Tomate"} and got["Carotte"].saved and len(got["Carotte"].rows) == 4
+    rows = got["Carotte"].rows
+    assert rows["bio"].tolist() == [True, True, True, False] and rows["prix_moyen"].tolist() == [2.4, 3.0, 2.6, 1.1]
+    assert str(rows["date"].iloc[0]) == "2026-10-08" and got["Carotte"].when.year == 2026
+    nothing = pd.DataFrame(columns=["culture", "variete", "unite", "prix_dbgarden"])     # aucun prix saisi
+    assert marche.compare(nothing, got, "Grossistes")["Culture"].tolist() == ["Carotte", "Tomate"]
+
+
+def test_failed_refresh_keeps_the_last_saved_rows(entries, monkeypatch):
+    def down(url):
+        raise rnm.RnmError("Connexion impossible : réseau coupé", fatal=True)
+    monkeypatch.setattr(rnm, "fetch_html", down)
+    e = marche.fetch_entry("Carotte", "carotte")
+    assert e.fatal and e.saved and len(e.rows) == 4
+    assert e.error == "Connexion impossible : réseau coupé (relevé du 08-10-2026 conservé)"
+    assert len(marche.load_snapshot()["carotte"]["rows"]) == 4        # le relevé enregistré n'est pas touché
+    assert marche.fetch_entry("Ail", "ail").rows.empty                # jamais lu : rien à reprendre
+
+
+def test_corrupt_snapshot_is_ignored():
+    assert marche.load_snapshot() == {} and marche.saved_entries({"Carotte": "carotte"}) == {}
+    marche.SNAPSHOT_FILE.write_text("pas du json", "utf-8")
+    assert marche.load_snapshot() == {}
+    marche.SNAPSHOT_FILE.write_text('{"products": {"carotte": {"rows": "x"}}}', "utf-8")
+    assert marche.load_snapshot() == {}
+
+
+def test_several_codes_for_one_crop(net):
+    e = marche.fetch_entry("Légumes", "carotte, Tomate ; carotte")
+    assert e.urls == [rnm.product_url("carotte"), rnm.product_url("tomate")] and e.first_code == "carotte"
+    assert len(e.rows) == 6 and e.error is None and set(marche.load_snapshot()) == {"carotte", "tomate"}
+    partial = marche.fetch_entry("Légumes", "M3027, carotte")
+    assert len(partial.rows) == 4 and "M3027" in partial.error and not partial.fatal
+    assert marche.history_url(e).endswith("?carotte&12MOIS")
+
+
+def test_catalog_suggestions_and_choices(entries):
+    items = marche.catalog()
+    assert [(i["code"], i["name"]) for i in items] == [("carotte", "Carotte"), ("tomate", "Tomate")]
+    assert [i["code"] for i in marche.suggestions("Carottes", items)] == ["carotte"]
+    assert marche.suggestions("Chou pommé", items) == []
+    options = marche.mapping_options("Tomate", items, ["M3027"])
+    assert list(options) == ["M3027", "tomate", "carotte"]           # codes choisis, proches, puis le reste
+    assert options["tomate"] == "Tomate (tomate)" and options["M3027"] == "M3027"
+
+
+def test_rnm_code_helpers():
+    assert rnm.split_codes("m3027, M3028 ;Carotte\nm3027") == ["M3027", "M3028", "carotte"]
+    assert rnm.split_codes(None) == [] and rnm.split_codes(" , ") == []
+    assert rnm.matches("Chou pommé", ["Choux pommés blancs"]) and not rnm.matches("Pomme de terre", ["Pomme"])
+    assert rnm.product_name(["Carotte bio lavée", "Carotte bio sablée", "Carotte lavée"]) == "Carotte"
+    assert rnm.product_name([]) == ""
+
+
+def test_markets_without_a_saved_price_are_listed_apart(qp, entries):
+    entries["Radis noir"] = entries["Carotte"]                         # cotations connues, aucun prix saisi
+    cmp_df = marche.compare(qp, entries, "Grossistes")
+    only = cmp_df[cmp_df["Culture"] == "Radis noir"]
+    assert len(cmp_df) == 15 and len(only) == 1
+    line = only.iloc[0]
+    assert line["Variété"] == "" and pd.isna(line["Prix DBGarden (€/kg)"]) and line["Prix marché bio (€/kg)"] == 2.6
+    assert line["Suggestion"] == "— prix de vente non saisi" and line["Lien RNM"].endswith("?carotte")
+    shown = {r["culture"]: r for r in marche.compare_rows(cmp_df, fixed)}["Radis noir"]
+    assert (shown["prix_dbgarden"], shown["ecart"], shown["prix_marche"]) == ("", "", "2,60")
 
 
 def test_excel_export(qp, entries):

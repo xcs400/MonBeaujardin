@@ -102,18 +102,23 @@ Voir [Assolement → Plan des parcelles](04-assolement.md).
 ![Onglet Prix du marché](images/07-parametres-prix.png)
 
 L'onglet compare les prix de vente saisis dans DBGarden (champ « prix moyen » des plantations)
-aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>). On associe chaque
-culture à son produit RNM (code `M3027` ou nom), puis « Récupérer les prix en direct » lit les
-pages, une par culture, avec une barre de progression.
+aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>). Chaque culture est
+associée à un ou plusieurs produits RNM (code `M3027` ou nom), puis « Actualiser les prix du marché »
+lit les pages, une par produit, avec une barre de progression.
 
 - Résultat : prix de référence (médiane des variantes bio vendues au kg, au stade choisi :
   expédition, grossistes…), écart en € et en %, et une suggestion selon l'écart toléré. Le
   détail par légume permet d'exclure des variantes, d'afficher le conventionnel et de charger
-  l'historique sur 12 mois.
-- Les prix lus sont gardés 6 h : à l'ouverture de la page, ils s'affichent sans réaccéder au
-  site.
-- La correspondance culture ↔ produit RNM est mémorisée (elle est conservée même si un produit
-  n'a plus de prix).
+  l'historique sur 12 mois. Une culture dont les cotations sont connues mais qui n'a aucun prix
+  saisi apparaît sur une ligne sans variété.
+- La dernière recherche est enregistrée dans `data/rnm_derniere_recherche.json` (volume
+  `dbgarden_data` avec Docker) : l'onglet s'ouvre avec ces cotations, sans accéder au site, et
+  indique la date du relevé. Si une actualisation échoue, le relevé précédent est conservé.
+- Toutes les cultures de l'application figurent dans la correspondance. Les choix proposés sont les
+  produits déjà lus, les plus proches du nom de la culture en premier. Un code ou un nom saisi
+  rejoint la liste dès sa première lecture, et une culture peut avoir plusieurs produits (courge :
+  butternut et potimarron, par exemple). La correspondance est conservée même si un produit n'a
+  plus de prix.
 - Seuls les prix au kg sont comparés (pas les prix à la pièce ou à la botte).
 
 **Modifier un prix** : un clic sur une ligne du tableau de comparaison ouvre un dialogue qui montre le
