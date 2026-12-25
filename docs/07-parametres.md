@@ -103,8 +103,14 @@ Voir [Assolement → Plan des parcelles](04-assolement.md).
 
 L'onglet compare les prix de vente saisis dans DBGarden (champ « prix moyen » des plantations)
 aux cotations **bio** du RNM FranceAgriMer (<https://rnm.franceagrimer.fr>). Chaque culture est
-associée à un ou plusieurs produits RNM (code `M3027` ou nom), puis « Actualiser les prix du marché »
-lit les pages, une par produit, avec une barre de progression.
+associée à un ou plusieurs produits RNM (code `M3027` ou nom) ; après modification, « Enregistrer
+la correspondance » sauve les choix, puis « Actualiser les prix du marché » lit les pages, une par
+produit, avec une barre de progression.
+
+**Options de calcul** : « Par kg (unité de base) » ou « Par unité de la plantation (ex. par g) » —
+si une culture est saisie en grammes avec un prix de 3, c'est presque sûrement 3 €/kg : garde
+alors « par kg ». Le curseur **« Écart toléré (%) »** règle le seuil de la suggestion (au-delà, une
+flèche invite à relever ou baisser le prix).
 
 - Résultat : prix de référence (médiane des variantes bio vendues au kg, au stade choisi :
   expédition, grossistes…), écart en € et en %, et une suggestion selon l'écart toléré. Le
@@ -114,11 +120,16 @@ lit les pages, une par produit, avec une barre de progression.
 - La dernière recherche est enregistrée dans `data/rnm_derniere_recherche.json` (volume
   `dbgarden_data` avec Docker) : l'onglet s'ouvre avec ces cotations, sans accéder au site, et
   indique la date du relevé. Si une actualisation échoue, le relevé précédent est conservé.
-- Toutes les cultures de l'application figurent dans la correspondance. Les choix proposés sont les
-  produits déjà lus, les plus proches du nom de la culture en premier. Un code ou un nom saisi
-  rejoint la liste dès sa première lecture, et une culture peut avoir plusieurs produits (courge :
-  butternut et potimarron, par exemple). La correspondance est conservée même si un produit n'a
-  plus de prix.
+- Toutes les cultures de l'application figurent dans la correspondance. Chaque liste propose :
+  les produits qui ressemblent à la culture en premier, puis **tout le catalogue des fruits et
+  légumes du RNM** (produits déjà lus et catalogue de référence — ail, betterave-rouge, carotte,
+  fraise, melon, oignon…). Le champ se filtre en tapant les premières lettres ; un code ou un nom saisi
+  librement rejoint la liste dès sa première lecture. Une culture peut avoir plusieurs
+  produits (courge : butternut et potimarron, par exemple) ; la correspondance est conservée
+  même si un produit n'a plus de prix.
+- Le nom du produit RNM peut différer de celui de la culture : « Betterave » correspond au produit
+  « betterave-rouge », « Chou pommé » à « chou ». En cas de doute, le site RNM liste tous les
+  produits (<https://rnm.franceagrimer.fr/prix?FRUITS-ET-LEGUMES>).
 - Seuls les prix au kg sont comparés (pas les prix à la pièce ou à la botte).
 
 **Modifier un prix** : un clic sur une ligne du tableau de comparaison ouvre un dialogue qui montre le
@@ -129,6 +140,9 @@ enregistré dans le champ « Prix moyen » de chaque série (il n'existe pas de 
 dans la base), reconverti dans l'unité de la série : avec l'option « par unité de la
 plantation », un prix en g vaut le prix au kg ÷ 1000. Seules les séries vendues au kg ou au g
 sont concernées. Une sauvegarde de la base est faite avant la première écriture.
+
+**Exporter la comparaison (Excel)** : le bouton télécharge le tableau de comparaison (prix
+saisis, prix du marché, écarts, suggestions) sous la forme d'un classeur `.xlsx`.
 
 ## Sauvegardes
 
