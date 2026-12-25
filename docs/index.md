@@ -23,4 +23,3 @@ Pour installer l'application, voir le [README](../README.md) à la racine du dé
 - **Menu latéral** : cinq pages (raccourcis clavier 1–5) plus le bouton **Paramètres**.
 - Au lancement, l'application s'ouvre sur le **Calendrier des tâches**.
 - Application mono-utilisateur : un seul mot de passe, pas de nom d'utilisateur.
-- Les dates se saisissent partout en **`JJ-MM-AAAA`** (détail dans la page Démarrage).

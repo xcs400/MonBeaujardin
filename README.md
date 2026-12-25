@@ -8,7 +8,7 @@
 
 | Module | En bref | Documentation |
 |---|---|---|
-| **Démarrage** | mono-utilisateur (mot de passe sans nom d'utilisateur), menu à raccourcis 1–5, dates en `JJ-MM-AAAA` partout | [01-demarrage](docs/01-demarrage.md) |
+| **Démarrage** | démarrage rapide, protection par mot de passe, menu à raccourcis clavier | [01-demarrage](docs/01-demarrage.md) |
 | **Plan de culture** (1) | calendrier annuel des séries (pépinière, croissance, récolte), préremplissage, tableur, liste des courses (Achat), aide « calendrier de référence » | [02-plan-de-culture](docs/02-plan-de-culture.md) |
 | **Calendrier des tâches** (2) | liste hebdomadaire (statuts, filtres, regroupement par type) et vue Calendrier (semaine/mois/année, glisser-déposer, raccourcis clavier) | [03-calendrier-des-taches](docs/03-calendrier-des-taches.md) |
 | **Assolement** (3) | emplacements et planches, répartition des séries, alertes de rotation, historique, vue visuelle, plan des parcelles | [04-assolement](docs/04-assolement.md) |

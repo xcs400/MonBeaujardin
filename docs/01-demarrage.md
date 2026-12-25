@@ -36,17 +36,6 @@ L'onglet ouvert dans chaque page est mémorisé pour la session. Le pied de page
 la base (aucune base, lecture seule, version de schéma inattendue) avec un bouton direct vers
 les paramètres.
 
-## Format des dates
-
-Les dates se saisissent et s'affichent en **`JJ-MM-AAAA`** (par exemple `31-12-2026`).
-
-- Le champ accepte aussi `31/12/2026`, `31.12.2026` et `2026-12-31` ; le calendrier flottant
-  (icône à droite) remplit le champ.
-- Dans le formulaire de série, la date de plantation accepte aussi une semaine : `S41` donne le
-  lundi de la semaine 41.
-- **Paramètres → Format des dates** : « Semaine (S41) » ou « Complète (31-12-2026) » change
-  l'affichage des listes et des calendriers (la saisie reste toujours en `JJ-MM-AAAA`).
-
 ## État de la base
 
 La barre sous le titre affiche un avertissement en cas de problème :

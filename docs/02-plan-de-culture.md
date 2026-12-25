@@ -59,7 +59,7 @@ Un message résume ce qui a été appliqué.
 Sous les dates calculées, un calendrier de 12 colonnes de mois montre en barres grises la
 pépinière (mes plants), la culture (plantation → début de récolte) et la récolte de la série.
 Sous le calendrier, en consultation, les **dates réelles** (semis, repiquage, plantation, début
-et fin de récolte, en `JJ-MM-AAAA`) des séries existantes de cette espèce, pour les comparer à
+et fin de récolte) des séries existantes de cette espèce, pour les comparer à
 la théorie.
 
 ## Sous-onglet « Tableur »
