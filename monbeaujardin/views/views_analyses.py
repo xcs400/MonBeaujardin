@@ -95,13 +95,14 @@ def render_market_prices() -> None:
     # ref_list("crop") serait vide (une espèce a une famille parente) : ref_options liste toutes les espèces.
     crops = sorted({*priced, *store.ref_options("crop").values(), *marche.load_mapping()},
                    key=str.casefold)
-    catalog = marche.catalog()
+    catalog = marche.full_catalog()
     with ui.expansion("Correspondance culture DBGarden → produits RNM", icon="link",
                       value=not marche.load_mapping()).classes("w-full no-print").props("dense"):
-        ui.label("Pour chaque culture, choisir un ou plusieurs produits RNM parmi ceux déjà lus (les plus "
-                 "proches en premier), ou saisir le code de la page RNM (ex. M3027 pour "
-                 "rnm.franceagrimer.fr/prix?M3027) ou un nom de produit, puis valider avec Entrée. Un produit "
-                 "saisi rejoint la liste dès sa première lecture. Laisser vide pour ignorer une culture."
+        ui.label("Pour chaque culture, choisir un ou plusieurs produits RNM (les produits qui lui ressemblent "
+                 "en premier, puis tout le catalogue fruits et légumes), ou saisir le code de la page RNM "
+                 "(ex. M3027 pour rnm.franceagrimer.fr/prix?M3027) ou un nom de produit, puis valider avec "
+                 "Entrée. Un produit saisi rejoint la liste dès sa première lecture. Laisser vide pour "
+                 "ignorer une culture."
                  ).classes("text-caption text-grey-7")
         known = ui.label().classes("text-caption text-grey-7")
         with ui.grid(columns=2).classes("gap-x-4 gap-y-1 items-center max-w-xl"):
@@ -118,9 +119,10 @@ def render_market_prices() -> None:
         return {c: ", ".join(rnm.split_codes(", ".join(s.value or []))) for c, s in inputs.items()}
 
     def refresh_choices() -> None:
-        """Après une lecture : les produits nouvellement lus rejoignent les choix de chaque culture."""
-        items = marche.catalog()
-        known.set_text(f"{len(items)} produit(s) RNM déjà lus.")
+        """Après une lecture : les produits nouvellement lus rejoignent en tête les choix de chaque culture."""
+        read = marche.catalog()
+        known.set_text(f"{len(read)} produit(s) RNM déjà lus.")
+        items = marche.full_catalog()
         for crop, select in inputs.items():
             select.set_options(marche.mapping_options(crop, items, select.value or []))
 

@@ -22,6 +22,7 @@ from monbeaujardin.paths import DATA_DIR
 
 MAP_FILE = Path(os.environ.get("DBGARDEN_RNM_MAP", DATA_DIR / "rnm_mapping.json"))
 SNAPSHOT_FILE = Path(os.environ.get("DBGARDEN_RNM_LAST", DATA_DIR / "rnm_derniere_recherche.json"))
+REFERENCE_FILE = Path(os.environ.get("DBGARDEN_RNM_REFERENCE", DATA_DIR / "rnm_produits_reference.json"))
 ROW_KEYS = ["libelle", "marche", "stade", "date", "unite", "taxe", "prix_moyen",
             "variation", "mini", "maxi", "qte", "bio"]
 NUMERIC_KEYS = ("prix_moyen", "variation", "mini", "maxi", "qte")
@@ -131,6 +132,33 @@ def catalog() -> list[dict]:
               "labels": sorted({str(r.get("libelle") or "") for r in p["rows"]} - {""})}
              for k, p in load_snapshot().items()]
     return sorted(items, key=lambda i: (rnm.default_code(i["name"]), i["code"]))
+
+
+def reference_catalog() -> list[dict]:
+    """Produits du catalogue RNM de référence (rnm_produits_reference.json) jamais encore lus.
+
+    Même format que catalog() : le nom est le code lisible (« BETTERAVE-ROUGE » -> « Betterave rouge »)."""
+    try:
+        data = json.loads(REFERENCE_FILE.read_text("utf-8"))
+        codes = data.get("produits") if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return []
+    if not isinstance(codes, list):
+        return []
+
+    def readable(code: str) -> str:
+        return " ".join(w.capitalize() for w in str(code).lower().split("-"))
+
+    return [{"code": str(c), "name": readable(str(c)), "url": rnm.product_url(str(c)),
+             "when": None, "labels": []} for c in codes]
+
+
+def full_catalog() -> list[dict]:
+    """Tous les choix proposés dans la correspondance : produits déjà lus, puis catalogue de
+    référence jamais lu (même format que catalog(), sans doublon de code)."""
+    items = catalog()
+    known = {i["code"].lower() for i in items}
+    return items + [i for i in reference_catalog() if i["code"].lower() not in known]
 
 
 def suggestions(crop: str, items: list[dict]) -> list[dict]:
