@@ -217,3 +217,13 @@ avant la première écriture de chaque session, dossier `backups/`) et la **sauv
 restauration est guidée et vérifiée (signature, empreintes, restauration réversible).
 
 > Détails complets dans la documentation : [Paramètres → Sauvegardes](docs/07-parametres.md).
+---
+
+# Licence
+
+Ce logiciel est un logiciel libre ; vous pouvez le redistribuer et/ou le modifier selon les
+termes de la **licence publique générale GNU (GPL-3.0)** publiée par la Free Software
+Foundation. Consultez le fichier [`LICENSE`](LICENSE) pour le texte complet.
+
+Portage et adaptation du logiciel libre [Qrop](https://qrop.frama.io/) (André Hoarau),
+lui-même sous GPL-3.0.
