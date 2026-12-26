@@ -15,7 +15,7 @@ Pour installer l'application, voir le [README](../README.md) à la racine du dé
 | [4. Assolement (parcellaire)](04-assolement.md) | emplacements, rotations, vue des planches, plan des parcelles |
 | [5. Récoltes](05-recoltes.md) | saisie des récoltes de la saison |
 | [6. Analyses](06-analyses.md) | cumul, financier, rendement au m², évolution |
-| [7. Paramètres](07-parametres.md) | base de données, référentiels, prix du marché, sauvegardes, mot de passe |
+| [7. Paramètres](07-parametres.md) | base de données, référentiels, plan des parcelles, prix du marché, sauvegardes, mot de passe |
 
 ## L'application en bref
 

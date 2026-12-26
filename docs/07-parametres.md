@@ -135,7 +135,60 @@ unités « g » et « kg ».
 
 ![Onglet Plan des parcelles](images/07-parametres-plan.png)
 
-Voir [Assolement → Plan des parcelles](04-assolement.md).
+La géométrie du jardin se dessine ici, **année par année** : des **parcelles** (les grands
+contours), leurs **planches** (sous-parcelles où poussent les séries) et les **allées** entre
+elles. Le plan alimente les pages [Assolement](04-assolement.md) (placement des séries,
+historique, vue des planches).
+
+### Créer et modifier
+
+- **Année** : les flèches (ou le champ) changent l'année affichée. Le plan d'une année
+  **reprend celui de l'année précédente** tant qu'il n'est pas modifié (l'indication
+  « Plan 2027 : reprend celui de 2026 » s'affiche alors) ; modifier un plan fige les années
+  passées, pour que les séries déjà réalisées ne bougent pas.
+- **Ajouter une parcelle** : un nom, une longueur et une largeur (en mètres). La parcelle
+  apparaît avec son plan (titre : « Parcelle : L × W m — Surface : N m² ») ; sans dimensions,
+  le message « Renseigne la longueur et la largeur de cette parcelle » s'affiche.
+- Sur chaque parcelle : **Modifier** (nom, dimensions), **Ajouter une planche** (même
+  formulaire), **Dupliquer vers une autre année**, **Supprimer la parcelle** (confirmation :
+  les années précédentes ne changent pas).
+- **Liste des sous-parcelles** : chaque planche y figure avec ses dimensions
+  (« Nom — L × W m »), modifiable ou supprimable.
+
+### Dessiner dans le plan
+
+Le dessin de chaque parcelle est éditable directement à la souris, sur une grille de 5 cm
+(les planches s'y alignent) :
+
+- **Cliquer** un élément pour le sélectionner ; **glisser** pour le déplacer. Les champs
+  X / Y donnent sa position au centimètre ; **Longueur / Largeur** ne concernent que les
+  allées (les dimensions d'une planche viennent de sa fiche).
+- **+ Ajouter une allée** : un rectangle gris posé en haut de la parcelle ; sa **poignée**
+  en coin le redimensionne.
+- **Tourner la planche** (sélection) : rotation à 90° ; **Copier l'allée / Coller**
+  (aussi Ctrl+C / Ctrl+V) ; **Supprimer l'allée** ; **Zoom − / +**.
+- Un élément qui **sort de la parcelle ou en chevauche un autre** est entouré d'un liseré
+  rouge : le plan reste enregistrable, mais le conflit est visible.
+- Tout est **sauvegardé automatiquement** au fil des manipulations (« Plan enregistré »).
+
+### Dupliquer vers une autre année
+
+Le bouton de chaque parcelle copie la parcelle, ses planches et leurs allées
+(dimensions, positions, orientation) vers l'année choisie. La fenêtre **montre d'abord ce qui
+va se passer** : ce qui sera ajouté ou remplacé, et un avertissement si des planches de
+l'année de destination n'existent pas dans la source (elles sont retirées, et les séries qui
+y étaient placées redeviennent « à placer »). Les autres parcelles de l'année cible ne sont
+pas touchées. Les emplacements **gardent leur identité** d'une année sur l'autre (nom,
+historique des séries) : seule la géométrie est copiée. Désactivé en lecture seule.
+
+### Vue d'ensemble
+
+Sous les parcelles, la vue d'ensemble les dessine **toutes à la même échelle** :
+glisser chaque parcelle pour la placer par rapport aux autres. Les planches et allées
+synchronisées avec l'éditeur s'y retrouvent en miniatures.
+
+Le placement des séries sur ces planches se fait depuis la page
+[Assolement → Parcellaire](04-assolement.md).
 
 ## Prix du marché (RNM FranceAgriMer)
 
