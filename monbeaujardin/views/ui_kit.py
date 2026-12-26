@@ -36,7 +36,10 @@ NAV_TABS = {
                  (("cumul", "Cumul", "summarize"),
                   ("financier", "Financier", "payments"),
                   ("rendement", "Rendement au m²", "square_foot"),
-                  ("evolution", "Évolution", "trending_up")))
+                  ("evolution", "Évolution", "trending_up"))),
+    # Récoltes : seule la liste figure au menu, l'ajout et la modification se font depuis la page
+    "recoltes": ("recoltes_tab", None, "liste",
+                 (("liste", "Liste", None),)),
 }
 
 CSS = """
@@ -45,6 +48,26 @@ CSS = """
 .pre-line-cells td { white-space: pre-line; }
 .cumul-total td { font-weight: 700; background: #c9ddb8 !important; color: #1b2a12; }
 .cumul-sub td { font-weight: 700; background: #e8f0e3 !important; color: #1b2a12; }
+
+/* ---- menu latéral : sobre, moderne, épuré ---- */
+.nav-drawer { background: #F7F8F5 !important; border-right: 1px solid #DDE3DC; }
+.nav-drawer .nav-item {
+  position: relative; border-radius: 8px; padding: 4px 10px; color: #26332B !important;
+}
+.nav-drawer .nav-item .q-icon { font-size: 19px; opacity: .85; }
+.nav-drawer .nav-sub {
+  color: #58645C !important; font-size: 13px; font-weight: 400;
+  padding: 2px 10px 2px 30px; min-height: 30px;
+}
+.nav-drawer .nav-separator { background: #DDE3DC; margin: 5px 6px; height: 1px; }
+.nav-drawer .nav-item:hover { background: #E9EDE8; }
+.nav-drawer .nav-item-active { color: #3F6444 !important; font-weight: 600; background: transparent; }
+.nav-drawer .nav-item-active:hover { background: transparent; }
+.nav-drawer .nav-item-active::before {
+  content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 20px; border-radius: 2px; background: #54865B;
+}
+
 @media print {
   .no-print, .q-header, .q-drawer, .q-drawer-container { display: none !important; }
   .q-page-container { padding: 0 !important; }
@@ -257,23 +280,27 @@ def page_frame(active: str):
         else:
             ui.navigate.to(route)
 
-    with ui.left_drawer(value=True, bordered=True).props("width=250 breakpoint=800").classes(
-            "no-print p-2") as drawer:
-        with ui.column().classes("w-full gap-1"):
-            for key, label, icon, route, _ in NAV:
+    with ui.left_drawer(value=True, bordered=False).props("width=230 breakpoint=800").classes(
+            "no-print nav-drawer p-2") as drawer:
+        with ui.column().classes("w-full gap-0"):
+            for index, (key, label, icon, route, _) in enumerate(NAV):
+                if index:
+                    ui.separator().classes("nav-separator")
                 b = ui.button(label, icon=icon, on_click=lambda r=route: ui.navigate.to(r))
-                b.props("flat no-caps align=left").classes("w-full")
+                b.props("flat no-caps align=left").classes("w-full nav-item")
+                b.style("color: #26332B !important")
                 if key == active:
-                    b.classes("bg-green-1 text-green-9")
+                    b.classes("nav-item-active").style("color: #3F6444 !important")
                 if key in NAV_TABS:
                     current_tab = selected_tab(key)
-                    for tab, tab_label, tab_icon in NAV_TABS[key][3]:
+                    for tab, tab_label, _icon in NAV_TABS[key][3]:
                         child = ui.button(
-                            tab_label, icon=tab_icon,
+                            tab_label,
                             on_click=lambda page=key, value=tab, target=route:
                             navigate_to_tab(page, value, target))
                         child.props("flat no-caps align=left dense").classes(
-                            "w-full pl-8 text-sm text-black")
+                            "w-full nav-item nav-sub")
+                        child.style("color: #58645C !important")
                         if key == "taches":
                             child.mark(f"tasks-tab-{tab}")
                         elif key == "plan":
@@ -281,19 +308,20 @@ def page_frame(active: str):
                         elif key == "analyses":
                             child.mark(f"analyses-cumul-subtab-{tab}")
                         if key == active and tab == current_tab:
-                            child.classes("bg-green-1")
+                            child.classes("nav-item-active").style("color: #3F6444 !important")
         ui.space()
-        ui.separator()
-        with ui.column().classes("w-full gap-1 pt-2"):
+        with ui.column().classes("w-full gap-0"):
             if store.status:
                 ui.badge("lecture seule" if store.available else "non sélectionnée",
                          color="orange" if store.available else "red")
             b = ui.button("Paramètres", icon="settings", on_click=lambda: ui.navigate.to("/parametres"))
-            b.props("flat no-caps align=left").classes("w-full")
+            b.props("flat no-caps align=left").classes("w-full nav-item")
+            b.style("color: #26332B !important")
             if active == "parametres":
-                b.classes("bg-green-1 text-green-9")
-            ui.button("À propos", icon="info", on_click=about).props(
-                "flat no-caps align=left").classes("w-full")
+                b.classes("nav-item-active").style("color: #3F6444 !important")
+            about_btn = ui.button("À propos", icon="info", on_click=about)
+            about_btn.props("flat no-caps align=left").classes("w-full nav-item")
+            about_btn.style("color: #26332B !important")
 
     with ui.header().classes("items-center bg-green-9 no-print"):
         ui.button(icon="menu", on_click=drawer.toggle).props("flat round color=white")
