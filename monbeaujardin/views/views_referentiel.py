@@ -158,13 +158,13 @@ def panel(only_used, calendar_tab, images_tab, ref_panel, species_filter: str = 
                     ui.label(label).classes("text-xs font-medium text-grey-8")
                     with ui.button_group().props("outline"):
                         add = ui.button(icon="add", on_click=lambda a=actions: a.open_form(None)).props(
-                            "dense size=sm").tooltip(f"Ajouter une {label.lower()}")
+                            "dense size=sm").tooltip(f"Ajouter une {label.lower()}").mark(f"ref-add-{name}")
                         edit = ui.button(icon="edit", on_click=lambda a=actions, i=item: a.open_form(i)).props(
-                            "dense size=sm").tooltip("Modifier")
+                            "dense size=sm").tooltip("Modifier").mark(f"ref-edit-{name}")
                         delete = ui.button(icon="delete", on_click=lambda a=actions, i=item: a.ask_delete(i)).props(
-                            "dense size=sm").tooltip("Supprimer")
+                            "dense size=sm").tooltip("Supprimer").mark(f"ref-delete-{name}")
                         merge = (ui.button(icon="merge", on_click=lambda a=actions, i=item: a.ask_merge(i))
-                                 .props("dense size=sm").tooltip("Fusionner")) if name == "variety" else None
+                                 .props("dense size=sm").tooltip("Fusionner").mark("ref-merge-variety")) if name == "variety" else None
                 if not store.writable or (parent and parent_id is None):
                     add.disable()
                 for button in (edit, delete, merge):

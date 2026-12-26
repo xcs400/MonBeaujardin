@@ -268,11 +268,15 @@ async def test_read_only_blocks_adding(user: User, db):
 async def test_settings_pages_render_and_edit_referentials(user: User, db):
     await user.open("/parametres")
     await user.should_see("Base de données DBGarden")
-    await user.should_see("Version du schéma : 19")
+    from monbeaujardin.core.store import EXPECTED_SCHEMA
+    await user.should_see(f"Version du schéma : {EXPECTED_SCHEMA}")
     await user.should_not_see("Fournisseurs")
     await user.should_not_see("Mots-clés")
     user.find("Familles, espèces, variétés").click()
-    await user.should_see("Solanacées")
+    await until(lambda: _has_grid(user))
+    assert "Solanacées" in {r["family"] for r in _ref_rows(user)}
+    await user.should_see("Clique sur une ligne du tableau pour modifier ses données.")
+    _select_crop(user, "Tomate")
     await user.should_see("Images des variétés")
     await user.should_see("Espèce pour les images")
 
@@ -315,7 +319,6 @@ async def test_species_selection_syncs_image_list_and_preview_in_variety_editor(
     from monbeaujardin.core import appstate
     from monbeaujardin.views import views_parametres
     from PIL import Image
-    from nicegui.testing.user_interaction import UserInteraction
     from monbeaujardin.logic.variety_images import ImageCatalog
 
     image_dir = tmp_path / "illustrations"
@@ -326,28 +329,22 @@ async def test_species_selection_syncs_image_list_and_preview_in_variety_editor(
     catalog = ImageCatalog(tmp_path / "variety_images.json", image_dir)
     monkeypatch.setattr(views_parametres, "ImageCatalog", lambda: catalog)
 
-    await user.open("/parametres")
-    user.find("Familles, espèces, variétés").click()
-
-    def click_list_item(label: str) -> None:
-        item_label = next(iter(user.find(label).elements))
-        item = next(parent for parent in item_label.ancestors() if isinstance(parent, ui.item))
-        UserInteraction(user, {item}, label).click()
-
-    click_list_item("Solanacées")
+    await _open_plant_tab(user)
     crop_id = next(i for i, name in appstate.STORE.ref_options("crop").items()
                    if name == "Tomate")
-    click_list_item("Tomate")
+    _select_crop(user, "Tomate")
 
     image_crop = next(s for s in user.find(kind=ui.select).elements
                       if s.props.get("label") == "Espèce pour les images")
     assert image_crop.value == crop_id
-    assert len(user.find(kind=ui.image).elements) >= 8
+    varieties = appstate.STORE.ref_list("variety", crop_id)
+    assert len(user.find(kind=ui.image).elements) == len(varieties)         # une vignette par variété de l'espèce
 
-    variety_id = appstate.STORE.ref_list("variety", crop_id)[0]["variety_id"]
-    user.find(marker=f"ref-edit-variety-{variety_id}").trigger("click.stop")
+    first_variety = varieties[0]["variety"]
+    _click_ref_row(user, crop="Tomate", variety=first_variety)
+    user.find(marker="ref-edit-variety").click()
     await user.should_see("Modifier — variétés")
-    assert len(user.find(kind=ui.image).elements) >= 9
+    assert len(user.find(kind=ui.image).elements) == len(varieties) + 1     # + l'aperçu du formulaire
 
 
 async def test_backup_button_creates_a_copy(user: User, db):
@@ -1469,30 +1466,48 @@ async def test_task_form_dates_are_dd_mm_yyyy_and_saved_as_iso(user: User, db):
 
 
 # ---------------------------------------------------------------- Paramètres : filtre « utilisés » + calendrier de référence
-def _click_ref_item(user: User, label: str) -> None:
-    from nicegui.testing.user_interaction import UserInteraction
-    item_label = next(iter(user.find(label).elements))
-    item = next(parent for parent in item_label.ancestors() if isinstance(parent, ui.item))
-    UserInteraction(user, {item}, label).click()
+def _grid(user: User):
+    return next(iter(user.find(kind=ui.aggrid).elements))
+
+
+def _has_grid(user: User) -> bool:
+    try:
+        return bool(user.find(kind=ui.aggrid).elements)
+    except AssertionError:
+        return False
+
+
+def _ref_rows(user: User) -> list[dict]:
+    """Lignes affichées par la grille Familles / espèces / variétés."""
+    return _grid(user).options["rowData"]
 
 
 def _ref_labels(user: User) -> set[str]:
-    return {e.text for e in user.find(kind=ui.item_label).elements}
+    """Familles, espèces et variétés présentes dans la grille."""
+    return {v for r in _ref_rows(user) for v in (r["family"], r["crop"], r["variety"]) if v}
+
+
+def _click_ref_row(user: User, **match) -> None:
+    """Clic sur une ligne de la grille (événement « cellClicked » d'AG Grid), ex. crop="Tomate", variety="Zz"."""
+    from nicegui import events
+    grid = _grid(user)
+    row = next(r for r in grid.options["rowData"] if all(r[k] == v for k, v in match.items()))
+    for listener in grid._event_listeners.values():
+        if listener.type == "cellClicked":
+            events.handle_event(listener.handler, events.GenericEventArguments(
+                sender=grid, client=grid.client, args={"data": row}))
+            return
+    raise AssertionError("aucun gestionnaire cellClicked sur la grille")
 
 
 async def _open_plant_tab(user: User) -> None:
     await user.open("/parametres")
     user.find("Familles, espèces, variétés").click()
-    await user.should_see("Solanacées")
+    await until(lambda: _has_grid(user))
 
 
 def _select_crop(user: User, crop: str) -> None:
-    from monbeaujardin.core import appstate
-    store = appstate.STORE
-    crop_row = next(r for f in store.ref_options("family") for r in store.ref_list("crop", f)
-                    if r["crop"] == crop)
-    _click_ref_item(user, store.ref_options("family")[crop_row["family_id"]])
-    _click_ref_item(user, crop)
+    _click_ref_row(user, crop=crop)
 
 
 def _hp(user: User, marker: str):
@@ -1516,16 +1531,11 @@ async def test_only_used_filter_hides_unused_species_and_varieties(user: User, d
     brassica = {r["crop"] for r in store.ref_list("crop", family_id)}
     assert "Brocoli" in brassica - used_crops and brassica & used_crops      # le cas de test existe bien
     await _open_plant_tab(user)
-    _click_ref_item(user, "Brassicacées")
-    await until(lambda: brassica <= _ref_labels(user))                       # sans filtre : toutes les espèces
+    assert brassica <= _ref_labels(user)                                     # sans filtre : toutes les espèces
     _hp(user, "refs-only-used").set_value(True)
-    await until(lambda: "Brassicacées" in _ref_labels(user) and not brassica & _ref_labels(user))   # sélection levée
-    _click_ref_item(user, "Brassicacées")
-    await until(lambda: brassica & used_crops <= _ref_labels(user))
-    assert not (brassica - used_crops) & _ref_labels(user)                   # seules les espèces utilisées restent
+    await until(lambda: not (brassica - used_crops) & _ref_labels(user))
+    assert brassica & used_crops <= _ref_labels(user)                        # seules les espèces utilisées restent
     _hp(user, "refs-only-used").set_value(False)
-    await until(lambda: "Brassicacées" in _ref_labels(user) and not brassica & _ref_labels(user))
-    _click_ref_item(user, "Brassicacées")
     await until(lambda: brassica <= _ref_labels(user))                       # filtre retiré : tout revient
 
 
@@ -1538,10 +1548,12 @@ async def test_only_used_filter_also_applies_to_varieties(user: User, db):
     kept = {r["variety"] for r in store.ref_list("variety", crop_id) if r["variety_id"] in used}
     assert kept and kept < every                                             # Tomate a des variétés jamais plantées
     await _open_plant_tab(user)
+
+    def tomato_varieties() -> set[str]:
+        return {r["variety"] for r in _ref_rows(user) if r["crop"] == "Tomate" and r["variety"]}
+    assert tomato_varieties() == every
     _hp(user, "refs-only-used").set_value(True)
-    _select_crop(user, "Tomate")
-    await until(lambda: kept <= _ref_labels(user))
-    assert not (every - kept) & _ref_labels(user)
+    await until(lambda: tomato_varieties() == kept)
 
 
 async def test_only_used_filter_choice_is_remembered(user: User, db):
@@ -1556,7 +1568,7 @@ async def test_species_card_shows_theoretical_calendar_and_existing_series(user:
     from monbeaujardin.core import appstate
     from monbeaujardin.logic import plants_reference
     await _open_plant_tab(user)
-    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier de référence.")
+    await user.should_see("Clique sur une ligne du tableau pour modifier ses données.")
     _select_crop(user, "Tomate")
     await user.should_see("Calendrier de référence — Tomate")
     lines = plants_reference.editable_rows("Tomate")
@@ -1651,12 +1663,12 @@ async def test_species_without_calendar_can_get_one_and_series_list_can_be_empty
     assert json.loads(plants_reference.PATH.read_text("utf-8"))["cultures"]["Brocoli"][0]["id"] == 1
 
 
-async def test_changing_family_clears_the_species_card(user: User, db):
+async def test_selecting_another_row_replaces_the_species_card(user: User, db):
     await _open_plant_tab(user)
     _select_crop(user, "Tomate")
     await user.should_see("Calendrier de référence — Tomate")
-    _click_ref_item(user, "Brassicacées")                      # autre famille : l'espèce n'est plus sélectionnée
-    await user.should_see("Sélectionne une espèce pour voir et modifier son calendrier de référence.")
+    _select_crop(user, "Aubergine")                            # autre ligne : la carte suit l'espèce choisie
+    await user.should_see("Calendrier de référence — Aubergine")
     await user.should_not_see("Calendrier de référence — Tomate")
 
 
@@ -1906,23 +1918,14 @@ async def test_using_a_line_when_editing_keeps_the_year_of_the_series(user: User
 
 
 async def test_variety_merge_button_merges_without_error(user: User, db, caplog):
-    from nicegui.testing.user_interaction import UserInteraction
     from monbeaujardin.core import appstate
 
-    await user.open("/parametres")
-    user.find("Familles, espèces, variétés").click()
-
-    def click_list_item(label: str) -> None:
-        item_label = next(iter(user.find(label).elements))
-        item = next(p for p in item_label.ancestors() if isinstance(p, ui.item))
-        UserInteraction(user, {item}, label).click()
-
-    click_list_item("Solanacées")
     crop_id = next(i for i, n in appstate.STORE.ref_options("crop").items() if n == "Tomate")
     source = appstate.STORE.ref_save("variety", {"variety": "Zz source"}, parent_id=crop_id)
     target = appstate.STORE.ref_save("variety", {"variety": "Zz cible"}, parent_id=crop_id)
-    click_list_item("Tomate")
-    user.find(marker=f"ref-merge-{source}").trigger("click.stop")
+    await _open_plant_tab(user)
+    _click_ref_row(user, crop="Tomate", variety="Zz source")
+    user.find(marker="ref-merge-variety").click()
     pick(user, ui.select, label="Variété à conserver").set_value(target)
     user.find(kind=ui.button, content="Fusionner").click()
     await user.should_see("Fusion faite")
