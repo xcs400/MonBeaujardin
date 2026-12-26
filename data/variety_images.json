@@ -38,6 +38,12 @@
     },
     {
       "espece": "Basilic",
+      "variete": "",
+      "image": "basilic.png",
+      "source": "automatique"
+    },
+    {
+      "espece": "Basilic",
       "variete": "Inconnue",
       "image": "basilic.png",
       "source": "automatique"

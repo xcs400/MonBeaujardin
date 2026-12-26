@@ -1811,13 +1811,15 @@ async def test_series_help_window_shows_the_saved_market_reference_prices(user: 
     await user.should_not_see("Aucun prix de référence enregistré")
 
 
-async def test_series_help_window_explains_how_to_get_reference_prices(user: User, db):
+async def test_series_help_window_hides_prices_section_without_reference_prices(user: User, db):
+    """Sans prix de référence, la section n'apparaît pas du tout (aucun message)."""
     await open_new_series(user)
     crop = pick(user, ui.select, label="Espèce")
     crop.set_value(next(k for k, v in crop.options.items() if v == "Carotte"))
     user.find(marker="series-calendar-help").click()
-    await user.should_see("Aucun prix de référence enregistré pour cette culture")
-    await user.should_see("Paramètres → Prix du marché")
+    await user.should_see("Calendrier de référence — Carotte")
+    await user.should_not_see("Prix de référence")
+    await user.should_not_see("Aucun prix de référence enregistré")
 
 
 # ---------------------------------------------------------------- calendrier de référence : « Utiliser » et graphique de la série

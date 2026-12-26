@@ -439,9 +439,9 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 "w-full").mark("calendar-germination-table")
 
         # --- Prix de référence (dernière recherche enregistrée dans Paramètres → Prix du marché) -------
-        ui.label("Prix de référence").classes("text-lg font-bold mt-2")
         reference = marche.reference_for_crop(crop) if crop else None
         if reference:
+            ui.label("Prix de référence").classes("text-lg font-bold mt-2")
             entry = reference["entry"]
             when = f" du {entry.when:%d-%m-%Y}" if entry.when else ""
             ui.label(f"Cotations bio du RNM FranceAgriMer (prix au kg), relevé{when} : médiane des variantes "
@@ -461,10 +461,6 @@ def show_calendar(crop: str, on_use: Callable[[dict, str], object] | None = None
                 for code, url in zip(rnm.split_codes(entry.code), entry.urls):
                     ui.link(f"Page RNM {code}" if len(entry.urls) > 1 else "Page RNM", url, new_tab=True
                             ).classes("text-caption")
-        else:
-            ui.label("Aucun prix de référence enregistré pour cette culture : associer un produit RNM puis "
-                     "actualiser les prix dans Paramètres → Prix du marché."
-                     ).classes("text-caption text-grey-7").mark("calendar-prices-empty")
         ui.button("Fermer", on_click=dialog.close).props("flat").classes("self-end")
     dialog.open()
 
