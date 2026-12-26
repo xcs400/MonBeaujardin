@@ -278,9 +278,10 @@ def _hierarchy(names: list[str], hints: list[str],
                keep: Callable[[str], set[int] | None] | None = None) -> list[RefPanel]:
     """Trois colonnes liées : le choix d'un élément alimente la colonne suivante."""
     panels: list[RefPanel] = []
-    with ui.row().classes("w-full gap-4 items-start no-wrap"):
+    # sans no-wrap : sur écran étroit (mobile), les colonnes s'empilent au lieu de s'écraser
+    with ui.row().classes("w-full gap-4 items-start"):
         for name, hint in zip(names, hints):
-            with ui.card().classes("grow basis-0 min-w-0 p-3"):
+            with ui.card().classes("grow basis-0 p-3").style("min-width: 240px"):
                 panels.append(RefPanel(name, parent_hint=hint, keep=keep))
     for parent, child in zip(panels, panels[1:]):
         parent.child = child
