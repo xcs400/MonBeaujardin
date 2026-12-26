@@ -378,6 +378,25 @@ def compare_rows(cmp_df: pd.DataFrame, fmt: Callable[[float, int], str]) -> list
 
 
 # ------------------------------------------------------------------ détail d'un légume
+def reference_for_crop(crop: str) -> dict | None:
+    """Prix bio de référence d'une culture d'après la dernière recherche enregistrée (aucun accès réseau).
+
+    Retourne {"entry": cotations, "lines": [{"stade", "prix", "mini", "maxi", "n", "date"}…]} avec un prix
+    (médiane des variantes vendues au kg) par stade de cotation, le stade par défaut en premier ;
+    None si la culture n'a pas de produit RNM associé, n'a jamais été lue ou n'a pas de prix bio au kg."""
+    codes = load_mapping().get(crop) or rnm.default_code(crop)
+    entry = saved_entries({crop: codes}).get(crop)
+    if entry is None or entry.rows.empty:
+        return None
+    stage_list = sorted({st for st in entry.rows.loc[entry.rows["bio"], "stade"] if st})
+    first = default_stage(stage_list)
+    lines = []
+    for stage in sorted(stage_list, key=lambda st: (st != first, st)):
+        if ref := rnm.reference_price(entry.rows, stage):
+            lines.append({"stade": stage, **ref})
+    return {"entry": entry, "lines": lines} if lines else None
+
+
 def variants(entry: Entry) -> list[str]:
     """Variantes vendues au kg (celles qu'on peut exclure du prix de référence)."""
     r = entry.rows

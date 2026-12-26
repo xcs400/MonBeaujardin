@@ -37,7 +37,12 @@ de même mode.
 
 L'icône **?** du formulaire de série ouvre l'aide « calendrier de référence » : les lignes du
 calendrier de l'espèce (étapes, fenêtres, durées, semaines et petit graphique ; voir
-[Paramètres → Familles, espèces, variétés](07-parametres.md) pour l'édition de ce calendrier).
+[Paramètres → Familles, espèces, variétés](07-parametres.md) pour l'édition de ce calendrier),
+les données de semis et de germination, puis les prix de référence du marché : un prix bio au kg
+par stade de cotation (médiane des variantes), avec le min–max, le nombre de variantes et la date
+de cotation. Ces prix viennent de la dernière recherche enregistrée dans
+[Paramètres → Prix du marché](07-parametres.md) : aucun accès au site n'a lieu à l'ouverture, et un
+message l'indique quand la culture n'a pas encore de produit RNM associé ou de relevé.
 
 Le bouton **Utiliser** applique la ligne choisie à la série en cours de saisie (rien n'est
 enregistré avant « Enregistrer ») :

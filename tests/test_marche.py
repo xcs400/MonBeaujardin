@@ -187,6 +187,17 @@ def test_several_codes_for_one_crop(net):
     assert marche.history_url(e).endswith("?carotte&12MOIS")
 
 
+def test_reference_for_crop_gives_one_bio_price_per_stage_from_the_saved_search(entries, monkeypatch):
+    no_network(monkeypatch)
+    ref = marche.reference_for_crop("Carotte")
+    assert [(l["stade"], round(l["prix"], 2), l["n"]) for l in ref["lines"]] == [
+        ("Grossistes", 2.6, 1), ("Expédition", 2.7, 2)]               # stade par défaut en premier
+    assert ref["entry"].saved and ref["entry"].urls[0].endswith("?carotte")
+    assert marche.reference_for_crop("Ail") is None                   # produit jamais lu
+    marche.save_mapping({"Ail": "tomate"})                            # correspondance enregistrée
+    assert marche.reference_for_crop("Ail")["lines"][0]["prix"] == 6.0
+
+
 def test_catalog_suggestions_and_choices(entries):
     items = marche.catalog()
     assert [(i["code"], i["name"]) for i in items] == [("carotte", "Carotte"), ("tomate", "Tomate")]

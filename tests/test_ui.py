@@ -1778,6 +1778,36 @@ async def test_series_form_help_window_shows_the_reference_calendar_with_duratio
     assert "plants_de_reference.json" not in texts
 
 
+async def test_series_help_window_shows_the_saved_market_reference_prices(user: User, db, monkeypatch):
+    from monbeaujardin.logic import marche, rnm
+    import rnm_fixtures as fx
+    monkeypatch.setattr(rnm, "fetch_html", fx.fake_fetch({"carotte": fx.CARROT}))
+    marche.fetch_entry("Carotte", "carotte")                         # recherche faite dans Paramètres
+
+    def boom(*a, **k):
+        raise AssertionError("accès réseau interdit")
+    monkeypatch.setattr(rnm, "fetch_html", boom)
+    await open_new_series(user)
+    crop = pick(user, ui.select, label="Espèce")
+    crop.set_value(next(k for k, v in crop.options.items() if v == "Carotte"))
+    user.find(marker="series-calendar-help").click()
+    await user.should_see("Prix de référence")
+    table = next(t for t in user.find(kind=ui.table).elements if any(c["name"] == "minmax" for c in t.columns))
+    assert [(r["stade"], r["prix"], r["minmax"], r["n"], r["date"]) for r in table.rows] == [
+        ("Grossistes", "2,6", "2,4 – 2,9", 1, "08-10-2026"), ("Expédition", "2,7", "2,1 – 3,2", 2, "08-10-2026")]
+    await user.should_see("relevé du 08-10-2026")
+    await user.should_not_see("Aucun prix de référence enregistré")
+
+
+async def test_series_help_window_explains_how_to_get_reference_prices(user: User, db):
+    await open_new_series(user)
+    crop = pick(user, ui.select, label="Espèce")
+    crop.set_value(next(k for k, v in crop.options.items() if v == "Carotte"))
+    user.find(marker="series-calendar-help").click()
+    await user.should_see("Aucun prix de référence enregistré pour cette culture")
+    await user.should_see("Paramètres → Prix du marché")
+
+
 # ---------------------------------------------------------------- calendrier de référence : « Utiliser » et graphique de la série
 async def test_reference_calendar_no_longer_has_frost_risk_or_secondary_code(user: User, db):
     await _open_plant_tab(user)
