@@ -37,27 +37,32 @@ Ces réglages sont enregistrés dans `config.json` à la racine (conservé dans 
 
 ## Familles, espèces, variétés
 
-![Onglet Familles, espèces, variétés](images/07-parametres-familles.png)
+![Onglet Familles, espèces, variétés, ligne Oignon sélectionnée](images/07-parametres-familles.png)
 
-Trois panneaux liés : famille → espèce → variété (le détail de chaque fiche s'affiche à droite
-de la sélection).
+Un tableau unique des familles, espèces et variétés, avec le détail de la ligne sélectionnée
+en dessous. Chaque colonne a son filtre.
 
+- **Colonnes** : famille, espèce, variété, rotation (années), distances de plantation (cm),
+  plants/m², **PMG** (poids de mille graines, en grammes).
 - **Filtre** : la case en haut de l'onglet ne garde que les familles, espèces et variétés
   utilisées par au moins une série (toutes années confondues). Le choix est mémorisé.
-- **Variétés** : une variété peut être marquée « ★ par défaut », fusionnée dans une autre
-  variété (bouton de fusion), et recevoir une **image** (proposition automatique depuis le
-  dossier `illustrations_potager`, import de fichier ou téléchargement depuis une URL HTTPS
-  publique). Les propositions et les choix manuels sont stockés dans
-  `data/variety_images.json`, sans changement de base de données.
-- **Familles** : l'intervalle de rotation (en années) se règle sur chaque famille ; c'est lui
-  qui alimente les alertes de rotation de la page [Assolement](04-assolement.md).
+- **Export Excel** : « Exporter vers Excel » produit le tableau complet (toutes familles,
+  espèces, variétés).
+- **Rotation** : l'intervalle en années se règle sur chaque famille ; il alimente les
+  alertes de rotation de la page [Assolement](04-assolement.md).
+- **Familles, espèces, variétés** : sous le tableau, les fiches de la sélection — créer,
+  modifier, supprimer, marquer une variété « ★ par défaut » ou la fusionner dans une autre.
 
-### Calendrier de référence
+Sélectionner une ligne ouvre aussi, sous ces fiches, quatre sous-onglets.
 
-Quand une espèce est sélectionnée, une carte affiche et permet de modifier ses lignes du
-calendrier de référence (étape, fenêtre de l'étape, fenêtre de récolte, « récolte
-tardive possible », variante). Les dates sont des jour-mois `JJ-MM` sans année ; « année
-suivante » reporte une date sur l'année d'après.
+### Calendrier (sous-onglet par défaut)
+
+![Sous-onglet Calendrier, ligne Oignon sélectionnée](images/07-parametres-familles.png)
+
+La carte affiche et permet de modifier les lignes du calendrier de référence de l'espèce
+sélectionnée (étape, fenêtre de l'étape, fenêtre de récolte, « récolte tardive possible »,
+variante). Les dates sont des jour-mois `JJ-MM` sans année ; « année suivante » reporte une
+date sur l'année d'après.
 
 - Sous chaque fenêtre, la **durée en jours** (bornes comprises) et les **semaines** de début
   et de fin sont recalculées en direct (`du 01-03 (S9) au 31-03 (S14) · 31 jours` ; les numéros
@@ -71,9 +76,43 @@ suivante » reporte une date sur l'année d'après.
   cette espèce (semis, repiquage, plantation, début et fin de récolte), pour les comparer à la
   théorie.
 
-Le calendrier de référence n'est pas dans la base DBGarden : c'est un fichier séparé, inclus dans
-les sauvegardes complètes. Sous Docker, les modifications sont conservées d'une mise à jour à
-l'autre.
+### Semis
+
+![Sous-onglet Semis, ligne Oignon sélectionnée](images/07-parametres-familles-semis.png)
+
+La fiche de semis de la variété sélectionnée : **nom de catalogue** (celui du calendrier de
+référence), variante, **PMG** (g), plants par gramme, distances (cm), et les densités —
+semis direct (g/m²), précision (graines/m²), pépinière (g/m²) — ainsi que les plants/m².
+
+- « **Ajouter une fiche** » crée une entrée de semis pour une variété qui n'en a pas ;
+  « **Enregistrer les semis** » écrit dans le calendrier de référence.
+- Le PMG alimente l'onglet [Achat](02-plan-de-culture.md) (préparation de la liste de
+  graines).
+
+### Germination
+
+![Sous-onglet Germination, ligne Oignon sélectionnée](images/07-parametres-familles-germination.png)
+
+La fiche de germination de la variété sélectionnée : **germination minimale** (%),
+**longévité des graines** (années), **température de germination** (min / optimum / max, °C),
+**jours de germination** (min/max) et **graines par gramme**. Le nom utilisé dans la source
+est indiqué, et la source des données est citée en bas de la carte
+(« **Enregistrer la germination** » écrit dans le calendrier de référence).
+
+### Image
+
+![Sous-onglet Image, espèce Oignon](images/07-parametres-familles-image.png)
+
+Les images des variétés de l'espèce sélectionnée : chaque variété reçoit une
+**proposition automatique** depuis le dossier `illustrations_potager` (ex. pour Oignon :
+`oignon_jaunes.png`), remplaçable par « **Choisir l'image** » (fichier importé ou
+téléchargement depuis une URL HTTPS publique). Les propositions et les choix manuels sont
+stockés dans `data/variety_images.json`, sans changement de base de données.
+
+Les fiches de ces quatre sous-onglets ne sont pas dans la base DBGarden : calendrier, semis et
+germination vivent dans le fichier du calendrier de référence, les images dans
+`variety_images.json` — tous inclus dans les sauvegardes complètes. Sous Docker, les
+modifications sont conservées d'une mise à jour à l'autre.
 
 L'aide « calendrier de référence » du [formulaire de série](02-plan-de-culture.md) affiche
 ces mêmes informations et permet d'appliquer une ligne à une série.
